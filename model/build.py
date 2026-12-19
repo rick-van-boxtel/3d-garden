@@ -91,14 +91,18 @@ def material(name,col,tex=None,rough=.8,metal=0,scale=1,bump=.0):
             b.inputs['Distance'].default_value=bump
             link(t.outputs[0],b.inputs['Height'])
             link(b.outputs[0],shader.inputs['Normal'])
+    if name.startswith(('Spriet','Blad')):
+        shader.inputs['Subsurface Weight'].default_value=.06
+        shader.inputs['Subsurface Scale'].default_value=.003
+        shader.inputs['Sheen Weight'].default_value=.14
     m.diffuse_color=(*[min(1,x) for x in col],1)
     mats[name]=(m,scale)
     return name
 
 def variants(name,tex,base,tones,scale,bump):
     return [material(name+str(i),[k*v for k in base],tex,scale=scale,bump=bump) for i,v in enumerate(tones)]
-brick=variants('Baksteen','klei',[.70,.96,1.09],[.61,.71,.85,.94,1.12,1.33],1,.018)
-wood=variants('Hout','hout',[.77,.91,1.06],[.72,.87,.94,1.1,1.22],1.05,.022)
+brick=variants('Baksteen','klei',[.79,.98,1.05],[.61,.71,.85,.94,1.12,1.33],1,.018)
+wood=variants('Hout','hout',[1.04,.89,.73],[.72,.86,.98,1.08,1.22],1.45,.013)
 pavers=variants('Klinker','steen',[.18,.185,.21],[.74,.88,1,1.09],.65,.018)
 tiles=variants('Keramiek','steen',[1.13,1.08,.97],[.91,1,1.07],1.35,.007)
 material('Paal',[.12,.15,.19],'steen',scale=.28,bump=.024)
@@ -112,10 +116,10 @@ for name,c in [('Kader','edece3'),('Voeg','766e65'),('Deur','707c7e'),('Rand','5
     material(name,c,rough=.55)
 material('Metaal','a7aeaf',rough=.33,metal=.6)
 material('Staal','2a3031',rough=.36,metal=.5)
-material('Glas','525e70',rough=.018,metal=.91)
+material('Glas','49586a',rough=.055,metal=.79)
 
 greens=[material('Blad'+str(i),c) for i,c in enumerate(['36552a','507334','608239','759742','466c34','8dac46','314d28'])]
-blades=[material('Spriet'+str(i),c) for i,c in enumerate(['59792a','83a73c','719731','42621f','9eb74b'])]
+blades=[material('Spriet'+str(i),c) for i,c in enumerate(['547429','779938','63822e','405d21','91ad46'])]
 pick=rng.choice
 batch={}
 def point(x,z,h): return (x,-z,h)
@@ -174,7 +178,7 @@ box('Voeg',tx,tx1,tz,tz1,.022,.042)
 for i in range(12):
     for j in range(5):
         x,z=tx+i*tile,tz+j*tile
-        box(pick(tiles),x+.003,x+tile-.003,z+.003,z+tile-.003,.027,.05,.0016)
+        box(pick(tiles),x+.003,x+tile-.003,z+.003,z+tile-.003,.027,.05,.0024)
 for i in range(470):
     x,z=r(tx+.01,tx1-.01),r(.013,.066)
     rod(pick(['Licht','Licht','Beton']),(x,z,.026),(x+r(-.008,.008),z,r(.036,.045)),r(.008,.015),6)
@@ -274,7 +278,7 @@ def masonry(x0,x1,y0,y1,z,colors):
         h=y0+j*(y1-y0)/rows
         x=x0-.11*(j%2)
         while x<x1-.012:
-            box('Verweerd' if rng.random()<.025 and colors==brick else pick(colors),max(x0,x)+.004,min(x+.22,x1)-.004,z-.021,z+r(-.002,.002),h+.004,h+(y1-y0)/rows-.004,.002)
+            box('Verweerd' if rng.random()<.048 and colors==brick else pick(colors),max(x0,x)+.004,min(x+.22,x1)-.004,z-.021,z+r(-.002,.002),h+.004,h+(y1-y0)/rows-.004,.002)
             x+=.22
 for a,b,h in [(0,grey,0),(grey,greyEnd,doorTop),(greyEnd,glass,0),(glass,end,doorTop),(end,W,0)]:
     masonry(a,b,h,H-.065,0,brick)
@@ -442,10 +446,11 @@ def turf(count):
     for i in range(count):
         x,z=r(px1,gx1),r(gz,gz1)
         a=r(0,pi*2)
-        h=r(.012,.036)
+        drift=sin(x*4+z*.8)+cos(z*2.7-x)
+        h=r(.014,.036)+.003*drift
         t=r(.002,.006)
         geo(pick(blades),[point(x-t*cos(a),z-t*sin(a),.045),point(x+t*cos(a),z+t*sin(a),.045),
-            point(x+.014*sin(a)+.008,z-.014*cos(a),.045+h)],[(0,1,2)],uv=False)
+            point(x+.014*sin(a)+.008*drift,z-.014*cos(a),.045+h)],[(0,1,2)],uv=False)
     flush()
 layer='Gazon'
 turf(15500)
@@ -453,6 +458,6 @@ args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 if 'export' in args:
     bpy.ops.export_scene.gltf(filepath=str(root/'garden.glb'),export_apply=True,export_yup=True,export_extras=True)
     exec((root/'model/materials.py').read_text())
-if 'dense' in args: turf(196000)
+if 'dense' in args: turf(270000)
 if 'render' in args:
     exec((root/'model/render.py').read_text())

@@ -10,7 +10,7 @@ scene.cycles.diffuse_bounces=2
 scene.cycles.sample_clamp_indirect=4
 scene.view_settings.view_transform='AgX'
 scene.view_settings.look='AgX - Medium High Contrast'
-scene.view_settings.exposure=.22
+scene.view_settings.exposure=.14
 scene.world=bpy.data.worlds.new('Buiten')
 scene.world.use_nodes=True
 nodes=scene.world.node_tree.nodes
@@ -18,18 +18,19 @@ link=scene.world.node_tree.links.new
 sky=nodes.new('ShaderNodeTexSky')
 sky.sky_type='NISHITA'
 sky.sun_disc=False
-sky.sun_elevation=.75
+sky.sun_elevation=.57
 sky.sun_rotation=2.2
 sky.altitude=1500
-sky.dust_density=.48
+sky.dust_density=.28
 link(sky.outputs[0],nodes['Background'].inputs[0])
-nodes['Background'].inputs[1].default_value=.17
+nodes['Background'].inputs[1].default_value=.235
 sun=bpy.data.lights.new('Zon','SUN')
-sun.energy=4.25
-sun.color=(1,.885,.72)
-sun.angle=.095
+sun.energy=4.9
+sun.color=(1,.83,.62)
+sun.angle=.065
 light=bpy.data.objects.new('Zon',sun)
 scene.collection.objects.link(light)
+exec((root/'model/horizon.py').read_text())
 light.rotation_euler=Vector(point(5,-6,-7)).to_track_quat('-Z','Y').to_euler()
 views={
  'overzicht':([-10,25,19],[4.66,3.78,1.4],14.7),
@@ -48,7 +49,7 @@ for name in args:
     for ob in scene.objects:
         if ob.type=='MESH':
             ob.hide_render=(not ob.name.startswith('Gevel_') if name=='aanzicht'
-                            else ob.name.startswith('Woning_') and name in ['overzicht','boven'])
+                            else (studio and ob.name.startswith('Omgeving_')) or (ob.name.startswith('Woning_') and name in ['overzicht','boven']))
     cam.location=point(*eye)
     cam.rotation_euler=(Vector(point(*target))-cam.location).to_track_quat('-Z','Y').to_euler()
     camera.type='ORTHO' if studio else 'PERSP'
@@ -56,7 +57,7 @@ for name in args:
     else: camera.lens=size
     scene.render.film_transparent=studio
     # Studio key light for the axonometric view. Use distinct photo angles for each still.
-    direction={'overzicht':(-5.3,-4,-7),'boven':(-1,-1,-10),'terras':(5,-2,-7)}.get(name,(5,-6,-7))
+    direction={'overzicht':(5.3,-4,-7),'boven':(-1,-1,-10),'terras':(-5,3,-5),'hoek':(5,4,-6),'gevel':(5,-6,-5)}.get(name,(5,-6,-7))
     light.rotation_euler=Vector(point(*direction)).to_track_quat('-Z','Y').to_euler()
     scene.render.resolution_x=int(args[0])
     scene.render.resolution_y=int(args[0]) if studio and name!='aanzicht' else round(int(args[0])*(.36 if name=='aanzicht' else .625))

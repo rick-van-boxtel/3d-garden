@@ -6,10 +6,29 @@ Interactief model van de bestaande tuin van bouwnummer 17, type C1. De nieuwe in
 
 Open het losse bestand **Tuin-33.html** in een recente desktopbrowser. Dit bestand bevat het model, de beelden, het lettertype en de viewer. Je kunt ook deze projectmap als statische site starten met `npm ci` en `npm start` en `http://localhost:3000` openen. De viewer heeft geen externe diensten nodig.
 
-- Elk camerastandpunt opent met een Blender-render. Sleep om het model te draaien, schuif met de rechtermuisknop en zoom met het wiel. De realtime weergave vereist WebGL 2. Kies hetzelfde standpunt opnieuw voor het gerenderde beeld.
+- Zonder gewijzigde afmetingen opent elk camerastandpunt met een Blender-render. Sleep om het model te draaien, schuif met de rechtermuisknop en zoom met het wiel. De realtime weergave vereist WebGL 2. Kies hetzelfde standpunt opnieuw voor het gerenderde beeld.
 - **Overzicht** is een doorsnede. **Woning** toont ook de garage, bovenverdieping en kap. **Plattegrond** is een loodrechte projectie. Kies het meetgereedschap en klik twee punten aan voor een horizontale afstand. Deze meting geldt voor het model.
-- **Maten** toont vier groepen op het gevelaanzicht of de plattegrond. Kies gevel en deuren, terras en paden, gazon en borders of erfgrenzen. Met Escape sluit je de maatlijnen. **≈** betekent geschat. **Exporteren** geeft een PNG van het beeld, een origineel WebP-bestand of de volledige GLB in meters. Losse voorwerpen en voorgestelde bouwwerken ontbreken bewust.
+- **Inmeten** toont vier groepen op het gevelaanzicht of de plattegrond. Kies gevel en deuren, terras en paden, gazon en borders of erfgrenzen. Met Escape sluit je de maatlijnen. **≈** betekent geschat. **Exporteren** geeft een PNG van het beeld, een origineel WebP-bestand of de volledige GLB in meters. Losse voorwerpen en voorgestelde bouwwerken ontbreken bewust.
 - **Zon en schaduw** gebruikt een indicatieve ligging in Midden-Nederland en Nederlandse tijd voor 2026. Zuid als richting naar de poort is een aanname. Kies Woning om de kap mee te nemen. Nabije bebouwing en bomen kunnen in werkelijkheid extra schaduw geven. De vaste renders hebben per standpunt gekozen daglicht.
+
+## Inmeten op locatie
+
+1. Kies **Inmeten** en daarna **Alleen nog te meten**. De checklist bevat acht maten die je op locatie kunt controleren. De overige schattingen uit de bouwtekening blijven indicatief.
+2. Tik in de lijst op een regel, of selecteer een maatgroep en tik op een maatlabel. Voer de afstand in centimeters in, met hoogstens één decimaal. Je kunt ook een bestaande schatting bevestigen. Het teken ≈ verdwijnt dan bij die maat.
+3. De viewer past de geometrie vanuit het oorspronkelijke model aan. De pijl rechtsboven herstelt de laatste wijziging zolang deze pagina open blijft. Je kunt ook één veld of alle basismaten herstellen.
+4. De browser bewaart je gegevens lokaal per webadres. Gebruik **Exporteren → Meetgegevens** om de gegevens als JSON te bewaren. Met **Meetgegevens openen** vervang je je huidige metingen door die uit het gekozen bestand. Er is geen synchronisatie tussen een preview, productie, het offline bestand en andere apparaten.
+
+Bij gewijzigde afmetingen gebruikt de viewer WebGL 2. Het GLB-bestand en de PNG van de actuele weergave volgen de wijzigingen. De Blender-scène en de zeven beelden onder **Beelden** bewaren de oorspronkelijke toestand. In de galerij kun je zoomen, bladeren met de pijltjestoetsen en een origineel downloaden. De gebouwen en bomen achter de schutting zijn geschatte achtergrondvormen voor de perspectiefbeelden. Ze tellen niet mee bij metingen of bij de interactieve zonnestand.
+
+### Welke onderdelen bewegen mee?
+
+- De gevelbreedte en de linker rand van de glaspui liggen vast. Een aanpassing van de totale pui verandert het dubbele raam. De deur en het zijlicht behouden dan hun breedte. Maten van losse delen veranderen de totale breedte.
+- De veldzijde verschuift bij een gewijzigde tuinbreedte. De achterste afrastering en het tegelvlak bij de poort volgen de diepte. De erfgrenzen blijven recht en haaks.
+- Het terras ligt tegen de border aan de burenzijde. Het pad begint 22 cm vanaf de linker terrasrand. De bovenrand van het gazon volgt de goot en de linker gazonrand volgt het pad. Het gazon loopt door tot de geschatte schuttingranden, tenzij de breedte of diepte van het gazon zelf is ingevoerd.
+- De aanpassing verschaalt de bestaande onderdelen tussen deze vaste punten. Het aantal tegels, planken en stenen verandert niet. Het model is bedoeld voor schetsontwerp. Controleer aansluitingen en diagonalen voor uitvoering.
+
+Met `npm test` controleer je de afmetingen, aansluitingen, validatie en de coördinaten in de GLB-export. `npm run build` maakt de statische Vercel-site in `dist` met een gecomprimeerde en een ongecomprimeerde versie van de GLB. De originele foto's en tekeningen staan daar buiten.
+
 
 ## Herkomst van de maten
 
@@ -32,14 +51,14 @@ De hoofdbron is `model/build.py`. In de viewer loopt X vanaf de linker buitenhoe
 | Achterzijde | ≈ 1,40 m poort, ≈ 1,56 m laatste vak | Na 11 planken, de poort, 12 en 10 planken past een sluitvak van circa 8 planken. Met 10 planken zou het 1,90 m zijn. Meet de achterzijde en diagonalen. |
 | Gazon | ≈ 6,13 × 5,16 m | Gebaseerd op geschatte randen bij goot en schutting. |
 
-De grijze garagedeur heeft een deurstop. Op de platte daken ligt gemengd dakgrind. De positie en afmetingen van de dakventilatie zijn geschat. De eigenaar leverde 25 foto's van de tuin en twee aanvullende dakfoto's. De oudere foto's zijn gebruikt voor de kap en gevel. De nieuwere serie bepaalt de bestrating en begroeiing. Foto's en bouwtekeningen worden niet meegeleverd. Materiaalkleuren, houtnerf, verbanden, beslag, beplanting en exacte deurhoogtes zijn benaderingen. Controleer maten op locatie voor plaatsing of uitvoering.
+De grijze garagedeur heeft een deurstop. Op de platte daken ligt gemengd dakgrind. De positie en afmetingen van de dakventilatie zijn geschat. De eigenaar leverde foto's van de tuin en de daken. De oudere foto's zijn gebruikt voor de kap en gevel. De nieuwere serie bepaalt de bestrating en begroeiing. Foto's en bouwtekeningen worden niet meegeleverd. Materiaalkleuren, houtnerf, verbanden, beslag, beplanting en exacte deurhoogtes zijn benaderingen. Controleer maten op locatie voor plaatsing of uitvoering.
 
 ## Model en viewer opnieuw maken
 
 Gebruik Blender 4.3, Python 3 met numpy, scipy en Pillow, en Node.js met npm. De gegenereerde kaarten staan al in `model/maps`. Met `python model/textures.py` zijn ze opnieuw te maken. Draai vanuit de projectmap de volgende opdrachten.
 
 ```sh
-blender -b --python-exit-code 1 -P model/build.py -- 1680 16 woning overzicht gevel terras hoek boven aanzicht render export dense save
+blender -b --python-exit-code 1 -P model/build.py -- 1740 16 woning overzicht gevel terras hoek boven aanzicht render export dense save
 python model/finish.py woning overzicht gevel terras hoek boven aanzicht
 npm ci
 npm run build

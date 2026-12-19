@@ -1,13 +1,30 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import {createElement, Box, Grid3x3, Ruler, RulerDimensionLine, PanelsTopLeft, Sun, Layers, Download, ChevronDown, Plus, Minus, Scan, Maximize2, CircleHelp, X, Image as ImageIcon, FileBox, FileDown} from 'lucide'
-import L from './layout.json'
+import {createElement, ChevronLeft, ChevronRight, RotateCw, Orbit, Images, Undo2, Check, Pencil, ArrowRight, Upload, ClipboardList, RotateCcw, Box, Grid3x3, Ruler, RulerDimensionLine, PanelsTopLeft, Sun, Layers, Download, ChevronDown, Plus, Minus, Scan, Maximize2, CircleHelp, X, Image as ImageIcon, FileBox, FileDown} from 'lucide'
+import base from './layout.json'
+import {fields, estimates, layout, transforms, fitModel} from './measurements.mjs'
+const key='tuin33.metingen.1'
+const spec=fields(base)
+spec.pui=['Gevel en deuren','Achterpui',base.end-base.glass,0,0,'Deur en zijlicht houden hun breedte. Het verschil gaat naar het dubbele raam.']
+const history=[]
+let edits={},local=true,source,onlyMissing=false
+try{
+  const saved=JSON.parse(localStorage.getItem(key)||'{}')
+  layout(base,saved)
+  edits=saved
+}catch{local=false}
+let L=layout(base,edits)
+const edited=()=>Object.entries(edits).some(([id,n])=>Math.abs(spec[id][2]-n)>.00001)
+const estimate=id=>estimates.includes(id)&&edits[id]==null
+const approx=id=>estimate(id)?'≈ ':''
+const metres=n=>fmt(n)+' m'
+
 import views from './views.json'
 
 const $ = id=>document.getElementById(id)
 const on = (id,fn)=>$(id).onclick=fn
-const icons={Box,Grid3x3,Ruler,RulerDimensionLine,PanelsTopLeft,Sun,Layers,Download,ChevronDown,Plus,Minus,Scan,Maximize2,CircleHelp,X,ImageIcon,FileBox,FileDown}
+const icons={ChevronLeft,ChevronRight,RotateCw,Orbit,Images,Undo2,Check,Pencil,ArrowRight,Upload,ClipboardList,RotateCcw,Box,Grid3x3,Ruler,RulerDimensionLine,PanelsTopLeft,Sun,Layers,Download,ChevronDown,Plus,Minus,Scan,Maximize2,CircleHelp,X,ImageIcon,FileBox,FileDown}
 function decorate(){
   document.querySelectorAll('i[data-icon]').forEach(i=>i.replaceWith(createElement(icons[i.dataset.icon],{'aria-hidden':'true'})))
 }
@@ -38,7 +55,7 @@ scene.add(sky,sun,sun.target)
 const layers={Gevel:'Uitbouw',Woning:'Verdieping en dak',Terras:'Terras en afvoer',Pad:'Paden en tegelvlak',Gazon:'Gazon',Buren:'Zijschutting',Achter:'Achterschutting en poort',Gaas:'Gaashek',Haag:'Haag in groei'}
 const enabled=Object.fromEntries(Object.keys(layers).map(k=>[k,true]))
 let renderer,model,modelError,camera,controls,view,plan,ortho,w,h,scale,cy
-let homeRotation,live=false,changed=false,grid=false,dimensions=true,measuring=false,points=[],preview,frame=0
+let homeTarget,homeRotation,live=false,changed=false,grid=false,dimensions=true,measuring=false,points=[],preview,frame=0
 let bearing=180,minutes=930,solar=false,date='2026-09-25'
 let openPanel='',picked='',lastView='overzicht'
 const groups={
@@ -72,10 +89,25 @@ async function loadModel(){
     const compressed=Uint8Array.from(atob(window.gardenGLB),c=>c.charCodeAt(0))
     bytes=await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   } else {
-    const response=await fetch('garden.glb')
-    if(!response.ok) throw Error(response.status)
-    bytes=await response.arrayBuffer()
+    if(typeof DecompressionStream!=='undefined'){
+      try{
+        const res=await fetch('garden.glb.gz')
+        if(res.ok){
+          const body=await res.arrayBuffer()
+          const magic=new DataView(body)
+          if(magic.getUint16(0)===0x1f8b){
+            bytes=await new Response(new Blob([body]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+          }else if(magic.getUint32(0)===0x676c5446)bytes=body
+        }
+      }catch{ /* The uncompressed file remains available on older hosts. */ }
+    }
+    if(!bytes){
+      const res=await fetch('garden.glb')
+      if(!res.ok)throw Error(res.status)
+      bytes=await res.arrayBuffer()
+    }
   }
+  source=bytes
   const gltf=await new GLTFLoader().parseAsync(bytes,'')
   const root=gltf.scene
   root.traverse(o=>{
@@ -85,24 +117,47 @@ async function loadModel(){
     o.receiveShadow=true
     const m=o.material
     if(m.map)m.map.anisotropy=4
+    if(m.map&&/^(Baksteen|Hout|Keramiek|Gras|Dak|Klinker)/.test(m.name)){
+      m.bumpMap=m.map
+      m.bumpScale=m.name==='Dak'?.025:.008
+    }
     if(m.name==='Glas'){
-      m.metalness=.05
+      m.metalness=.24
       m.color.set('#44535c')
-      m.roughness=.32
+      m.roughness=.12
     }
     if(m.name.startsWith('Keramiek'))m.color.multiplyScalar(1.11)
     if(m.name==='Licht')m.color.multiplyScalar(1.6)
     if(m.name==='Metaal')m.metalness=.25
   })
   model=root
+  if(edited())reshape()
   scene.add(root)
   updateLayers()
   draw()
   return new Blob([bytes],{type:'model/gltf-binary'})
 }
+const originals=new WeakMap()
+function reshape(){
+  const maps=transforms(base,L)
+  model?.traverse(o=>{
+    if(!o.isMesh)return
+    const g=o.geometry,attr=g.attributes.position
+    if(!originals.has(g))originals.set(g,attr.array.slice())
+    const prev=originals.get(g),axes=maps[o.userData.layer]
+    for(let i=0;i<prev.length;i+=3){
+      attr.array[i]=axes[0](prev[i])
+      attr.array[i+1]=axes[1](prev[i+1])
+      attr.array[i+2]=axes[2](prev[i+2])
+    }
+    attr.needsUpdate=true
+    g.computeBoundingSphere()
+    g.computeBoundingBox()
+  })
+}
 function updateLayers(){
   model?.traverse(o=>{
-    if(o.isMesh)o.visible=enabled[o.userData.layer]!==false
+    if(o.isMesh)o.visible=group==='facade'?o.userData.layer==='Gevel':enabled[o.userData.layer]!==false
   })
   if(renderer)renderer.shadowMap.needsUpdate=true
 }
@@ -110,6 +165,7 @@ function go(name,category=''){
   close()
   stopMeasure()
   group=category
+  sync()
   main.classList.toggle('grouped',!!group)
   $('groups').hidden=!group
   $('gallery').hidden=!!group
@@ -119,15 +175,19 @@ function go(name,category=''){
   }
   view=name
   plan=name==='boven'
+  $('turnLeft').hidden=$('turnRight').hidden=plan||!!group
   ortho=plan||group==='facade'||name==='overzicht'||name==='woning'
   if(!plan&&!group)lastView=name
   const [eye,target]=views[name]
+  const centre=vector(target)
+
   controls?.dispose()
   camera=ortho?new T.OrthographicCamera(-1,1,1,-1,.05,110):new T.PerspectiveCamera(54,1,.025,100)
-  camera.position.copy(vector(eye))
+  camera.position.copy(vector(eye)).add(centre).sub(vector(target))
   if(plan)camera.position.z+=.0001
   controls=new OrbitControls(camera,viewport)
-  controls.target.copy(vector(target))
+  controls.target.copy(centre)
+  homeTarget=centre.clone()
   controls.minPolarAngle=0
   controls.maxPolarAngle=Math.PI*.499
   controls.minZoom=.42
@@ -149,7 +209,7 @@ function go(name,category=''){
   })
   changed=false
   if(!solar){
-    const direction={terras:[-5,2,7],boven:[1,1,10],overzicht:[5.3,4,7]}[name]||[-5,6,7]
+    const direction={terras:[5,-3,5],hoek:[-5,-4,6],gevel:[-5,6,5],boven:[1,1,10],overzicht:[-5.3,4,7]}[name]||[-5,6,7]
     sun.position.copy(sun.target.position).add(vector(direction).multiplyScalar(3))
   }
   for(const k of Object.keys(enabled))enabled[k]=k!=='Woning'||(!plan&&name!=='overzicht')
@@ -170,10 +230,21 @@ function resize(){
   cy=ortho?(h-(short?38:mobile?80:reserve-36))/2:h/2
   const size=views[view][2]
   if(ortho){
+    const target=vector(views[view][1])
+    if(edited()&&plan)target.set((L.left+L.X)/2,0,(L.cut+L.D)/2)
+    if(edited()&&group==='facade')target.y=L.H/2
+    if(edited()&&view==='overzicht')target.z+=(L.D-base.D)*.5
+    const delta=target.sub(homeTarget)
+    camera.position.add(delta)
+    controls.target.add(delta)
+    homeTarget.add(delta)
+  }
+  if(ortho){
     const side=group==='facade'
       ?Math.min(w*(mobile?.94:.82),Math.max(180,h-(short?170:270))/.36)
       :Math.min(w*(plan?.85:mobile?.98:.93),Math.max(240,h-reserve)/(plan?.96:view==='woning'?.96:.785))
-    scale=side/size
+    const fit=plan?Math.max(1,(L.X-L.left)/9.795,(L.D+.95)/9.39):view==='overzicht'?Math.max(1,L.D/8.44):1
+    scale=side/size/fit
     Object.assign(camera,{left:-w/2/scale,right:w/2/scale,top:cy/scale,bottom:(cy-h)/scale})
 
   }else{
@@ -199,7 +270,7 @@ function paint(){
     const side=scale*views[view][2]*camera.zoom
     Object.assign(still.style,{left:cx+'px',top:centerY+'px',width:side+'px',height:'auto'})
   }
-  live=!!model&&!group&&((changed&&!aligned)||solar||custom)&&!modelError
+  live=!!model&&(edited()||(!group&&((changed&&!aligned)||solar||custom)))&&!modelError
   if(live){
     try{
       if(!renderer){
@@ -219,13 +290,13 @@ function paint(){
       live=false
     }
   }
-  still.hidden=live
+  still.hidden=live||edited()
   el.hidden=!live
-  const busy=(solar||custom||(changed&&!aligned))&&!model
+  const busy=(edited()||solar||custom||(changed&&!aligned))&&!model
   const status=$('readout')
   status.hidden=!measuring&&!busy&&!modelError
   status.textContent=measuring ? (points.length===2?'≈ '+fmt(points[0].distanceTo(points[1]))+' m · Klik om opnieuw te meten':points.length?'Kies het eindpunt':'Kies het beginpunt') :
-    modelError?'3D niet beschikbaar · Vaste beelden blijven bruikbaar':busy?'3D-model laden…':''
+    modelError?'3D niet beschikbaar · Controleer WebGL of herstel de basismaten':busy?'3D-model laden…':''
   const north=new T.Vector3(-Math.sin(-bearing*rad),0,Math.cos(-bearing*rad)).transformDirection(camera.matrixWorldInverse)
   $('needle').style.transform=`rotate(${Math.atan2(north.x,north.y)}rad)`
   overlay()
@@ -241,7 +312,7 @@ function overlay(){
   let html=''
   const line=([x,y],[a,b],color='#647065',stroke=1)=>`<path d="M${x} ${y}L${a} ${b}" stroke="${color}" stroke-width="${stroke}"/>`
   const xy=(x,z,y=0)=>screen(new T.Vector3(x,y,z))
-  function dim(a,b,title,inside=false){
+  function dim(a,b,title,inside=false,id=''){
     const dx=b[0]-a[0],dy=b[1]-a[1]
     const len=Math.hypot(dx,dy)
     const ux=7*dy/len,uy=-7*dx/len
@@ -251,17 +322,17 @@ function overlay(){
     if(angle>90)angle-=180
     if(angle<-90)angle+=180
     const estimate=title.includes('≈')
-    const ink=inside?'#ffffff':estimate&&group?'#8a531f':'#606e62'
+    const ink=inside?'#ffffff':estimate?'#a45619':'#245943'
     html+=line(a,b,ink,1.2)
     for(const [x,y] of [a,b])html+=line([x-ux,y-uy],[x+ux,y+uy],ink,1.3)
-    html+=`<g transform="translate(${mx} ${my}) rotate(${angle})">
-      <rect x="${-bw/2}" y="-11" width="${bw}" height="22" rx="6" fill="${inside?(estimate?'#83501e':'#244d3b'):'#f5f6f2'}"/>
+    html+=`<g ${editAttr(id)} transform="translate(${mx} ${my}) rotate(${angle})">
+      <rect x="${-bw/2}" y="-11" width="${bw}" height="22" rx="6" fill="${inside?(estimate?'#a45619':'#205b43'):'#f5f6f2'}"/>
       <text fill="${inside?'white':ink}">${title}</text></g>`
   }
   if(grid&&group!=='facade'){
-    for(let i=0;i<10;i++){
-      html+=line(xy(i,0,.1),xy(i,L.D,.1),'#102e2580')
-      if(i<L.D)html+=line(xy(L.left,i,.1),xy(L.X,i,.1),'#102e2580')
+    for(let i=Math.ceil(L.left);i<=Math.max(L.D,L.X);i++){
+      if(i<=L.X)html+=line(xy(i,0,.1),xy(i,L.D,.1),'#102e2580')
+      if(i>=0&&i<L.D)html+=line(xy(L.left,i,.1),xy(L.X,i,.1),'#102e2580')
     }
   }
   if(group&&!measuring){
@@ -271,14 +342,14 @@ function overlay(){
     const pad=plan?.48:.76
     const x=L.left-pad,z=L.D+pad
     const ext=plan?0:-.29
-    dim(xy(x,0,ext),xy(x,L.D,ext),'≈ '+fmt(L.D)+' m')
-    dim(xy(L.left,z,ext),xy(L.X,z,ext),'≈ '+fmt(L.X-L.left)+' m')
+    dim(xy(x,0,ext),xy(x,L.D,ext),approx('depth')+fmt(L.D)+' m',false,'depth')
+    dim(xy(L.left,z,ext),xy(L.X,z,ext),approx('width')+fmt(L.X-L.left)+' m',false,'width')
     if(plan){
-      dim(xy(L.tx,1),xy(L.tx1,1),fmt(L.tx1-L.tx)+' m',true)
-      dim(xy(8,L.tz),xy(8,L.tz1),fmt(L.tz1-L.tz)+' m',true)
-      dim(xy(L.px,5.3),xy(L.px1,5.3),fmt(L.px1-L.px)+' m',true)
-      dim(xy(L.px1,6.65),xy(L.gx1,6.65),'≈ '+fmt(L.gx1-L.px1)+' m',true)
-      dim(xy(7.75,L.gz),xy(7.75,L.gz1),'≈ '+fmt(L.gz1-L.gz)+' m',true)
+      dim(xy(L.tx,1),xy(L.tx1,1),fmt(L.tx1-L.tx)+' m',true,'terrace')
+      dim(xy(8,L.tz),xy(8,L.tz1),fmt(L.tz1-L.tz)+' m',true,'length')
+      dim(xy(L.px,(L.tz1+L.D)/2),xy(L.px1,(L.tz1+L.D)/2),fmt(L.px1-L.px)+' m',true,'path')
+      dim(xy(L.px1,(L.gz+L.gz1)/2),xy(L.gx1,(L.gz+L.gz1)/2),approx('lawnW')+fmt(L.gx1-L.px1)+' m',true,'lawnW')
+      dim(xy(L.gx1-.8,L.gz),xy(L.gx1-.8,L.gz1),approx('lawnD')+fmt(L.gz1-L.gz)+' m',true,'lawnD')
     }
   }
   if(measuring&&points.length){
@@ -298,16 +369,16 @@ function dimensionGroup(id,xy,dim,line){
   const width=scale*camera.zoom
   const cm=n=>fmt(n*100,1).replace(/,0$/,'')+' cm'
   const metres=n=>fmt(n)+' m'
-  function tag([x,y],text,estimated=false){
+  function tag([x,y],text,estimated=false,id=''){
     const len=text.length*(w<660?5.8:7.3)+15
-    labels+=`<g transform="translate(${x} ${y})">
+    labels+=`<g ${editAttr(id)} transform="translate(${x} ${y})">
       <rect x="${-len/2}" y="-11" width="${len}" height="22" rx="6" fill="${estimated?'#83501e':'#244d3b'}"/>
       <text fill="white">${text}</text></g>`
   }
-  function segment(a,b,title,offset=0){
+  function segment(a,b,title,offset=0,id=''){
     const shifted=p=>[p[0],p[1]+offset]
     if(offset)labels+=line(a,shifted(a))+line(b,shifted(b))
-    segments.push([shifted(a),shifted(b),title])
+    segments.push([shifted(a),shifted(b),title,false,id])
   }
   if(id==='facade'){
     const face=(x,y)=>xy(x,0,y)
@@ -317,49 +388,51 @@ function dimensionGroup(id,xy,dim,line){
     for(let i=0;i<spans.length-1;i++){
       const a=spans[i],b=spans[i+1]
       const name=i===1?'Garage · ':i===3?'Pui · ':''
-      segment(face(a,L.H),face(b,L.H),(width>113||i===3?name:'')+cm(b-a),compact&&i%2===0?-54:-24)
+      segment(face(a,L.H),face(b,L.H),(width>113||i===3?name:'')+cm(b-a),compact&&i%2===0?-54:-24,i===1?'garage':i===3?'pui':'')
     }
     const panels=[L.glass,L.fixed,L.middle,L.end]
     for(let i=0;i<3;i++){
       const a=panels[i],b=panels[i+1]
       const name=i===1?'Deur · ':width>123?'Vast · ':''
-      segment(face(a,0),face(b,0),name+cm(b-a),width<96&&i===1?64:32)
+      segment(face(a,0),face(b,0),name+cm(b-a),width<96&&i===1?64:32,['fixed','door','pane'][i])
     }
     for(const args of segments)dim(...args)
     if(width>42){
       for(const x of [(L.grey+L.greyEnd)/2,(L.fixed+L.middle)/2]){
-        dim(face(x,.05),face(x,L.doorTop),'≈ '+metres(L.doorTop-.05),true)
+        dim(face(x,.05),face(x,L.doorTop),approx('height')+metres(L.doorTop-.05),true,'height')
       }
-      dim(face(.6,.05),face(.6,L.H),'≈ '+metres(L.H-.05),true)
+      dim(face(.6,.05),face(.6,L.H),approx('roof')+metres(L.H-.05),true,'roof')
     }else{
       const [x,y]=face(L.W/2,0)
-      tag([x,y+105],'≈ deurhoogte '+metres(L.doorTop-.05)+' · dakrand '+metres(L.H-.05),true)
+      tag([x,y+105],approx('height')+'deur '+metres(L.doorTop-.05),estimate('height'),'height')
+      tag([x,y+132],approx('roof')+'dakrand '+metres(L.H-.05),estimate('roof'),'roof')
     }
   }else if(id==='paving'){
-    dim(xy(L.tx,.85),xy(L.tx1,.85),metres(L.tx1-L.tx),true)
-    dim(xy(8,L.tz),xy(8,L.tz1),metres(L.tz1-L.tz),true)
-    dim(xy(L.px,4.9),xy(L.px1,4.9),metres(L.px1-L.px),true)
-    tag(xy(5.2,2.1),fmt((L.tx1-L.tx)*(L.tz1-L.tz))+' m²')
+    dim(xy(L.tx,.85),xy(L.tx1,.85),metres(L.tx1-L.tx),true,'terrace')
+    dim(xy(8,L.tz),xy(8,L.tz1),metres(L.tz1-L.tz),true,'length')
+    dim(xy(L.px,L.tz1+(L.D-L.tz1)*.31),xy(L.px1,L.tz1+(L.D-L.tz1)*.31),metres(L.px1-L.px),true,'path')
+    tag(xy((L.tx+L.tx1)/2,L.tz1*.7),fmt((L.tx1-L.tx)*(L.tz1-L.tz))+' m²')
     const edge=L.D-L.post/2
-    dim(xy(L.px-1.88,edge-1.1),xy(L.px,edge-1.1),'1,88 m',true)
-    dim(xy(L.px+.51,edge-1.3),xy(L.px+.51,edge),'1,30 m',true)
-    tag(xy(5.9,3.37),'Goot · 6 cm')
+    dim(xy(L.px-L.paving,edge-L.apron*.84),xy(L.px,edge-L.apron*.84),metres(L.paving),true,'paving')
+    dim(xy(L.px+.51,edge-L.apron),xy(L.px+.51,edge),metres(L.apron),true,'apron')
+    tag(xy(5.9,L.tz1+.29),'Goot · 6 cm')
   }else if(id==='planting'){
     const gx=L.gx1-L.px1,gz=L.gz1-L.gz
-    dim(xy(L.px1,6.8),xy(L.gx1,6.8),'≈ '+metres(gx),true)
-    dim(xy(8.36,L.gz),xy(8.36,L.gz1),'≈ '+metres(gz),true)
-    tag(xy(5.66,4.8),'≈ '+fmt(gx*gz,1)+' m²',true)
-    dim(xy(L.left,2.3),xy(L.tx,2.3),'≈ '+metres(L.tx-L.left),true)
-    dim(xy(L.left,3.48),xy(L.px,3.48),'≈ '+metres(L.px-L.left),true)
-    dim(xy(.89,L.tz1),xy(.89,L.D-.05-1.30),'≈ '+metres(L.D-.05-1.30-L.tz1),true)
+    dim(xy(L.px1,L.gz+gz*.7),xy(L.gx1,L.gz+gz*.7),approx('lawnW')+metres(gx),true,'lawnW')
+    dim(xy(L.gx1-.68,L.gz),xy(L.gx1-.68,L.gz1),approx('lawnD')+metres(gz),true,'lawnD')
+    tag(xy(L.px1+gx*.34,L.gz+gz*.28),(estimate('lawnW')||estimate('lawnD')?'≈ ':'')+fmt(gx*gz,1)+' m²',estimate('lawnW')||estimate('lawnD'))
+    dim(xy(L.left,L.tz1-.72),xy(L.tx,L.tz1-.72),'≈ '+metres(L.tx-L.left),true)
+    dim(xy(L.left,L.tz1+.37),xy(L.px,L.tz1+.37),'≈ '+metres(L.px-L.left),true)
+    dim(xy((L.left+L.px)/2,L.tz1),xy((L.left+L.px)/2,L.D-.05-L.apron),'≈ '+metres(L.D-.05-L.apron-L.tz1),true)
     const p=xy(L.tx1+.20,1.52)
     const q=[p[0]-103,p[1]]
     labels+=line(p,q,'#244d3b',1.8)
-    tag(q,'Border · '+cm(L.X-L.post/2-L.tx1))
+    tag(q,'Border · '+cm(L.X-L.post/2-L.tx1),false,'border')
   }else if(id==='boundary'){
-    dim(xy(L.left-.5,0),xy(L.left-.5,L.D),'≈ '+metres(L.D))
-    dim(xy(L.left,L.D+.45),xy(L.X,L.D+.45),'≈ '+metres(L.X-L.left))
-    dim(xy(L.gateX,L.D-.53),xy(L.gateX+L.gate,L.D-.53),'≈ '+metres(L.gate),true)
+    dim(xy(L.left-.5,0),xy(L.left-.5,L.D),approx('depth')+metres(L.D),false,'depth')
+    dim(xy(L.left,L.D+.45),xy(L.X,L.D+.45),approx('width')+metres(L.X-L.left),false,'width')
+    tag(xy(5.2,L.D*.46),approx('fence')+'Schutting '+metres(L.FH-.05),estimate('fence'),'fence')
+    dim(xy(L.gateX,L.D-.53),xy(L.gateX+L.gate,L.D-.53),approx('gate')+metres(L.gate),true,'gate')
     dim(xy(0,-.45),xy(L.W,-.45),fmt(L.W,3)+' m',true)
     tag(xy(6.6,L.D-.74),'≈ laatste vak '+metres(L.last),true)
   }
@@ -388,6 +461,17 @@ function zoom(f){
 }
 on('model',()=>go(plan||group?lastView:view))
 on('plan',()=>{go('boven');dimensions=true})
+function turn(sign){
+  if(plan||group||measuring)return
+  const offset=camera.position.clone().sub(controls.target)
+  offset.applyAxisAngle(new T.Vector3(0,1,0),sign*Math.PI/6)
+  camera.position.copy(controls.target).add(offset)
+  controls.update()
+  changed=true
+  draw()
+}
+on('turnLeft',()=>turn(-1))
+on('turnRight',()=>turn(1))
 on('plus',()=>zoom(1.23))
 on('minus',()=>zoom(1/1.23))
 on('fit',()=>go(view,group))
@@ -407,6 +491,7 @@ on('measure',()=>{
   draw()
 })
 let start
+viewport.addEventListener('pointerdown',e=>{if(e.target.closest('[data-edit]')){start=null;e.stopImmediatePropagation()}},true)
 function aim(e){
   const r=viewport.getBoundingClientRect()
   ray.setFromCamera({x:(e.clientX-r.left)/w*2-1,y:1-(e.clientY-r.top)/h*2},camera)
@@ -418,6 +503,7 @@ viewport.addEventListener('pointermove',e=>{
 })
 viewport.addEventListener('pointerup',e=>{
   if(!start||e.button!==0||Math.hypot(start[0]-e.clientX,start[1]-e.clientY)>5)return
+  if(e.target.closest('[data-edit]'))return
   if(group)return close()
   const p=aim(e)
   if(measuring&&p){
@@ -432,27 +518,33 @@ viewport.addEventListener('pointerup',e=>{
   const hit=ray.intersectObjects(model.children,true).find(h=>h.object.visible)
   if(hit){
     picked=hit.object.userData.layer
-    panel('info',layers[picked]||'Bodem',`<p>${notes[picked]||'Het maaiveld en de aarde zijn schematisch weergegeven.'}</p><button class="primary" id="more">Alle maten</button>`)
-    on('more',showSizes)
+    panel('info',layers[picked]||'Bodem',`<p>${info(picked)||'Het maaiveld en de aarde zijn schematisch weergegeven.'}</p><button class="primary" id="more">Maten bewerken</button>`)
+    on('more',()=>showSizes())
   }
 })
 window.addEventListener('resize',resize)
-window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(group&&!openPanel)leaveGroup();else{close();stopMeasure()}}})
-const notes={
-  Gevel:'De uitbouw is 2,40 m diep. De optelsom van de gemeten gevelstukken is 9,485 m. De dakrand ligt op ≈ 3,21 m boven peil.',
-  Woning:'Type C1, bouwnummer 17. De vloeren liggen op 2,93 en 5,86 m boven peil. Nok, goot en kozijnhoogtes zijn op schaal afgelezen.',
-  Terras:'12 × 5 tegels van 60 cm. Het terras is 7,20 × 3,00 m (21,60 m²). Aan de gevel ligt 8 cm grind, aan de graszijde een goot van 6 cm.',
-  Pad:'Het pad is 1,20 m breed en begint 22 cm vanaf de terrasrand. Naast de poort ligt 1,88 × 1,30 m bestrating.',
-  Gazon:`Het grasvlak is ≈ ${fmt(L.gx1-L.px1)} × ${fmt(L.gz1-L.gz)} m. De randen bij de schutting en de goot zijn geschat.`,
-  Buren:'Vier vakken met 12, 10, 10 en 10 planken. De geschatte diepte tot het hart van de achterste paal is 8,44 m.',
-  Achter:'De poort is ≈ 1,40 m breed. Het laatste vak en de totale breedte zijn nog niet ingemeten.',
-  Gaas:'Het gaashek staat 23 cm buiten de hoek van het huis. De hoogte is geschat.',
-  Haag:'De klimop bij de gevel is dichter dan langs de rest van het hek. Hoogte en dichtheid zijn geschat op basis van de foto’s.'
+new ResizeObserver(()=>resize()).observe(viewport)
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('edit').open&&!$('lightbox').open){if(group&&!openPanel)leaveGroup();else{close();stopMeasure()}}})
+function info(layer){
+  const n={
+    Gevel:`Pui ${fmt((L.end-L.glass)*100,1)} cm · dakrand ${approx('roof')}${metres(L.H-.05)} vanaf het terras.`,
+    Woning:'Uitbouw 2,40 m · vloeren op 2,93 en 5,86 m boven peil. Nok en goot zijn geschat.',
+    Terras:`${metres(L.tx1-L.tx)} × ${metres(L.tz1-L.tz)} · ${fmt((L.tx1-L.tx)*(L.tz1-L.tz))} m²`,
+    Pad:`Pad ${metres(L.px1-L.px)} · bij de poort ${metres(L.paving)} × ${metres(L.apron)}`,
+    Gazon:`${approx('lawnW')}${metres(L.gx1-L.px1)} × ${approx('lawnD')}${metres(L.gz1-L.gz)}`,
+    Buren:`Diepte tot hart achterpaal ${approx('depth')}${metres(L.D)}`,
+    Achter:`Poort ${approx('gate')}${metres(L.gate)} · scherm ${approx('fence')}${metres(L.FH-.05)} hoog`,
+    Gaas:`Afstand tot de hoek van het huis ${metres(-L.left)}`,
+    Haag:'De klimop bij de gevel is dichter dan langs de rest van het hek. Hoogte en dichtheid zijn geschat.'
+  }
+  return n[layer]
 }
 function close(){
   $(openPanel)?.classList.remove('active')
   openPanel=''
   $('panel').hidden=true
+  main.classList.remove('docked')
+  sync()
 }
 function panel(id,title,html,right=false){
   const same=openPanel===id
@@ -462,8 +554,10 @@ function panel(id,title,html,right=false){
   $(id)?.classList.add('active')
   $('panel').classList.toggle('right',right)
   $('panel').hidden=false
+  main.classList.toggle('docked',id==='sizes')
+  sync()
   $('panel').scrollTop=0
-  document.querySelector('h2').textContent=title
+  $('panel').querySelector('h2').textContent=title
   $('content').innerHTML=html
   decorate()
   return true
@@ -471,30 +565,177 @@ function panel(id,title,html,right=false){
 on('close',close)
 const row=(k,v)=>`<div class="row"><span>${k}</span><b>${v}</b></div>`
 const check=(id,k,v)=>`<label class="row">${k}<input type="checkbox" id="${id}" ${v?'checked':''}></label>`
+const missing=()=>estimates.filter(estimate)
+function sync(){
+  const measuringMode=group||openPanel==='sizes'
+  $('browse').classList.toggle('selected',!measuringMode&&openPanel!=='photos')
+  $('sizes').classList.toggle('selected',!!measuringMode)
+  $('photos').classList.toggle('selected',openPanel==='photos')
+  $('undo').disabled=!history.length
+  $('status').textContent=edited()?'Eigen maten':'Bestaande situatie'
+  $('status').title=local?'Metingen op dit apparaat':'Lokale opslag niet beschikbaar'
+}
+function notice(text){
+  const hint=$('hint')
+  hint.hidden=false
+  hint.textContent=text
+  clearTimeout(notice.timer)
+  notice.timer=setTimeout(()=>hint.hidden=true,3200)
+}
+function commit(next,remember=true){
+  const shape=layout(base,next)
+  if(remember)history.push(edits)
+  edits=next
+  L=shape
+  try{localStorage.setItem(key,JSON.stringify(next));local=true}catch{local=false}
+  reshape()
+  updateLayers()
+  sync()
+  resize()
+  if(openPanel==='sizes'){
+    const top=$('panel').scrollTop
+    close()
+    showSizes()
+    $('panel').scrollTop=top
+  }
+  notice(local?'Metingen bijgewerkt op dit apparaat':'Opslag niet beschikbaar. Exporteer je meetgegevens.')
+}
+function saveEdits(){
+  download(new Blob([JSON.stringify({version:1,metres:edits},null,2)],{type:'application/json'}),'Tuin-33-metingen.json')
+}
+$('import').onchange=async e=>{
+  const selected=e.target.files[0]
+  e.target.value=''
+  if(!selected)return
+  try{
+    if(selected.size>12000)throw Error()
+    const {version,metres}=JSON.parse(await selected.text())
+    if(version!==1||!metres||Array.isArray(metres)||typeof metres!=='object')throw Error()
+    commit(metres)
+    close()
+    showSizes()
+  }catch{notice('Controleer het meetbestand en de afmetingen.')}
+}
+on('undo',()=>{if(history.length)commit(history.pop(),false)})
+on('browse',()=>{if(group)leaveGroup();else{close();stopMeasure()}})
+const photos={...names,boven:'Plattegrond',aanzicht:'Gevelaanzicht'}
+const previewBox=$('lightbox')
+function showPhoto(id){
+  const ids=Object.keys(photos)
+  let index=ids.indexOf(id)
+  const update=offset=>{
+    index=(index+offset+ids.length)%ids.length
+    const name=ids[index]
+    $('large').src=renderURL(name)
+    $('large').alt=photos[name]
+    $('large').classList.remove('zoomed')
+    $('photoTitle').textContent=photos[name]
+    $('count').textContent=(index+1)+' / '+ids.length
+  }
+  update(0)
+  previewBox.showModal()
+  on('prev',()=>update(-1))
+  on('next',()=>update(1))
+  on('large',()=>$('large').classList.toggle('zoomed'))
+  on('back',()=>previewBox.close())
+  on('getPhoto',async()=>{
+    const name=ids[index]
+    download(await (await fetch(renderURL(name))).blob(),'Tuin-33-'+name+'.webp')
+  })
+  previewBox.onkeydown=e=>{
+    if(e.key==='ArrowRight')update(1)
+    if(e.key==='ArrowLeft')update(-1)
+  }
+}
+on('photos',()=>{
+  if(!panel('photos','Basisrenders',`<p>Bekijk de oorspronkelijke maten in zeven beelden. De omgeving is geschat.</p>
+    <div class="stills">${Object.entries(photos).map(([id,title])=>
+    `<button data-photo="${id}"><img alt="" src="${renderURL(id)}"><span>${title}<i data-icon="Maximize2"></i></span></button>`).join('')}</div>`,true))return
+  $('content').querySelectorAll('[data-photo]').forEach(btn=>btn.onclick=()=>showPhoto(btn.dataset.photo))
+})
+
+function current(id){
+  if(id==='pui')return L.end-L.glass
+  if(id==='lawnW')return L.gx1-L.px1
+  if(id==='lawnD')return L.gz1-L.gz
+  return edits[id]??spec[id][2]
+}
+function editAttr(id){
+  return id?`data-edit="${id}" role="button" aria-label="${spec[id][1]} wijzigen" tabindex="0"`:''
+}
+function edit(id){
+  if(!Object.hasOwn(spec,id))return
+  const [category,label,value,,,tip]=spec[id],modal=$('edit')
+  const stored=id==='pui'?'fixed':id
+  const cm=n=>String(Math.round(n*1000)/10).replace('.',',')
+  modal.innerHTML=`<form>
+    <div class="panelHead"><small>${category}</small><button type="button" id="cancel" aria-label="Sluiten"><i data-icon="X"></i></button></div>
+    <h2 id="editTitle">${label}</h2>
+    <p>${tip||'Meet de afstand tussen de aangegeven randen.'}</p>
+    <label class="number"><input id="distance" required inputmode="decimal" aria-label="Afstand in centimeter" value="${cm(current(id))}"><span>cm</span></label>
+    <p id="error" role="alert"></p>
+    <div class="reference">${estimates.includes(id)?'Oorspronkelijke schatting':'Oorspronkelijke maat'} · ${cm(value)} cm</div>
+    <button class="primary" type="submit"><i data-icon="Check"></i>Maat bevestigen</button>
+    ${edits[stored]!=null?'<button id="resetOne" type="button">Oorspronkelijke maat herstellen</button>':''}
+    </form>`
+  decorate()
+  on('cancel',()=>modal.close())
+  function apply(next){
+    try{commit(next);modal.close()}catch(error){$('error').textContent=error.message}
+  }
+  modal.querySelector('form').onsubmit=e=>{
+    e.preventDefault()
+    const raw=$('distance').value.trim().replace(',','.')
+    if(!/^\d{1,4}(\.\d)?$/.test(raw)){
+      $('error').textContent='Vul centimeters in met maximaal één decimaal.'
+      return
+    }
+    const metres=Number(raw)/100
+    if(id==='pui')apply({...edits,fixed:Math.round((metres-current('door')-current('pane'))*1000)/1000})
+    else apply({...edits,[id]:metres})
+  }
+  if($('resetOne'))on('resetOne',()=>{
+    const next={...edits}
+    delete next[stored]
+    apply(next)
+  })
+  modal.showModal()
+  $('distance').select()
+}
+document.addEventListener('click',e=>{
+  const target=e.target.closest('[data-edit]')
+  if(target)edit(target.dataset.edit)
+})
+$('drawing').addEventListener('keydown',e=>{
+  if(['Enter',' '].includes(e.key)&&e.target.dataset.edit){e.preventDefault();edit(e.target.dataset.edit)}
+})
 function showSizes(){
-  if(!panel('sizes','Maatvoering',`
+  const todo=missing(),done=estimates.length-todo.length
+  if(!todo.length)onlyMissing=false
+  const field=id=>`<button class="field ${estimate(id)?'pending':''}" data-edit="${id}">
+    <i data-icon="${estimate(id)?'Pencil':'Check'}"></i>${spec[id][1]}
+    <b>${approx(id)}${fmt(current(id)*100,1).replace(/,0$/,'')} cm</b>
+    <i data-icon="Pencil"></i></button>`
+  if(!panel('sizes','Inmeten',`
+    <div class="progress"><div><b>${todo.length?'Nog '+todo.length+' te meten':'Alles gecontroleerd'}</b><span>${done} / ${estimates.length}</span></div>
+    <progress max="${estimates.length}" value="${done}"></progress>
+    <p>Kies een groep en tik op een maatlijn. Oranje ≈ betekent geschat, groen is bevestigd.</p></div>
     <div class="groupPicker">${groupButtons()}</div>
     ${check('lines','Maatlijnen tonen',dimensions)}
-    <p>≈ is een schatting. Controleer die maten ter plaatse.</p>
-    <h3>Ingemeten</h3>
-    ${row('Terras','7,20 × 3,00 m')}${row('Klinkerpad','1,20 m')}${row('Tegelvlak bij poort','1,88 × 1,30 m')}
-    ${row('Grind / goot / border','8 / 6 / 40 cm')}
-    <h3>Achtergevel · vanaf de veldzijde</h3>
-    ${row('Muur / deur','216 / 104 cm')}${row('Muur incl. regenpijp','161 cm')}
-    ${row('Glaspui / muur','370,5 / 97 cm')}${row('Totaal',fmt(L.W,3)+' m')}
+    <div class="totals">${row('Terras',fmt((L.tx1-L.tx)*(L.tz1-L.tz))+' m²')}
+      ${row('Gazon',(estimate('lawnW')||estimate('lawnD')?'≈ ':'')+fmt((L.gx1-L.px1)*(L.gz1-L.gz))+' m²')}
+      ${row('Achterpui',fmt((L.end-L.glass)*100,1)+' cm')}</div>
+    ${todo.length?`<button id="todo" aria-pressed="${onlyMissing}"><i data-icon="ClipboardList"></i>${onlyMissing?'Alle maten bekijken':'Alleen nog te meten'}<i data-icon="ArrowRight"></i></button>`:''}
+    ${Object.values(groups).map(([name])=>{
+      const ids=Object.keys(spec).filter(id=>spec[id][0]===name&&(!onlyMissing||estimate(id)))
+      return ids.length?`<h3>${name}</h3>${ids.map(field).join('')}`:''
+    }).join('')}
     <h3>Tekening · C1 · bouwnummer 17</h3>
-    ${row('Uitbouw',fmt(L.extension)+' m')}${row('Vloeren boven peil','2,93 / 5,86 m')}
-    ${row('Goot boven peil','≈ '+fmt(L.gutter-L.P)+' m')}
-    ${row('Dakrand boven peil','≈ '+fmt(L.H-L.P)+' m')}${row('Nok boven peil','≈ '+fmt(L.ridge-L.P)+' m')}
-    <h3>Nog te meten</h3>
-    ${row('Terras tot dakrand','≈ '+fmt(L.H-.05)+' m')}
-    ${row('Breedte tussen heklijnen','≈ '+fmt(L.X-L.left)+' m')}
-    ${row('Gevel tot hart achterpaal','≈ '+fmt(L.D)+' m')}
-    ${row('Gazon','≈ '+fmt(L.gx1-L.px1)+' × '+fmt(L.gz1-L.gz)+' m')}
-    ${row('Poortbreedte','≈ '+fmt(L.gate)+' m')}
-    ${row('Schuttinghoogte','≈ '+fmt(L.FH)+' m')}
-    <p>De achterste planktelling wijkt circa 35 cm af van de breedte langs het huis. Het terras ligt in dit model ≈ 5 cm onder peil.</p>
-    <button class="primary" id="showPlan">Naar plattegrond</button>`,true))return
+    ${row('Uitbouw','2,40 m')}${row('Vloeren boven peil','2,93 / 5,86 m')}
+    ${row('Goot / nok boven peil','≈ 5,70 / ≈ 10,09 m')}
+    <p>Metingen blijven in deze browser. Gebruik Exporteren om ze op een ander apparaat of een andere URL te openen. De tegel- en planktelling blijft gelijk.</p>
+    <button id="backup" class="option"><i data-icon="Download"></i>Meetgegevens bewaren</button>
+    <button id="resetAll" class="option"><i data-icon="RotateCcw"></i>Alle basismaten herstellen</button>`,true))return
   bindGroups($('content'))
   $('lines').onchange=e=>{
     dimensions=e.target.checked
@@ -502,9 +743,17 @@ function showSizes(){
     if(dimensions&&(!ortho||view==='woning'))go('boven')
     draw()
   }
-  on('showPlan',()=>{dimensions=true;go('boven')})
+  if($('todo'))on('todo',()=>{
+    onlyMissing=!onlyMissing
+    close()
+    showSizes()
+    $('panel').scrollTop=$('todo').offsetTop-68
+  })
+  on('backup',saveEdits)
+  on('resetAll',()=>commit({}))
 }
 on('sizes',showSizes)
+
 on('layers',()=>{
   if(!panel('layers','Lagen',Object.entries(layers).map(([k,title])=>check(k,title,enabled[k])).join('')+
     '<p>Een nieuw camerastandpunt herstelt de standaardlagen. In Overzicht is het huis achter de gevel afgesneden voor vrij zicht op de tuin.</p>'))return
@@ -554,7 +803,8 @@ on('compass',showSun)
 on('guide',()=>panel('guide','Bediening',`
   ${row('Draaien','Slepen')}${row('Verschuiven','Rechtermuisknop')}
   ${row('Zoomen','Scrollen of knijpen')}${row('Onderdeel bekijken','Aanklikken')}
-  <p>Kies bij Maten een groep. Wissel onderaan tussen de aanzichten. Bruin met ≈ betekent geschat. Sluit met het kruisje of Esc.</p>
+  <p>Kies bij Inmeten een groep en tik op een maat. Oranje met ≈ betekent geschat. Gebruik de pijl bovenaan om je laatste wijziging terug te draaien.</p>
+  <p>Bij gewijzigde afmetingen zie je het interactieve model. Beelden bevat de oorspronkelijke renders. De bomen aan de horizon zijn een sfeerindicatie.</p>
   <p>Op de plattegrond verschuif je met één vinger. Kies Afstand meten en tik op twee punten voor een horizontale modelmaat. Druk op Esc of tik nogmaals op het gereedschap om te stoppen.</p>
   <p>Elk camerastandpunt opent met een Blender-render. Tijdens het bewegen zie je het interactieve model. Met Herstel beeld keer je terug naar het vaste standpunt.</p>
   <p>Het kompas is indicatief. Pas de oriëntatie aan via Zon en schaduw.</p>`))
@@ -595,12 +845,16 @@ async function capture(){
 on('save',()=>{
   if(!panel('save','Exporteren',`
     <button id="screenshot" class="option"><i data-icon="ImageIcon"></i>Huidige weergave · PNG</button>
-    <button id="original" class="option"><i data-icon="FileDown"></i>Originele render · WebP</button>
+    <button id="original" class="option"><i data-icon="FileDown"></i>Basisrender · WebP</button>
     <button id="glb" class="option"><i data-icon="FileBox"></i>Volledig model · GLB</button>
-    <p>De GLB bevat alle vaste onderdelen op ware grootte in meters.</p>`,true))return
+    <button id="json" class="option"><i data-icon="ClipboardList"></i>Meetgegevens · JSON</button>
+    <button id="read" class="option"><i data-icon="Upload"></i>Meetgegevens openen</button>
+    <p>De basisrender toont de oorspronkelijke maten. De GLB bevat alle vaste onderdelen op ware grootte in meters.</p>`,true))return
+  on('json',saveEdits)
+  on('read',()=>$('import').click())
   on('screenshot',async()=>{await capture();close()})
   on('original',async()=>{download(await (await fetch(renderURL(view))).blob(),'Tuin-33-'+view+'.webp');close()})
-  on('glb',async()=>{const blob=await file;if(blob){download(blob,'Tuin-33.glb');close()}})
+  on('glb',async()=>{const blob=await file;if(blob){download(edited()?new Blob([fitModel(source,base,L)],{type:blob.type}):blob,'Tuin-33.glb');close()}})
 })
 go('overzicht')
 const file=loadModel().catch(e=>{console.error(e);modelError=true;draw()})
