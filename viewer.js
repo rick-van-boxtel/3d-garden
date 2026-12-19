@@ -4,6 +4,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {createElement, ChevronLeft, ChevronRight, RotateCw, Orbit, Images, Undo2, Check, Pencil, ArrowRight, Upload, ClipboardList, RotateCcw, Box, Grid3x3, Ruler, RulerDimensionLine, PanelsTopLeft, Sun, Layers, Download, ChevronDown, Plus, Minus, Scan, Maximize2, CircleHelp, X, Image as ImageIcon, FileBox, FileDown} from 'lucide'
 import {daylight,direction,timeText} from './solar.mjs'
 import {hiddenHouse,surroundings} from './sun-shadows.mjs'
+import {design} from './design.mjs'
+import {designLayer} from './design-layer.mjs'
 import base from './layout.json'
 import {guides,diagram} from './guides.mjs'
 const instructions=guides(base)
@@ -82,6 +84,14 @@ const groups={
   boundary:['Erfgrenzen','boven']
 }
 let group='',previousView='overzicht'
+let sketch=design(L), structures, choice={pergola:false,shelter:false}
+const included=id=>choice[id]&&sketch[id].valid
+const hasDesign=()=>Object.keys(sketch).some(included)
+function clearDesign(){
+  choice={pergola:false,shelter:false}
+  updateLayers()
+  draw()
+}
 function groupButtons(){
   return Object.entries(groups).map(([id,[label]])=>
     `<button data-group="${id}" aria-pressed="${group===id}">${label}</button>`).join('')
@@ -148,6 +158,9 @@ async function loadModel(){
     if(m.name==='Metaal')m.metalness=.25
   })
   model=root
+  structures=designLayer(root)
+  structures.rebuild(sketch)
+  scene.add(structures.root)
   if(edited())reshape()
   houseShadow=hiddenHouse(root)
   scene.add(root,houseShadow)
@@ -174,6 +187,7 @@ function reshape(){
   })
 }
 function updateLayers(){
+  for(const part of structures?.root.children||[])part.visible=!group&&included(part.userData.design)
   if(houseShadow)houseShadow.visible=solar&&!enabled.Woning
   context.group.visible=solar&&neighbors
   context.moveFence(L.D)
@@ -188,7 +202,7 @@ function studioLight(name){
 }
 function go(name,category=''){
   if(category)exitSun()
-  if(!solar||openPanel!=='sun')close()
+  if(category||!['sun','design'].includes(openPanel))close()
   stopMeasure()
   group=category
   sync()
@@ -248,7 +262,7 @@ function resize(){
   w=viewport.clientWidth
   h=viewport.clientHeight
   const mobile=w<=660&&innerHeight>570, short=innerHeight<=570
-  const compact=openPanel==='sun'&&innerWidth<=1119
+  const compact=['sun','design'].includes(openPanel)&&innerWidth<=1119
   const reserve=compact?75:short?72:mobile?182:Math.min(171,118+w*.034)
   cy=ortho?(h-(short?38:mobile?80:reserve-36))/2:h/2
   if(compact&&ortho)cy=(h+48)/2
@@ -294,7 +308,12 @@ function paint(){
     const side=scale*views[view][2]*camera.zoom
     Object.assign(still.style,{left:cx+'px',top:centerY+'px',width:side+'px',height:'auto'})
   }
-  live=!!model&&(edited()||(!group&&((changed&&!aligned)||solar||custom)))&&!modelError
+  const sketchRender= !group&&view==='overzicht'&&included('pergola')&&included('shelter')
+  const dynamicDesign=!group&&hasDesign()&&!sketchRender
+  const imageName=sketchRender?'schets':view
+  if(still.getAttribute('src')!==renderURL(imageName))still.src=renderURL(imageName)
+  still.alt=sketchRender?'Tuin met open pergola en overkapping':names[view]|| (plan?'Plattegrond':'Achtergevel')
+  live=!!model&&(dynamicDesign||edited()||(!group&&((changed&&!aligned)||solar||custom)))&&!modelError
   if(live){
     try{
       if(!renderer){
@@ -314,9 +333,9 @@ function paint(){
       live=false
     }
   }
-  still.hidden=live||edited()||solar
+  still.hidden=live||edited()||solar||dynamicDesign
   el.hidden=!live
-  const busy=(edited()||solar||custom||(changed&&!aligned))&&!model
+  const busy=(dynamicDesign||edited()||solar||custom||(changed&&!aligned))&&!model
   const status=$('readout')
   status.hidden=!measuring&&!busy&&!modelError
   status.textContent=measuring ? (points.length===2?'≈ '+fmt(points[0].distanceTo(points[1]))+' m · Klik om opnieuw te meten':points.length?'Kies het eindpunt':'Kies het beginpunt') :
@@ -362,6 +381,18 @@ function overlay(){
   if(group&&!measuring){
     const labels=dimensionGroup(group,xy,dim,line)
     html+=labels
+  }else if(hasDesign()&&!measuring){
+    if(plan&&!solar&&dimensions){
+      for(const [id,{x,z,width,depth}] of Object.entries(sketch)){
+        if(!included(id))continue
+        const title=fmt(width)+' × '+fmt(depth)+' m'
+        dim(xy(x,z+depth/2),xy(x+width,z+depth/2),title,true)
+      }
+      if(included('shelter')){
+        const {x,z}=sketch.shelter
+        dim(xy(x+1.5,L.tz1),xy(x+1.5,z),'≈ '+metres(z-L.tz1))
+      }
+    }
   }else if(!solar&&ortho&&dimensions&&!measuring&&view!=='woning'){
     const pad=plan?.48:.76
     const x=L.left-pad,z=L.D+pad
@@ -538,10 +569,11 @@ viewport.addEventListener('pointerup',e=>{
     draw()
     return
   }
-  if(openPanel==='sun')return
+  if(['sun','design'].includes(openPanel))return
   if(openPanel)return close()
   if(!model)return
-  const hit=ray.intersectObjects(model.children,true).find(h=>h.object.visible)
+  const hit=ray.intersectObjects([...model.children,...structures.root.children],true).find(h=>h.object.visible)
+  if(hit?.object.userData.design)return showDesign()
   if(hit){
     properties(hit.object.userData.layer)
   }
@@ -617,8 +649,8 @@ function panel(id,title,html,right=false){
   $(id)?.classList.add('active')
   $('panel').classList.toggle('right',right)
   $('panel').hidden=false
-  main.classList.toggle('docked',['sizes','photos','info','sun'].includes(id))
-  main.classList.toggle('study',id==='sun')
+  main.classList.toggle('docked',['sizes','photos','info','sun','design'].includes(id))
+  main.classList.toggle('study',id==='sun'||id==='design')
   sync()
   $('panel').scrollTop=0
   $('panel').querySelector('h2').textContent=title
@@ -632,11 +664,13 @@ const check=(id,k,v)=>`<label class="row">${k}<input type="checkbox" id="${id}" 
 const missing=()=>estimates.filter(estimate)
 function sync(){
   const measuringMode=group||openPanel==='sizes'
-  $('browse').classList.toggle('selected',!solar&&!measuringMode&&openPanel!=='photos')
+  $('browse').classList.toggle('selected',!solar&&!measuringMode&&!hasDesign()&&!['photos','design'].includes(openPanel))
   $('sizes').classList.toggle('selected',!!measuringMode)
   $('photos').classList.toggle('selected',openPanel==='photos')
+  $('design').classList.toggle('selected',!solar&&!measuringMode&&openPanel!=='photos'&&(openPanel==='design'||hasDesign()))
+  if(openPanel==='design'&&$('compare'))$('compare').textContent=hasDesign()?'Toon bestaand':'Toon ontwerp'
   $('undo').disabled=!history.length
-  $('status').textContent=edited()?'Eigen maten':'Bestaande situatie'
+  $('status').textContent=hasDesign()&&!group?'Schetsontwerp':edited()?'Eigen maten':'Bestaande situatie'
   $('status').title=local?'Metingen op dit apparaat':'Lokale opslag niet beschikbaar'
 }
 function notice(text){
@@ -651,6 +685,12 @@ function commit(next,remember=true){
   if(remember)history.push(edits)
   edits=next
   L=shape
+  sketch=design(L)
+  structures?.rebuild(sketch)
+  if(['sun','design'].includes(openPanel)){
+    document.querySelector('#content .structures').innerHTML=switches()
+    bindSwitches()
+  }
   try{localStorage.setItem(key,JSON.stringify(next));local=true}catch{local=false}
   reshape()
   updateLayers()
@@ -681,16 +721,79 @@ $('import').onchange=async e=>{
   }catch{notice('Controleer het meetbestand en de afmetingen.')}
 }
 on('undo',()=>{if(history.length)commit(history.pop(),false)})
-on('browse',()=>{exitSun();if(group)leaveGroup();else{close();stopMeasure()}})
-const photos={...names,boven:'Plattegrond',aanzicht:'Gevelaanzicht'}
+on('browse',()=>{clearDesign();exitSun();if(group)leaveGroup();else{close();stopMeasure()}})
+const conceptImages={schets:'Samen',pergola:'Pergola',overkapping:'Overkapping'}
+function switches(){
+  return Object.entries(sketch).map(([id,item])=>{
+    const title=id==='shelter'?'Overkapping':'Pergola'
+    const note=item.valid?`${fmt(item.width)} × ${fmt(item.depth)} m · ${metres(item.clear)} vrij`:'Past niet binnen de ingevoerde maten'
+    return `<label class="row structure"><span>${title}<small>${note}</small></span><input id="${id}" type="checkbox" ${item.valid?'':'disabled'} ${included(id)?'checked':''}></label>`
+  }).join('')
+}
+function bindSwitches(){
+  for(const id of Object.keys(sketch)){
+    $(id).onchange=e=>{
+      choice[id]=e.target.checked
+      updateLayers()
+      sync()
+      draw()
+    }
+  }
+}
+function miniatures(items){
+  return Object.entries(items).map(([id,title])=>
+    `<button data-photo="${id}"><img alt="" src="${renderURL(id)}"><span>${title}<i data-icon="Maximize2"></i></span></button>`).join('')
+}
+function bindPhotos(){
+  $('content').querySelectorAll('[data-photo]').forEach(btn=>btn.onclick=()=>showPhoto(btn.dataset.photo))
+}
+function showDesign(){
+  if(openPanel==='design')return close()
+  if(group)leaveGroup()
+  stopMeasure()
+  exitSun()
+  if(!hasDesign())choice={pergola:true,shelter:true}
+  if(!plan&&view!=='overzicht')go('overzicht')
+  panel('design','Tuinontwerp',`
+    <div class="structures">${switches()}</div>
+    <div class="designActions">
+      <button id="compare">Bestaand</button>
+      <button id="shade"><i data-icon="Sun"></i>Bekijk schaduw</button>
+    </div>
+    <h3>Ontwerpbeelden</h3>
+    <div class="stills concepts">${miniatures(conceptImages)}</div>
+    <p>Deze drie renders tonen beide bouwwerken met de oorspronkelijke tuinmaten.</p>
+    <h3>Open pergola</h3>
+    <p>Vanaf de achterpui tot de buitenrand van de tegels, inclusief 8 cm grind. De staanders houden het pad en de goot vrij. Open houten liggers laten licht door.</p>
+    <h3>Overkapping van 9 m²</h3>
+    <p>Vrijstaand in de grashoek, met een dicht dak en houten latten langs de schuttingen. De vloer blijft gras. De buitenmaat van het dak is 3 × 3 m.</p>
+    <p class="sunInfo">Schetsontwerp. Hoogtes en afstanden tot de schutting zijn voorlopig. Bevestiging, draagkracht en afwatering zijn nog niet uitgewerkt.</p>`,true)
+  bindSwitches()
+  bindPhotos()
+  on('compare',()=>{
+    const active=hasDesign()
+    choice={pergola:!active,shelter:!active}
+    for(const id of Object.keys(choice))$(id).checked=included(id)
+    updateLayers()
+    sync()
+    draw()
+  })
+  on('shade',showSun)
+  updateLayers()
+  sync()
+  draw()
+}
+on('design',showDesign)
+const photos={...conceptImages,...names,boven:'Plattegrond',aanzicht:'Gevelaanzicht'}
 const previewBox=$('lightbox')
 function showPhoto(id){
-  const ids=Object.keys(photos)
+  const ids=Object.keys(photos).filter(key=>(key in conceptImages)===(id in conceptImages))
   let index=ids.indexOf(id)
   const update=offset=>{
     index=(index+offset+ids.length)%ids.length
     const name=ids[index]
     $('large').src=renderURL(name)
+    $('lightbox').querySelector('small').textContent=name in conceptImages?'Schetsontwerp':'Basisrender'
     $('large').alt=photos[name]
     $('large').classList.remove('zoomed')
     $('photoTitle').textContent=photos[name]
@@ -712,10 +815,11 @@ function showPhoto(id){
   }
 }
 on('photos',()=>{
-  if(!panel('photos','Basisrenders',`<p>Bekijk de oorspronkelijke maten in zeven beelden. De omgeving is geschat.</p>
-    <div class="stills">${Object.entries(photos).map(([id,title])=>
-    `<button data-photo="${id}"><img alt="" src="${renderURL(id)}"><span>${title}<i data-icon="Maximize2"></i></span></button>`).join('')}</div>`,true))return
-  $('content').querySelectorAll('[data-photo]').forEach(btn=>btn.onclick=()=>showPhoto(btn.dataset.photo))
+  if(!panel('photos','Beelden',`<h3>Ontwerp</h3>
+    <div class="stills concepts">${miniatures(conceptImages)}</div>
+    <h3>Bestaande tuin</h3><p>De renders gebruiken de oorspronkelijke maten. De omgeving is geschat.</p>
+    <div class="stills">${miniatures({...names,boven:'Plattegrond',aanzicht:'Gevelaanzicht'})}</div>`,true))return
+  bindPhotos()
 })
 
 function current(id){
@@ -785,6 +889,7 @@ $('drawing').addEventListener('keydown',e=>{
   if(['Enter',' '].includes(e.key)&&e.target.dataset.edit){e.preventDefault();edit(e.target.dataset.edit)}
 })
 function showSizes(){
+  clearDesign()
   const todo=missing(),done=estimates.length-todo.length
   if(!todo.length)onlyMissing=false
   const field=id=>`<button class="field ${estimate(id)?'pending':''}" data-edit="${id}">
@@ -918,6 +1023,7 @@ function showSun(){
     </div>
     <div class="dayEnds"><span>Op <b id="rise"></b></span><span id="alt"></span><span>Onder <b id="set"></b></span></div>
     <label class="row">Schaduw van buren <small>geschat</small><input type="checkbox" id="neighbors" ${neighbors?'checked':''}></label>
+    <div class="structures">${switches()}</div>
     <details id="settings"><summary>Tuinrichting <b id="orientation"></b></summary>
       <p>Ga bij de achterpui staan. Richt je telefoon recht de tuin in, parallel aan het pad. Lees de kompasrichting af, liefst op afstand van metaal.</p>
       <label class="row">Graden vanaf noord <input id="bearing" type="number" inputmode="numeric" min="0" max="359" step="1" value="${bearing}"></label>
@@ -926,6 +1032,7 @@ function showSun(){
     <p class="sunInfo">Nederlandse tijd · helder weer. De woning en schuttingen tellen ook in de plattegrond mee. De tuinrichting is afgeleid uit fotoschaduwen. De berging en omliggende huizen zijn benaderingen. Bomen buiten de tuin ontbreken.</p>
     <button class="primary" id="resetLight">Terug naar renderlicht</button>`,true))return
   solar=true
+  bindSwitches()
   main.classList.add('sunMode')
   $('clock').hidden=false
   sync()
@@ -1010,18 +1117,18 @@ async function capture(){
     const label=`${dateLabel()} · ${timeText(minutes)} · ${manual?'':'≈ ' }${bearing}° · ${neighbors?'met':'zonder'} buren · indicatie`
     ctx.fillText(label,12,h-12,w-24)
   }
-  const suffix=solar?'-'+date+'-'+timeText(minutes).replace(':',''):''
+  const suffix=(hasDesign()?'-ontwerp':'')+(solar?'-'+date+'-'+timeText(minutes).replace(':',''):'')
   c.toBlob(blob=>download(blob,'Tuin-33-'+view+suffix+'.png'))
 }
 on('save',()=>{
   if(!panel('save','Exporteren',`
     <button id="screenshot" class="option"><i data-icon="ImageIcon"></i>Huidige weergave · PNG</button>
     <button id="original" class="option"><i data-icon="FileDown"></i>Basisrender · WebP</button>
-    <button id="glb" class="option"><i data-icon="FileBox"></i>Volledig model · GLB</button>
+    <button id="glb" class="option"><i data-icon="FileBox"></i>Bestaande tuin · GLB</button>
     <button id="json" class="option"><i data-icon="ClipboardList"></i>Meetgegevens · JSON</button>
     <button id="read" class="option"><i data-icon="Upload"></i>Meetgegevens openen</button>
-    <p>De basisrender toont de oorspronkelijke maten. De GLB bevat alle vaste onderdelen op ware grootte in meters.</p>`,true))return
-  if(solar&&!live)$('screenshot').disabled=true
+    <p>De basisrender toont de oorspronkelijke maten. De GLB bevat de bestaande tuin in meters. Bewaar het ontwerp als PNG.</p>`,true))return
+  if((solar||hasDesign())&&!live&&still.hidden)$('screenshot').disabled=true
   on('json',saveEdits)
   on('read',()=>$('import').click())
   on('screenshot',async()=>{await capture();close()})
@@ -1030,4 +1137,5 @@ on('save',()=>{
 })
 go('overzicht')
 if(location.hash==='#zon')showSun()
+if(location.hash==='#ontwerp')showDesign()
 const file=loadModel().catch(e=>{console.error(e);modelError=true;draw()})

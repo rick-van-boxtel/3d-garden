@@ -1,6 +1,6 @@
 # Tuin 33
 
-Interactief model van de bestaande tuin van bouwnummer 17, type C1. De nieuwe inrichting komt in een volgende ontwerpfase.
+Interactief model van de bestaande tuin van bouwnummer 17, type C1. Een eerste schets van een pergola en overkapping is als aparte ontwerplaag toegevoegd.
 
 ## Openen
 
@@ -10,6 +10,17 @@ Open het losse bestand **Tuin-33.html** in een recente desktopbrowser. Dit besta
 - **Overzicht** is een doorsnede. **Woning** toont ook de garage, bovenverdieping en kap. **Plattegrond** is een loodrechte projectie. Kies het meetgereedschap en klik twee punten aan voor een horizontale afstand. Deze meting geldt voor het model.
 - **Inmeten** toont vier groepen op het gevelaanzicht of de plattegrond. Kies gevel en deuren, terras en paden, gazon en borders of erfgrenzen. Met Escape sluit je de maatgroep. Selecteer een onderdeel in het model om de materiaalaanduiding en bijbehorende maten te bekijken. **≈** betekent geschat. **Exporteren** geeft een PNG van het beeld, een origineel WebP-bestand of de volledige GLB in meters. Losse voorwerpen en voorgestelde bouwwerken ontbreken bewust.
 - **Zon** opent de interactieve zonstudie. De directe link eindigt op `/#zon`. Kies een seizoen of datum en verschuif de tijd tussen zonsopkomst en zonsondergang. Schakel tussen 3D en plattegrond. Sluit het paneel met het kruisje voor meer ruimte. Tik op de klok om verder te gaan of op **Bekijken** voor normaal licht.
+
+## Ontwerp · pergola en overkapping
+
+Open **Ontwerp** of gebruik de link met `/#ontwerp`. Het ontwerp gebruikt dezelfde tuingeometrie als de bestaande situatie. Zet beide bouwwerken afzonderlijk aan of uit, bekijk de maatlabels in de plattegrond of kies **Bekijk schaduw**. Met **Bekijken** ga je terug naar de bestaande situatie. Inmeten gebeurt in de bestaande situatie.
+
+- De pergola volgt de verlengde rand van het pad en het uiteinde van het lichte terras aan de schuttingzijde. Met de oorspronkelijke maten is dat 5,78 × 3,08 m vanaf de gevel, inclusief de grindstrook. De voetplaten staan op de tegels vóór de goot. De vrije hoogte is voorlopig 2,58 m.
+- De overkapping staat in de hoek van het gazon bij de achter- en zijschutting. Het dak meet 3 × 3 m aan de buitenkant en de vrije hoogte is 2,30 m. Bij de basismaten ligt de dakrand ongeveer 10 cm van de binnenkant van beide schuttingen. Dan blijft er circa 2,21 m tussen de daken. De viewer verbergt een bouwwerk als het buiten de aangepaste maten valt.
+- Schakelaars en de zonnestand werken op het interactieve model. De drie ontwerpbeelden tonen de oorspronkelijke maten met beide bouwwerken. Exporteer het beeld als PNG. De GLB en JSON blijven respectievelijk de bestaande tuin en de metingen bevatten.
+- De overspanningen, profielen, gevelbevestiging, fundering en afwatering zijn schematisch. Voor uitvoering is technische uitwerking nodig.
+
+`design.mjs` levert de geometrie voor Three.js en Blender. Render de ontwerpbeelden met Node.js op het zoekpad via `blender -b -P model/build.py -- 1480 16 schets pergola overkapping concept dense render` en voer daarna `python model/finish.py schets pergola overkapping` uit. Met `woning concept dense render save saveonly` na de twee getallen maak je een apart Blender-bestand.
 
 ## Zonstudie · v2.4
 

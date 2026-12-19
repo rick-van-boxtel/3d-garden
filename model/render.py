@@ -30,6 +30,8 @@ sun.color=(1,.83,.62)
 sun.angle=.065
 light=bpy.data.objects.new('Zon',sun)
 scene.collection.objects.link(light)
+if 'concept' in args:
+    exec((root/'model/concept.py').read_text())
 exec((root/'model/horizon.py').read_text())
 light.rotation_euler=Vector(point(5,-6,-7)).to_track_quat('-Z','Y').to_euler()
 views={
@@ -43,17 +45,20 @@ views={
  'hoek':([2.37,3.28,1.62],[8.65,6.20,1.13],24)
 }
 (root/'views.json').write_text(json.dumps(views,indent=2)+'\n')
+if 'concept' in args:
+    views.update(schets=views['overzicht'], pergola=([2.35,8.05,1.63],[5.49,1.01,1.76],23),
+                 overkapping=([2.28,3.54,1.54],[7.60,6.52,1.32],26))
 for name in args:
     if name not in views: continue
     eye,target,size=views[name]
-    studio=name in ['overzicht','boven','woning','aanzicht','achterhek']
+    studio=name in ['schets','overzicht','boven','woning','aanzicht','achterhek']
     bpy.data.collections['Omgeving'].hide_viewport=studio
     bpy.data.collections['Omgeving'].hide_render=studio
     for ob in scene.objects:
         if ob.type=='MESH':
             ob.hide_render=(not ob.name.startswith('Achter_') if name=='achterhek'
                             else not ob.name.startswith('Gevel_') if name=='aanzicht'
-                            else (studio and ob.name.startswith('Omgeving_')) or (ob.name.startswith('Woning_') and name in ['overzicht','boven']))
+                            else (studio and ob.name.startswith('Omgeving_')) or (ob.name.startswith('Woning_') and name in ['schets','overzicht','boven']))
     cam.location=point(*eye)
     cam.rotation_euler=(Vector(point(*target))-cam.location).to_track_quat('-Z','Y').to_euler()
     camera.type='ORTHO' if studio else 'PERSP'
@@ -61,7 +66,7 @@ for name in args:
     else: camera.lens=size
     scene.render.film_transparent=studio
     # Studio key light for the axonometric view. Use distinct photo angles for each still.
-    direction={'achterhek':(-2,6,-5),'overzicht':(5.3,-4,-7),'boven':(-1,-1,-10),'terras':(-5,3,-5),'hoek':(5,4,-6),'gevel':(5,-6,-5)}.get(name,(5,-6,-7))
+    direction={'schets':(4.5,-4,-7),'pergola':(4.4,-5.7,-6),'overkapping':(7,3,-4),'achterhek':(-2,6,-5),'overzicht':(5.3,-4,-7),'boven':(-1,-1,-10),'terras':(-5,3,-5),'hoek':(5,4,-6),'gevel':(5,-6,-5)}.get(name,(5,-6,-7))
     light.rotation_euler=Vector(point(*direction)).to_track_quat('-Z','Y').to_euler()
     scene.render.resolution_x=int(args[0])
     scene.render.resolution_y=int(args[0]) if studio and name not in ('aanzicht','achterhek') else round(int(args[0])*(.36 if name=='aanzicht' else .625))
@@ -75,7 +80,7 @@ for name in args:
                 area.spaces.active.region_3d.view_perspective='CAMERA'
                 area.spaces.active.overlay.show_overlays=False
                 area.spaces.active.shading.color_type='TEXTURE'
-        bpy.ops.wm.save_as_mainfile(filepath=str(root.parent/'Tuin-33.blend'),compress=True)
+        bpy.ops.wm.save_as_mainfile(filepath=str(root.parent/('Tuin-33-ontwerp.blend' if 'concept' in args else 'Tuin-33.blend')),compress=True)
     if 'saveonly' in args: continue
     scene.render.filepath=str(root/'renders'/(name+'.png'))
     bpy.ops.render.render(write_still=True)
