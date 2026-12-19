@@ -46,6 +46,8 @@ for name in args:
     if name not in views: continue
     eye,target,size=views[name]
     studio=name in ['overzicht','boven','woning','aanzicht']
+    bpy.data.collections['Omgeving'].hide_viewport=studio
+    bpy.data.collections['Omgeving'].hide_render=studio
     for ob in scene.objects:
         if ob.type=='MESH':
             ob.hide_render=(not ob.name.startswith('Gevel_') if name=='aanzicht'
@@ -72,5 +74,6 @@ for name in args:
                 area.spaces.active.overlay.show_overlays=False
                 area.spaces.active.shading.color_type='TEXTURE'
         bpy.ops.wm.save_as_mainfile(filepath=str(root.parent/'Tuin-33.blend'),compress=True)
+    if 'saveonly' in args: continue
     scene.render.filepath=str(root/'renders'/(name+'.png'))
     bpy.ops.render.render(write_still=True)

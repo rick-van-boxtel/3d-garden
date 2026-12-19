@@ -57,7 +57,7 @@ const enabled=Object.fromEntries(Object.keys(layers).map(k=>[k,true]))
 let renderer,model,modelError,camera,controls,view,plan,ortho,w,h,scale,cy
 let homeTarget,homeRotation,live=false,changed=false,grid=false,dimensions=true,measuring=false,points=[],preview,frame=0
 let bearing=180,minutes=930,solar=false,date='2026-09-25'
-let openPanel='',picked='',lastView='overzicht'
+let openPanel='',lastView='overzicht'
 const groups={
   facade:['Gevel en deuren','aanzicht'],
   paving:['Terras en paden','boven'],
@@ -180,10 +180,9 @@ function go(name,category=''){
   if(!plan&&!group)lastView=name
   const [eye,target]=views[name]
   const centre=vector(target)
-
   controls?.dispose()
   camera=ortho?new T.OrthographicCamera(-1,1,1,-1,.05,110):new T.PerspectiveCamera(54,1,.025,100)
-  camera.position.copy(vector(eye)).add(centre).sub(vector(target))
+  camera.position.copy(vector(eye))
   if(plan)camera.position.z+=.0001
   controls=new OrbitControls(camera,viewport)
   controls.target.copy(centre)
@@ -203,7 +202,7 @@ function go(name,category=''){
   controls.update()
   homeRotation=camera.quaternion.clone()
   controls.addEventListener('change',()=>{
-    if((!model || modelError)&&!plan&&!group)return
+    if(modelError&&!plan&&!group)return
     changed=true
     draw()
   })
@@ -219,7 +218,7 @@ function go(name,category=''){
   for(const b of $('gallery').children)b.classList.toggle('chosen',b.dataset.view===view)
   main.classList.toggle('perspective',!ortho)
   still.src=renderURL(name)
-  still.alt=names[name]||'Plattegrond van de tuin'
+  still.alt=names[name]||(name==='aanzicht'?'Achtergevel met maatvoering':'Plattegrond van de tuin')
   resize()
 }
 function resize(){
@@ -517,14 +516,48 @@ viewport.addEventListener('pointerup',e=>{
   if(!model)return
   const hit=ray.intersectObjects(model.children,true).find(h=>h.object.visible)
   if(hit){
-    picked=hit.object.userData.layer
-    panel('info',layers[picked]||'Bodem',`<p>${info(picked)||'Het maaiveld en de aarde zijn schematisch weergegeven.'}</p><button class="primary" id="more">Maten bewerken</button>`)
-    on('more',()=>showSizes())
+    properties(hit.object.userData.layer)
   }
 })
 window.addEventListener('resize',resize)
 new ResizeObserver(()=>resize()).observe(viewport)
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('edit').open&&!$('lightbox').open){if(group&&!openPanel)leaveGroup();else{close();stopMeasure()}}})
+// Use the visible layer as a shortcut to its orthographic drawing.
+const details={
+  Gevel:['facade','Bruine baksteen · glas · aluminium'],
+  Woning:['facade','Metselwerk · dakpannen · dakgrind'],
+  Terras:['paving','Keramische tegels · grind · afvoergoot'],
+  Pad:['paving','Klinkers · betontegels'],
+  Gazon:['planting','Gras · opsluitband'],
+  Buren:['boundary','Hout · betonpalen'],
+  Achter:['boundary','Hout · betonpalen · metalen poortframe'],
+  Gaas:['boundary','Staal'],
+  Haag:['planting','Klimop in groei'],
+  Basis:['planting','Grond']
+}
+function properties(id){
+  const [category,materials]=details[id]||details.Basis
+  const area=(w,d,uncertain=false)=>(uncertain?'≈ ':'')+fmt(w*d)+' m²'
+  const metrics={
+    Gevel:[['Breedte',fmt(L.W,3)+' m'],['Hoogte kozijn',approx('height')+metres(L.doorTop-.05)]],
+    Woning:[['Goot boven peil','≈ 5,70 m'],['Nok boven peil','≈ 10,09 m']],
+    Terras:[['Grindstrook','8 cm'],['Afvoergoot','6 cm']],
+    Pad:[['Pad',area(L.px1-L.px,L.D-.05-L.tz1,estimate('depth'))],['Naast poort',area(L.paving,L.apron)]],
+    Gazon:[['Oppervlakte',area(L.gx1-L.px1,L.gz1-L.gz,estimate('lawnW')||estimate('lawnD'))]],
+    Buren:[['Schuttinghoogte',approx('fence')+metres(L.FH-.05)]],
+    Achter:[['Tuinbreedte',approx('width')+metres(L.X-L.left)]],
+    Basis:[['Tuinoppervlak',area(L.X-L.left,L.D,true)]]
+  }
+  panel('info',layers[id]||'Bodem',`
+    <small class="material">${materials}</small>
+    <p>${info(id)||'De tuin is in het model rechthoekig.'}</p>
+    ${(metrics[id]||[]).map(([label,v])=>row(label,v)).join('')}
+    <button class="primary" id="drawingLink"><i data-icon="Ruler"></i>${groups[category][0]}</button>
+    <button id="more"><i data-icon="ClipboardList"></i>Alle maten</button>`,true)
+  on('drawingLink',()=>selectGroup(category))
+  on('more',()=>showSizes())
+}
+
 function info(layer){
   const n={
     Gevel:`Pui ${fmt((L.end-L.glass)*100,1)} cm · dakrand ${approx('roof')}${metres(L.H-.05)} vanaf het terras.`,
@@ -554,7 +587,7 @@ function panel(id,title,html,right=false){
   $(id)?.classList.add('active')
   $('panel').classList.toggle('right',right)
   $('panel').hidden=false
-  main.classList.toggle('docked',id==='sizes')
+  main.classList.toggle('docked',['sizes','photos','info'].includes(id))
   sync()
   $('panel').scrollTop=0
   $('panel').querySelector('h2').textContent=title

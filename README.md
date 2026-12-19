@@ -8,7 +8,7 @@ Open het losse bestand **Tuin-33.html** in een recente desktopbrowser. Dit besta
 
 - Zonder gewijzigde afmetingen opent elk camerastandpunt met een Blender-render. Sleep om het model te draaien, schuif met de rechtermuisknop en zoom met het wiel. De realtime weergave vereist WebGL 2. Kies hetzelfde standpunt opnieuw voor het gerenderde beeld.
 - **Overzicht** is een doorsnede. **Woning** toont ook de garage, bovenverdieping en kap. **Plattegrond** is een loodrechte projectie. Kies het meetgereedschap en klik twee punten aan voor een horizontale afstand. Deze meting geldt voor het model.
-- **Inmeten** toont vier groepen op het gevelaanzicht of de plattegrond. Kies gevel en deuren, terras en paden, gazon en borders of erfgrenzen. Met Escape sluit je de maatlijnen. **≈** betekent geschat. **Exporteren** geeft een PNG van het beeld, een origineel WebP-bestand of de volledige GLB in meters. Losse voorwerpen en voorgestelde bouwwerken ontbreken bewust.
+- **Inmeten** toont vier groepen op het gevelaanzicht of de plattegrond. Kies gevel en deuren, terras en paden, gazon en borders of erfgrenzen. Met Escape sluit je de maatgroep. Selecteer een onderdeel in het model om de materiaalaanduiding en bijbehorende maten te bekijken. **≈** betekent geschat. **Exporteren** geeft een PNG van het beeld, een origineel WebP-bestand of de volledige GLB in meters. Losse voorwerpen en voorgestelde bouwwerken ontbreken bewust.
 - **Zon en schaduw** gebruikt een indicatieve ligging in Midden-Nederland en Nederlandse tijd voor 2026. Zuid als richting naar de poort is een aanname. Kies Woning om de kap mee te nemen. Nabije bebouwing en bomen kunnen in werkelijkheid extra schaduw geven. De vaste renders hebben per standpunt gekozen daglicht.
 
 ## Inmeten op locatie
@@ -27,7 +27,9 @@ Bij gewijzigde afmetingen gebruikt de viewer WebGL 2. Het GLB-bestand en de PNG 
 - Het terras ligt tegen de border aan de burenzijde. Het pad begint 22 cm vanaf de linker terrasrand. De bovenrand van het gazon volgt de goot en de linker gazonrand volgt het pad. Het gazon loopt door tot de geschatte schuttingranden, tenzij de breedte of diepte van het gazon zelf is ingevoerd.
 - De aanpassing verschaalt de bestaande onderdelen tussen deze vaste punten. Het aantal tegels, planken en stenen verandert niet. Het model is bedoeld voor schetsontwerp. Controleer aansluitingen en diagonalen voor uitvoering.
 
-Met `npm test` controleer je de afmetingen, aansluitingen, validatie en de coördinaten in de GLB-export. `npm run build` maakt de statische Vercel-site in `dist` met een gecomprimeerde en een ongecomprimeerde versie van de GLB. De originele foto's en tekeningen staan daar buiten.
+Met `npm test` controleer je de afmetingen, aansluitingen, validatie en de coördinaten in de GLB-export. `npm run build` maakt de statische Vercel-site in `dist` met een gecomprimeerde en een ongecomprimeerde versie van de GLB. De originele foto's en tekeningen blijven buiten de site.
+
+Voor een nieuwe versie maak je een PR met `main` als basis. Vercel maakt via de GitHub-koppeling automatisch een preview per branch. Controleer de ingestelde productiebranch in Vercel voordat je een wijziging naar productie brengt.
 
 
 ## Herkomst van de maten
@@ -66,4 +68,4 @@ python model/offline.py
 python model/meetblad.py
 ```
 
-`export` maakt `garden.glb` met een lagere sprietdichtheid. `dense` voegt geometrie toe voor Cycles. `save` bewaart de scène met ingepakte materiaalkaarten bij het aanzicht Woning. De offline HTML, de Blender-scène en het meetblad worden naast deze map geschreven. `model/finish.py` gebruikt het Python-pakket `oidn==0.2.1` voor ruisreductie bij een Blender-installatie zonder OpenImageDenoise. Het meetblad gebruikt ReportLab en DejaVu Sans. Bouw na een maatwijziging ook de beelden en viewer opnieuw op. Werk daarbij de beschrijvende teksten en de maatlabels in het meetblad bij.
+`export` maakt `garden.glb` met een lagere sprietdichtheid. `dense` voegt geometrie toe voor Cycles. `save` bewaart de scène met ingepakte materiaalkaarten bij het aanzicht Woning. De offline HTML, de Blender-scène en het meetblad worden naast deze map geschreven. `model/finish.py` gebruikt het Python-pakket `oidn==0.2.1` voor ruisreductie bij een Blender-installatie zonder OpenImageDenoise. Om alleen de Blender-scène op te slaan kun je `woning render dense save saveonly` na de twee numerieke argumenten opgeven. Het meetblad gebruikt ReportLab en DejaVu Sans. Bouw na een maatwijziging ook de beelden en viewer opnieuw op. Werk daarbij de beschrijvende teksten en de maatlabels in het meetblad bij.
