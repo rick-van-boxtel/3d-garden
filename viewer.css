@@ -160,9 +160,7 @@ progress::-webkit-progress-value{background:var(--green)}
 #content .field{gap:7px;text-align:left;justify-content:flex-start;padding:11px 3px;border-radius:5px;border-bottom:1px solid #eff1ed;font-size:12px}
 .field b{margin-left:auto;font-size:13px;color:var(--green);white-space:nowrap;font-variant-numeric:tabular-nums}
 .field svg{width:14px;height:14px;flex-shrink:0;color:#297754}
-.field.pending b,.field.pending svg:first-child{color:#a45619}
-.field.pending svg:first-child{visibility:hidden}
-.field.pending:before{content:'≈';margin-right:-21px;color:#a45619;width:14px;text-align:center;font-size:17px;line-height:1}
+.field.pending b{color:#a45619}
 .field svg:last-child{color:#7b887e;margin-left:4px;width:13px}
 .totals{border-bottom:1px solid var(--line)}
 .stills{display:grid;grid-template-columns:repeat(2,1fr);gap:13px 10px;margin-top:16px}
@@ -198,8 +196,6 @@ progress::-webkit-progress-value{background:var(--green)}
 #content #todo{background:var(--leaf);color:var(--green);justify-content:flex-start;margin:14px 0}
 #todo svg:last-child{margin-left:auto;width:15px}
 #todo[aria-pressed=true] svg:last-child{transform:rotate(180deg)}
-#content .field.pending svg:first-child{display:none}
-#content .field.pending:before{margin-right:0}
 #content .field:hover{background:#f4f7f3}
 @media(min-width:661px){.grouped #hint{top:auto;bottom:105px}}
 @media(max-width:375px) and (min-height:571px){nav button{font-size:11px;gap:4px}nav button svg{width:14px}}
@@ -221,4 +217,31 @@ progress::-webkit-progress-value{background:var(--green)}
   #tools{display:grid;top:61px}
   #tools hr{width:auto;height:1px}
   #zoom{bottom:97px}
+}
+
+/* The diagram and its labels stay visible before the numeric keyboard opens. */
+.measureDiagram{display:block;width:100%;height:auto;overflow:hidden;background:#e8ede7}
+#content .field{padding:7px 0;gap:9px}
+.field .measureDiagram{width:53px;height:42px;border-radius:6px;stroke:none}
+#edit{max-width:min(460px,95vw);max-height:96dvh;padding:14px 20px 19px;overscroll-behavior:contain}
+#edit .panelHead{margin-bottom:0}
+#edit .instruction{margin:12px 0}
+#edit .measureDiagram{max-height:clamp(195px,34dvh,310px);border-radius:11px}
+.instruction figcaption{font-size:11px;text-align:center;color:#506054;margin:5px 0}
+.point{display:flex;align-items:center;gap:9px;margin:6px 0;line-height:1.35;font-size:13px;font-weight:700}
+.point b{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;font-size:12px;background:#143e32;color:white}
+#edit .instructionNote{font-size:12.5px;line-height:1.45;margin:10px 0}
+#edit .number{padding:8px 14px;margin:12px 0 6px}
+#edit .primary{margin-top:12px;min-height:44px}
+#edit #error:empty{display:none}
+@media(max-width:385px){
+  #edit{padding:10px 14px 15px}
+  .field .measureDiagram{width:44px;height:38px}
+  #content .field{gap:6px}
+  .field b{font-size:12px}
+  .field svg:last-child{margin-left:0}
+}
+@media(max-height:650px){
+  #edit .instruction{margin:6px 0}
+  #edit .measureDiagram{max-height:175px}
 }

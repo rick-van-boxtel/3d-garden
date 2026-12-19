@@ -3,6 +3,12 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {createElement, ChevronLeft, ChevronRight, RotateCw, Orbit, Images, Undo2, Check, Pencil, ArrowRight, Upload, ClipboardList, RotateCcw, Box, Grid3x3, Ruler, RulerDimensionLine, PanelsTopLeft, Sun, Layers, Download, ChevronDown, Plus, Minus, Scan, Maximize2, CircleHelp, X, Image as ImageIcon, FileBox, FileDown} from 'lucide'
 import base from './layout.json'
+import {guides,diagram} from './guides.mjs'
+const instructions=guides(base)
+function illustration(id,mini=false){
+  const guide=instructions[id]
+  return diagram(guide,views,renderURL(guide.view),mini)
+}
 import {fields, estimates, layout, transforms, fitModel} from './measurements.mjs'
 const key='tuin33.metingen.1'
 const spec=fields(base)
@@ -698,13 +704,21 @@ function editAttr(id){
 }
 function edit(id){
   if(!Object.hasOwn(spec,id))return
-  const [category,label,value,,,tip]=spec[id],modal=$('edit')
+  const [category,label,value]=spec[id],modal=$('edit')
+  const guide=instructions[id]
+  const angle={boven:'Plattegrond · richting huis ↑',aanzicht:'Vanaf de tuin naar het huis',achterhek:'Vanaf het huis naar de poort'}[guide.view]
   const stored=id==='pui'?'fixed':id
   const cm=n=>String(Math.round(n*1000)/10).replace('.',',')
   modal.innerHTML=`<form>
     <div class="panelHead"><small>${category}</small><button type="button" id="cancel" aria-label="Sluiten"><i data-icon="X"></i></button></div>
     <h2 id="editTitle">${label}</h2>
-    <p>${tip||'Meet de afstand tussen de aangegeven randen.'}</p>
+    <figure class="instruction">
+      ${illustration(id)}
+      <figcaption>${angle}${edited()?' · basisbeeld':''}</figcaption>
+    </figure>
+    <div class="point"><b>A</b><span>${guide.from}</span></div>
+    <div class="point"><b>B</b><span>${guide.to}</span></div>
+    <p class="instructionNote">${guide.note}</p>
     <label class="number"><input id="distance" required inputmode="decimal" aria-label="Afstand in centimeter" value="${cm(current(id))}"><span>cm</span></label>
     <p id="error" role="alert"></p>
     <div class="reference">${estimates.includes(id)?'Oorspronkelijke schatting':'Oorspronkelijke maat'} · ${cm(value)} cm</div>
@@ -733,7 +747,10 @@ function edit(id){
     apply(next)
   })
   modal.showModal()
-  $('distance').select()
+  modal.scrollTop=0
+  // Leave the diagram visible until the user taps the input on a phone.
+  $('distance').onfocus=e=>e.target.select()
+  if(matchMedia('(pointer:fine)').matches)$('distance').focus({preventScroll:true})
 }
 document.addEventListener('click',e=>{
   const target=e.target.closest('[data-edit]')
@@ -746,13 +763,13 @@ function showSizes(){
   const todo=missing(),done=estimates.length-todo.length
   if(!todo.length)onlyMissing=false
   const field=id=>`<button class="field ${estimate(id)?'pending':''}" data-edit="${id}">
-    <i data-icon="${estimate(id)?'Pencil':'Check'}"></i>${spec[id][1]}
+    ${illustration(id,true)}<span>${spec[id][1]}</span>
     <b>${approx(id)}${fmt(current(id)*100,1).replace(/,0$/,'')} cm</b>
     <i data-icon="Pencil"></i></button>`
   if(!panel('sizes','Inmeten',`
     <div class="progress"><div><b>${todo.length?'Nog '+todo.length+' te meten':'Alles gecontroleerd'}</b><span>${done} / ${estimates.length}</span></div>
     <progress max="${estimates.length}" value="${done}"></progress>
-    <p>Kies een groep en tik op een maatlijn. Oranje ≈ betekent geschat, groen is bevestigd.</p></div>
+    <p>Tik op een maat voor de meetlijn van A naar B. ≈ betekent geschat.</p></div>
     <div class="groupPicker">${groupButtons()}</div>
     ${check('lines','Maatlijnen tonen',dimensions)}
     <div class="totals">${row('Terras',fmt((L.tx1-L.tx)*(L.tz1-L.tz))+' m²')}

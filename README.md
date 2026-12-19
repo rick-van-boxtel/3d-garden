@@ -14,7 +14,7 @@ Open het losse bestand **Tuin-33.html** in een recente desktopbrowser. Dit besta
 ## Inmeten op locatie
 
 1. Kies **Inmeten** en daarna **Alleen nog te meten**. De checklist bevat acht maten die je op locatie kunt controleren. De overige schattingen uit de bouwtekening blijven indicatief.
-2. Tik in de lijst op een regel, of selecteer een maatgroep en tik op een maatlabel. Voer de afstand in centimeters in, met hoogstens één decimaal. Je kunt ook een bestaande schatting bevestigen. Het teken ≈ verdwijnt dan bij die maat.
+2. Tik in de lijst op een regel, of selecteer een maatgroep en tik op een maatlabel. Op de afbeelding staat één oranje meetlijn. Leg het meetlint van de stip bij A tot de stip bij B. Lees de uitleg onder het beeld voordat je meet. De gestippelde lijn geeft tegelhoogte aan. De beelden tonen steeds de oorspronkelijke tuin en zijn bedoeld om de meetpunten te vinden. Voer de afstand in centimeters in, met hoogstens één decimaal. Je kunt ook een bestaande schatting bevestigen. Het teken ≈ verdwijnt dan bij die maat.
 3. De viewer past de geometrie vanuit het oorspronkelijke model aan. De pijl rechtsboven herstelt de laatste wijziging zolang deze pagina open blijft. Je kunt ook één veld of alle basismaten herstellen.
 4. De browser bewaart je gegevens lokaal per webadres. Gebruik **Exporteren → Meetgegevens** om de gegevens als JSON te bewaren. Met **Meetgegevens openen** vervang je je huidige metingen door die uit het gekozen bestand. Er is geen synchronisatie tussen een preview, productie, het offline bestand en andere apparaten.
 
@@ -60,8 +60,8 @@ De grijze garagedeur heeft een deurstop. Op de platte daken ligt gemengd dakgrin
 Gebruik Blender 4.3, Python 3 met numpy, scipy en Pillow, en Node.js met npm. De gegenereerde kaarten staan al in `model/maps`. Met `python model/textures.py` zijn ze opnieuw te maken. Draai vanuit de projectmap de volgende opdrachten.
 
 ```sh
-blender -b --python-exit-code 1 -P model/build.py -- 1740 16 woning overzicht gevel terras hoek boven aanzicht render export dense save
-python model/finish.py woning overzicht gevel terras hoek boven aanzicht
+blender -b --python-exit-code 1 -P model/build.py -- 1740 16 woning overzicht gevel terras hoek boven aanzicht achterhek render export dense save
+python model/finish.py woning overzicht gevel terras hoek boven aanzicht achterhek
 npm ci
 npm run build
 python model/offline.py

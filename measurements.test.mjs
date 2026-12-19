@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {fields,layout,transforms,fitModel} from './measurements.mjs'
+import { guides, projectGuide } from './guides.mjs'
 const b=JSON.parse(readFileSync('layout.json'))
 const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-5,`${x} vs ${y}`)
 const area=l=>(l.gx1-l.px1)*(l.gz1-l.gz)
@@ -57,4 +58,24 @@ test('De geëxporteerde GLB bevat de nieuwe coördinaten en begrenzingen',()=>{
   near(a.max[2],8.81)
   near(Math.max(...xyz.filter((_,i)=>i%3===2)),8.81)
   assert.ok(bytes.equals(Buffer.from(original)))
+})
+
+test('Elke meetlijn volgt de basismaten en beide markers blijven in beeld',()=>{
+  const views=JSON.parse(readFileSync('views.json'))
+  const values=Object.fromEntries(Object.entries(fields(b)).map(([key,f])=>[key,f[2]]))
+  values.pui=b.end-b.glass
+  const lines=guides(b)
+  assert.deepEqual(Object.keys(lines).sort(),Object.keys(values).sort())
+  for(const [id,g] of Object.entries(lines)){
+    assert.ok(g.from && g.to && g.note)
+    assert.ok(g.a[0]===g.b[0] || g.a[1]===g.b[1])
+    near(Math.hypot(g.b[0]-g.a[0],g.b[1]-g.a[1]),values[id])
+    const {w,h,start,end}=projectGuide(g,views)
+    const vertical=start[0]===end[0]
+    for(const [x,y] of [start,end]){
+      const ax=x-(vertical?28:0),ay=y-(vertical?0:27)
+      assert.ok(Math.min(x,y,w-x,h-y)>7,id)
+      assert.ok(Math.min(ax,ay,w-ax,h-ay)>13,id)
+    }
+  }
 })

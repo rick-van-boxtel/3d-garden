@@ -36,6 +36,7 @@ views={
  'overzicht':([-10,25,19],[4.66,3.78,1.4],14.7),
  'woning':([-6.5,31,18.3],[4.63,.65,4.04],20.1),
  'boven':([4.64,4,25],[4.64,4,0],10.75),
+ 'achterhek':([3.52,3,.99],[3.52,D,.99],5.2),
  'aanzicht':([W/2,16,H/2],[W/2,0,H/2],10.3),
  'gevel':([3.41,8.11,1.57],[4.62,0,1.96],25),
  'terras':([6.62,.52,1.64],[3.93,6.6,1.05],21),
@@ -45,12 +46,13 @@ views={
 for name in args:
     if name not in views: continue
     eye,target,size=views[name]
-    studio=name in ['overzicht','boven','woning','aanzicht']
+    studio=name in ['overzicht','boven','woning','aanzicht','achterhek']
     bpy.data.collections['Omgeving'].hide_viewport=studio
     bpy.data.collections['Omgeving'].hide_render=studio
     for ob in scene.objects:
         if ob.type=='MESH':
-            ob.hide_render=(not ob.name.startswith('Gevel_') if name=='aanzicht'
+            ob.hide_render=(not ob.name.startswith('Achter_') if name=='achterhek'
+                            else not ob.name.startswith('Gevel_') if name=='aanzicht'
                             else (studio and ob.name.startswith('Omgeving_')) or (ob.name.startswith('Woning_') and name in ['overzicht','boven']))
     cam.location=point(*eye)
     cam.rotation_euler=(Vector(point(*target))-cam.location).to_track_quat('-Z','Y').to_euler()
@@ -59,10 +61,10 @@ for name in args:
     else: camera.lens=size
     scene.render.film_transparent=studio
     # Studio key light for the axonometric view. Use distinct photo angles for each still.
-    direction={'overzicht':(5.3,-4,-7),'boven':(-1,-1,-10),'terras':(-5,3,-5),'hoek':(5,4,-6),'gevel':(5,-6,-5)}.get(name,(5,-6,-7))
+    direction={'achterhek':(-2,6,-5),'overzicht':(5.3,-4,-7),'boven':(-1,-1,-10),'terras':(-5,3,-5),'hoek':(5,4,-6),'gevel':(5,-6,-5)}.get(name,(5,-6,-7))
     light.rotation_euler=Vector(point(*direction)).to_track_quat('-Z','Y').to_euler()
     scene.render.resolution_x=int(args[0])
-    scene.render.resolution_y=int(args[0]) if studio and name!='aanzicht' else round(int(args[0])*(.36 if name=='aanzicht' else .625))
+    scene.render.resolution_y=int(args[0]) if studio and name not in ('aanzicht','achterhek') else round(int(args[0])*(.36 if name=='aanzicht' else .625))
     scene.render.resolution_percentage=100
     if 'save' in args and name=='woning':
         scene.render.filepath='//woning.png'
