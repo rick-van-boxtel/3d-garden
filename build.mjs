@@ -1,5 +1,6 @@
 import { build } from 'esbuild'
-import { copyFile, mkdir, readdir } from 'node:fs/promises'
+import { gzipSync } from 'node:zlib'
+import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 
 await build({entryPoints:['viewer.js'], bundle:true, minify:true, outfile:'viewer.min.js'})
 // Deploy only the runtime assets. Keep Blender and source files outside the web root.
@@ -8,3 +9,6 @@ const images=(await readdir('renders')).filter(name=>name.endsWith('.webp'))
 const assets=['index.html','manrope.woff2','viewer.css','viewer.min.js','garden.glb','LICENSES.txt',
               ...images.map(name=>'renders/'+name)]
 await Promise.all(assets.map(name=>copyFile(name,'dist/'+name)))
+// Serve compressed bytes even on hosts that skip compression for binary assets.
+const glb=await readFile('garden.glb')
+await writeFile('dist/garden.glb.gz',gzipSync(glb,{level:6}))

@@ -17,16 +17,16 @@ def save(name,base,detail,tint=(1,1,1)):
 fine = noise(n)
 stone = noise(9)*3+noise(24)*3+noise(60)*3+noise(140)*3+noise(360)*4+fine*6
 save('steen',[186,175,161],stone)
-save('klei',[105,74,63],stone+noise(500)*10+noise(90)*5,(1.2,1,.85))
+save('klei',[105,74,63],stone+noise(500)*14+noise(90)*5,(1.2,1,.85))
 save('grond',[76,59,45],noise(35)*7+noise(116)*11+noise(210)*15+fine*17,(1.1,1,.8))
-save('gras',[96,137,49],noise(7)*6+noise(17)*5+noise(52)*6+noise(120)*6+noise(320,149)*12+fine*16,(1.05,1,.57))
+save('gras',[96,137,49],noise(5)*9+noise(17)*7+noise(52)*6+noise(120)*6+noise(320,149)*12+fine*16,(1.05,1,.57))
 u = x + noise(14,3)*.004+noise(34,8)*.001
-for a,b in rng.uniform(.03,.97,(45,2)):
+for a,b in rng.uniform(.03,.97,(22,2)):
     r = ((x-a)**2+((y-b)*.47)**2)**.5
     u += (x-a)*np.exp(-2200*r*r)*1.8
     stone -= 122*np.exp(-11000*r*r) + 35*np.cos(1030*r)*np.exp(-2100*r*r)
 grain = np.sin(u*1150+noise(32,5)*2)+.4*np.sin(u*2300)
-save('hout',[173,147,117],stone*.83+grain*9+noise(250,6)*9+noise(520,25)*7+noise(25,4)*9+fine*4,(1,.98,.89))
+save('hout',[173,147,117],stone*.83+grain*7+noise(250,6)*9+noise(520,25)*7+noise(25,4)*9+fine*4,(1,.98,.89))
 
 # Rounded roof ballast, with a mix of warm sandstone, cream quartz and grey pebbles.
 from scipy.spatial import cKDTree
