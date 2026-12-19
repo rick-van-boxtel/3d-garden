@@ -20,6 +20,7 @@
   <nav aria-label="Werkmodus">
     <button id="browse" class="selected"><i data-icon="Orbit"></i>Bekijken</button>
     <button id="sizes"><i data-icon="Ruler"></i>Inmeten</button>
+    <button id="sun" aria-label="Zon en schaduw"><i data-icon="Sun"></i>Zon</button>
     <button id="photos"><i data-icon="Images"></i>Beelden</button>
   </nav>
   <div class="actions">
@@ -32,6 +33,7 @@
     <button id="model" class="selected"><i data-icon="Box"></i>3D-model</button>
     <button id="plan"><i data-icon="PanelsTopLeft"></i>Plattegrond</button>
   </div>
+  <button id="clock" hidden></button>
   <div id="hint" role="status" hidden></div>
   <dialog id="lightbox" aria-labelledby="photoTitle">
     <div class="photoHead">
@@ -55,7 +57,6 @@
   </div>
   <div id="tools" class="rail" role="toolbar" aria-label="Modelinstellingen">
     <button id="layers" aria-label="Lagen"><i data-icon="Layers"></i></button>
-    <button id="sun" aria-label="Zon en schaduw"><i data-icon="Sun"></i></button>
     <button id="grid" aria-label="Raster van 1 meter"><i data-icon="Grid3x3"></i></button>
     <hr>
     <button id="measure" aria-label="Afstand meten"><i data-icon="RulerDimensionLine"></i></button>

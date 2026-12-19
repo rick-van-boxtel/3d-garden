@@ -2,6 +2,8 @@ import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {createElement, ChevronLeft, ChevronRight, RotateCw, Orbit, Images, Undo2, Check, Pencil, ArrowRight, Upload, ClipboardList, RotateCcw, Box, Grid3x3, Ruler, RulerDimensionLine, PanelsTopLeft, Sun, Layers, Download, ChevronDown, Plus, Minus, Scan, Maximize2, CircleHelp, X, Image as ImageIcon, FileBox, FileDown} from 'lucide'
+import {daylight,direction,timeText} from './solar.mjs'
+import {hiddenHouse,surroundings} from './sun-shadows.mjs'
 import base from './layout.json'
 import {guides,diagram} from './guides.mjs'
 const instructions=guides(base)
@@ -62,7 +64,16 @@ const layers={Gevel:'Uitbouw',Woning:'Verdieping en dak',Terras:'Terras en afvoe
 const enabled=Object.fromEntries(Object.keys(layers).map(k=>[k,true]))
 let renderer,model,modelError,camera,controls,view,plan,ortho,w,h,scale,cy
 let homeTarget,homeRotation,live=false,changed=false,grid=false,dimensions=true,measuring=false,points=[],preview,frame=0
-let bearing=180,minutes=930,solar=false,date='2026-09-25'
+const estimatedBearing=185, bearingKey='tuin33.tuinrichting'
+const context=surroundings(base), background=new T.Color(0xc8d7e2)
+context.group.visible=false
+scene.add(context.group)
+let houseShadow, neighbors=true, manual=false, bearing=estimatedBearing
+let minutes=924,solar=false,date='2026-09-25',day=daylight(date)
+try{
+  const saved=localStorage.getItem(bearingKey)
+  if(saved&&Number.isInteger(+saved)&&+saved>=0&&+saved<360){bearing=+saved;manual=true}
+}catch{ /* The estimate also works offline. */ }
 let openPanel='',lastView='overzicht'
 const groups={
   facade:['Gevel en deuren','aanzicht'],
@@ -138,7 +149,8 @@ async function loadModel(){
   })
   model=root
   if(edited())reshape()
-  scene.add(root)
+  houseShadow=hiddenHouse(root)
+  scene.add(root,houseShadow)
   updateLayers()
   draw()
   return new Blob([bytes],{type:'model/gltf-binary'})
@@ -162,13 +174,21 @@ function reshape(){
   })
 }
 function updateLayers(){
+  if(houseShadow)houseShadow.visible=solar&&!enabled.Woning
+  context.group.visible=solar&&neighbors
+  context.moveFence(L.D)
   model?.traverse(o=>{
     if(o.isMesh)o.visible=group==='facade'?o.userData.layer==='Gevel':enabled[o.userData.layer]!==false
   })
   if(renderer)renderer.shadowMap.needsUpdate=true
 }
+function studioLight(name){
+  const direction={terras:[5,-3,5],hoek:[-5,-4,6],gevel:[-5,6,5],boven:[1,1,10],overzicht:[-5.3,4,7]}[name]||[-5,6,7]
+  sun.position.copy(sun.target.position).add(vector(direction).multiplyScalar(3))
+}
 function go(name,category=''){
-  close()
+  if(category)exitSun()
+  if(!solar||openPanel!=='sun')close()
   stopMeasure()
   group=category
   sync()
@@ -213,10 +233,7 @@ function go(name,category=''){
     draw()
   })
   changed=false
-  if(!solar){
-    const direction={terras:[5,-3,5],hoek:[-5,-4,6],gevel:[-5,6,5],boven:[1,1,10],overzicht:[-5.3,4,7]}[name]||[-5,6,7]
-    sun.position.copy(sun.target.position).add(vector(direction).multiplyScalar(3))
-  }
+  if(!solar)studioLight(name)
   for(const k of Object.keys(enabled))enabled[k]=k!=='Woning'||(!plan&&name!=='overzicht')
   updateLayers()
   $('model').classList.toggle('selected',!plan)
@@ -231,8 +248,10 @@ function resize(){
   w=viewport.clientWidth
   h=viewport.clientHeight
   const mobile=w<=660&&innerHeight>570, short=innerHeight<=570
-  const reserve=short?72:mobile?182:Math.min(171,118+w*.034)
+  const compact=openPanel==='sun'&&innerWidth<=1119
+  const reserve=compact?75:short?72:mobile?182:Math.min(171,118+w*.034)
   cy=ortho?(h-(short?38:mobile?80:reserve-36))/2:h/2
+  if(compact&&ortho)cy=(h+48)/2
   const size=views[view][2]
   if(ortho){
     const target=vector(views[view][1])
@@ -247,7 +266,7 @@ function resize(){
   if(ortho){
     const side=group==='facade'
       ?Math.min(w*(mobile?.94:.82),Math.max(180,h-(short?170:270))/.36)
-      :Math.min(w*(plan?.85:mobile?.98:.93),Math.max(240,h-reserve)/(plan?.96:view==='woning'?.96:.785))
+      :Math.min(w*(plan?.85:mobile?.98:.93),Math.max(compact?80:240,h-reserve)/(plan?.96:view==='woning'?.96:.785))
     const fit=plan?Math.max(1,(L.X-L.left)/9.795,(L.D+.95)/9.39):view==='overzicht'?Math.max(1,L.D/8.44):1
     scale=side/size/fit
     Object.assign(camera,{left:-w/2/scale,right:w/2/scale,top:cy/scale,bottom:(cy-h)/scale})
@@ -287,7 +306,7 @@ function paint(){
         renderer.shadowMap.needsUpdate=true
         renderer.shadowMap.type=T.PCFSoftShadowMap
       }
-      renderer.setClearColor(0xc8d7e2,ortho?0:1)
+      renderer.setClearColor(background,ortho?0:1)
       renderer.render(scene,camera)
     }catch(error){
       console.error(error)
@@ -295,7 +314,7 @@ function paint(){
       live=false
     }
   }
-  still.hidden=live||edited()
+  still.hidden=live||edited()||solar
   el.hidden=!live
   const busy=(edited()||solar||custom||(changed&&!aligned))&&!model
   const status=$('readout')
@@ -343,7 +362,7 @@ function overlay(){
   if(group&&!measuring){
     const labels=dimensionGroup(group,xy,dim,line)
     html+=labels
-  }else if(ortho&&dimensions&&!measuring&&view!=='woning'){
+  }else if(!solar&&ortho&&dimensions&&!measuring&&view!=='woning'){
     const pad=plan?.48:.76
     const x=L.left-pad,z=L.D+pad
     const ext=plan?0:-.29
@@ -486,6 +505,7 @@ on('full',async()=>{
 })
 on('grid',()=>{grid=!grid;$('grid').classList.toggle('active',grid);draw()})
 on('measure',()=>{
+  exitSun()
   if(measuring)return stopMeasure()
   close()
   if(!plan||group)go('boven')
@@ -518,6 +538,7 @@ viewport.addEventListener('pointerup',e=>{
     draw()
     return
   }
+  if(openPanel==='sun')return
   if(openPanel)return close()
   if(!model)return
   const hit=ray.intersectObjects(model.children,true).find(h=>h.object.visible)
@@ -579,13 +600,16 @@ function info(layer){
   return n[layer]
 }
 function close(){
+  main.classList.remove('study')
   $(openPanel)?.classList.remove('active')
   openPanel=''
   $('panel').hidden=true
   main.classList.remove('docked')
+  if(solar)$('sun').classList.add('active')
   sync()
 }
 function panel(id,title,html,right=false){
+  if(!['sun','save','guide'].includes(id))exitSun()
   const same=openPanel===id
   close()
   if(same)return false
@@ -593,7 +617,8 @@ function panel(id,title,html,right=false){
   $(id)?.classList.add('active')
   $('panel').classList.toggle('right',right)
   $('panel').hidden=false
-  main.classList.toggle('docked',['sizes','photos','info'].includes(id))
+  main.classList.toggle('docked',['sizes','photos','info','sun'].includes(id))
+  main.classList.toggle('study',id==='sun')
   sync()
   $('panel').scrollTop=0
   $('panel').querySelector('h2').textContent=title
@@ -607,7 +632,7 @@ const check=(id,k,v)=>`<label class="row">${k}<input type="checkbox" id="${id}" 
 const missing=()=>estimates.filter(estimate)
 function sync(){
   const measuringMode=group||openPanel==='sizes'
-  $('browse').classList.toggle('selected',!measuringMode&&openPanel!=='photos')
+  $('browse').classList.toggle('selected',!solar&&!measuringMode&&openPanel!=='photos')
   $('sizes').classList.toggle('selected',!!measuringMode)
   $('photos').classList.toggle('selected',openPanel==='photos')
   $('undo').disabled=!history.length
@@ -656,7 +681,7 @@ $('import').onchange=async e=>{
   }catch{notice('Controleer het meetbestand en de afmetingen.')}
 }
 on('undo',()=>{if(history.length)commit(history.pop(),false)})
-on('browse',()=>{if(group)leaveGroup();else{close();stopMeasure()}})
+on('browse',()=>{exitSun();if(group)leaveGroup();else{close();stopMeasure()}})
 const photos={...names,boven:'Plattegrond',aanzicht:'Gevelaanzicht'}
 const previewBox=$('lightbox')
 function showPhoto(id){
@@ -814,42 +839,129 @@ on('layers',()=>{
     draw()
   }
 })
+const seasons=[['Lente','03-20'],['Zomer','06-21'],['Herfst','09-22'],['Winter','12-21']]
+const compassName=angle=>['N','NO','O','ZO','Z','ZW','W','NW'][Math.round(angle/45)%8]
+const dateLabel=()=>date.split('-').reverse().join('-')
 function updateSun(){
-  // Central Netherlands and 2026 local time, including daylight saving.
-  const day=(Date.parse(date)-Date.UTC(2025,11,31))/86400000
-  const lat=52.1*rad
-  const dec=23.44*rad*Math.sin(2*Math.PI*(284+day)/365)
-  const b=2*Math.PI*(day-81)/364
-  const eot=9.87*Math.sin(2*b)-7.53*Math.cos(b)-1.5*Math.sin(b)
-  const hour=((minutes-(day>=88&&day<298?120:60)+5.1*4+eot)/4-180)*rad
-  const alt=Math.asin(Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(hour))
-  const az=Math.atan2(Math.sin(hour),Math.cos(hour)*Math.sin(lat)-Math.tan(dec)*Math.cos(lat))+Math.PI-bearing*rad
-  sun.position.copy(sun.target.position).add(new T.Vector3(-Math.sin(az)*Math.cos(alt),Math.sin(alt),Math.cos(az)*Math.cos(alt)).multiplyScalar(36))
-  sun.intensity=alt<=0?0:Math.min(2.85,alt*10)
-  sky.intensity=alt<=0?.35:1.55
+  minutes=Math.max(day.rise,Math.min(minutes,day.set))
+  const position=day.position(minutes)
+  const {altitude,azimuth}=position
+  const warm=1-T.MathUtils.smoothstep(altitude,0,24)
+  const bright=T.MathUtils.smoothstep(altitude,-2,14)
+  sun.position.copy(sun.target.position).addScaledVector(new T.Vector3(...direction(position,bearing)),36)
+  sun.color.set(0xfff1dc).lerp(new T.Color(0xff9a4c),warm)
+  sun.intensity=2.9*T.MathUtils.smoothstep(altitude,0,9)
+  sky.intensity=.7+.82*bright
+  sky.color.set(0xfafcff).lerp(new T.Color(0xd2dcff),warm)
+  background.set(0xc8dcec).lerp(new T.Color(0xffd5aa),warm)
   if(renderer)renderer.shadowMap.needsUpdate=true
-  $('timeLabel').textContent=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')
-  $('alt').textContent=alt>0?'≈ '+Math.round(alt/rad)+'°':'Onder de horizon'
-  solar=true
+  $('clock').textContent=timeText(minutes)+' · '+dateLabel()
+  if(openPanel==='sun'){
+    const slider=$('time')
+    Object.assign(slider,{min:day.rise,max:day.set,value:minutes})
+    slider.setAttribute('aria-valuetext',timeText(minutes))
+    $('timeLabel').textContent=timeText(minutes)
+    $('alt').textContent=altitude<=0?'Zon aan de horizon':Math.round(azimuth)%360+'° '+compassName(azimuth)+' · '+Math.round(altitude)+'° hoog'
+    $('sunDot').setAttribute('cx',300*(minutes-day.rise)/(day.set-day.rise))
+    $('sunDot').setAttribute('cy',84-Math.max(0,altitude)*1.13)
+    $('orientation').textContent=(manual?'Eigen richting ':'Schatting ≈ ')+bearing+'° '+compassName(bearing)
+  }
+  draw()
+}
+function changeDay(next){
+  date=next
+  day=daylight(date)
+  $('date').value=date
+  $('rise').textContent=timeText(day.rise)
+  $('set').textContent=timeText(day.set)
+  $('seasons').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(date.endsWith(b.dataset.date))))
+  const points=Array.from({length:61},(_,i)=>{
+    const t=day.rise+(day.set-day.rise)*i/60
+    return [5*i,84-Math.max(0,day.position(t).altitude)*1.13]
+  })
+  $('sunArc').setAttribute('d','M'+points.join(' L'))
+  updateSun()
+}
+function exitSun(){
+  if(!solar)return
+  solar=false
+  sun.color.set(0xffedcd)
+  sun.intensity=2.38
+  sky.color.set(0xfffbf7)
+  sky.intensity=1.58
+  background.set(0xc8d7e2)
+  main.classList.remove('sunMode')
+  $('sun').classList.remove('active')
+  $('clock').hidden=true
+  studioLight(view)
+  updateLayers()
+  sync()
   draw()
 }
 function showSun(){
+  if(group)leaveGroup()
+  stopMeasure()
+  if(!solar)go(view==='overzicht'?'boven':view)
   if(!panel('sun','Zon en schaduw',`
-    <label class="row">Datum<input type="date" id="date" value="${date}" min="2026-01-01" max="2026-12-31"></label>
-    ${row('Nederlandse tijd','<span id="timeLabel"></span>')}
-    <input id="time" aria-label="Tijd" type="range" min="300" max="1350" step="15" value="${minutes}">
-    <label class="row">Richting naar poort<select id="bearing">${['Noord','Noordoost','Oost','Zuidoost','Zuid','Zuidwest','West','Noordwest'].map((d,i)=>`<option value="${i*45}" ${bearing===i*45?'selected':''}>${d}</option>`).join('')}</select></label>
-    ${row('Zonshoogte','<span id="alt"></span>')}
-    <p>Indicatie voor Midden-Nederland. De oriëntatie is geschat. Omringende gebouwen en bomen ontbreken. Kies Woning voor schaduw van het volledige huis.</p>
-    <button class="primary" id="resetLight">Terug naar renderlicht</button>`))return
-  $('date').onchange=e=>{if(e.target.value&&e.target.validity.valid)date=e.target.value;else e.target.value=date;updateSun()}
+    <div id="seasons" role="group" aria-label="Seizoen">${seasons.map(([label,d])=>`<button data-date="${d}">${label}</button>`).join('')}</div>
+    <div class="sunDate"><output id="timeLabel" for="time"></output>
+      <input type="date" id="date" aria-label="Datum" value="${date}" min="2000-01-01" max="2099-12-31"></div>
+    <div class="sunChart">
+      <svg viewBox="-10 0 320 89" aria-hidden="true">
+        <defs><linearGradient id="sunFade" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stop-color="#f6c563" stop-opacity=".36"/><stop offset="1" stop-color="#f6c563" stop-opacity=".06"/>
+        </linearGradient></defs>
+        <path id="sunArc" stroke="#d89132" fill="url(#sunFade)" stroke-width="1.6"/>
+        <circle id="sunDot" r="8" fill="#f3a12e" stroke="white" stroke-width="2.5"/>
+      </svg>
+      <input id="time" aria-label="Nederlandse tijd" type="range" step="1">
+    </div>
+    <div class="dayEnds"><span>Op <b id="rise"></b></span><span id="alt"></span><span>Onder <b id="set"></b></span></div>
+    <label class="row">Schaduw van buren <small>geschat</small><input type="checkbox" id="neighbors" ${neighbors?'checked':''}></label>
+    <details id="settings"><summary>Tuinrichting <b id="orientation"></b></summary>
+      <p>Ga bij de achterpui staan. Richt je telefoon recht de tuin in, parallel aan het pad. Lees de kompasrichting af, liefst op afstand van metaal.</p>
+      <label class="row">Graden vanaf noord <input id="bearing" type="number" inputmode="numeric" min="0" max="359" step="1" value="${bearing}"></label>
+      <button id="estimateBearing">Herstel schatting van ${estimatedBearing}°</button>
+    </details>
+    <p class="sunInfo">Nederlandse tijd · helder weer. De woning en schuttingen tellen ook in de plattegrond mee. De tuinrichting is afgeleid uit fotoschaduwen. De berging en omliggende huizen zijn benaderingen. Bomen buiten de tuin ontbreken.</p>
+    <button class="primary" id="resetLight">Terug naar renderlicht</button>`,true))return
+  solar=true
+  main.classList.add('sunMode')
+  $('clock').hidden=false
+  sync()
+  updateLayers()
+  $('seasons').querySelectorAll('button').forEach(b=>b.onclick=()=>changeDay(date.slice(0,5)+b.dataset.date))
+  $('date').onchange=e=>{
+    if(e.target.value&&e.target.validity.valid)changeDay(e.target.value)
+    else e.target.value=date
+  }
   $('time').oninput=e=>{minutes=Number(e.target.value);updateSun()}
-  $('bearing').onchange=e=>{bearing=Number(e.target.value);updateSun()}
-  on('resetLight',()=>{solar=false;sun.intensity=2.38;sky.intensity=1.58;go(view)})
-  updateSun()
+  $('neighbors').onchange=e=>{neighbors=e.target.checked;updateLayers();draw()}
+  function setBearing(value){
+    manual=value!==null
+    bearing=value??estimatedBearing
+    $('bearing').value=bearing
+    try{
+      if(manual)localStorage.setItem(bearingKey,String(bearing))
+      else localStorage.removeItem(bearingKey)
+    }catch{notice('Tuinrichting geldt alleen voor deze sessie.')}
+    updateSun()
+  }
+  $('bearing').onchange=e=>{
+    if(e.target.value&&e.target.validity.valid)setBearing(Number(e.target.value))
+    else {e.target.value=bearing;notice('Vul een heel getal van 0 tot 359 in.')}
+  }
+  on('estimateBearing',()=>setBearing(null))
+  on('resetLight',()=>{exitSun();go(view)})
+  changeDay(date)
 }
 on('sun',showSun)
-on('compass',showSun)
+on('clock',showSun)
+on('compass',()=>{
+  if(openPanel!=='sun')showSun()
+  $('settings').open=true
+  $('settings').scrollIntoView({block:'nearest'})
+})
 on('guide',()=>panel('guide','Bediening',`
   ${row('Draaien','Slepen')}${row('Verschuiven','Rechtermuisknop')}
   ${row('Zoomen','Scrollen of knijpen')}${row('Onderdeel bekijken','Aanklikken')}
@@ -890,7 +1002,16 @@ async function capture(){
   annotation.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg))
   await annotation.decode()
   ctx.drawImage(annotation,0,0,w,h)
-  c.toBlob(blob=>download(blob,'Tuin-33-'+view+'.png'))
+  if(solar){
+    ctx.fillStyle='#184c39'
+    ctx.fillRect(0,h-32,w,32)
+    ctx.fillStyle='#fff'
+    ctx.font='bold 12px Arial'
+    const label=`${dateLabel()} · ${timeText(minutes)} · ${manual?'':'≈ ' }${bearing}° · ${neighbors?'met':'zonder'} buren · indicatie`
+    ctx.fillText(label,12,h-12,w-24)
+  }
+  const suffix=solar?'-'+date+'-'+timeText(minutes).replace(':',''):''
+  c.toBlob(blob=>download(blob,'Tuin-33-'+view+suffix+'.png'))
 }
 on('save',()=>{
   if(!panel('save','Exporteren',`
@@ -900,6 +1021,7 @@ on('save',()=>{
     <button id="json" class="option"><i data-icon="ClipboardList"></i>Meetgegevens · JSON</button>
     <button id="read" class="option"><i data-icon="Upload"></i>Meetgegevens openen</button>
     <p>De basisrender toont de oorspronkelijke maten. De GLB bevat alle vaste onderdelen op ware grootte in meters.</p>`,true))return
+  if(solar&&!live)$('screenshot').disabled=true
   on('json',saveEdits)
   on('read',()=>$('import').click())
   on('screenshot',async()=>{await capture();close()})
@@ -907,4 +1029,5 @@ on('save',()=>{
   on('glb',async()=>{const blob=await file;if(blob){download(edited()?new Blob([fitModel(source,base,L)],{type:blob.type}):blob,'Tuin-33.glb');close()}})
 })
 go('overzicht')
+if(location.hash==='#zon')showSun()
 const file=loadModel().catch(e=>{console.error(e);modelError=true;draw()})

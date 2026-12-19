@@ -9,7 +9,15 @@ Open het losse bestand **Tuin-33.html** in een recente desktopbrowser. Dit besta
 - Zonder gewijzigde afmetingen opent elk camerastandpunt met een Blender-render. Sleep om het model te draaien, schuif met de rechtermuisknop en zoom met het wiel. De realtime weergave vereist WebGL 2. Kies hetzelfde standpunt opnieuw voor het gerenderde beeld.
 - **Overzicht** is een doorsnede. **Woning** toont ook de garage, bovenverdieping en kap. **Plattegrond** is een loodrechte projectie. Kies het meetgereedschap en klik twee punten aan voor een horizontale afstand. Deze meting geldt voor het model.
 - **Inmeten** toont vier groepen op het gevelaanzicht of de plattegrond. Kies gevel en deuren, terras en paden, gazon en borders of erfgrenzen. Met Escape sluit je de maatgroep. Selecteer een onderdeel in het model om de materiaalaanduiding en bijbehorende maten te bekijken. **≈** betekent geschat. **Exporteren** geeft een PNG van het beeld, een origineel WebP-bestand of de volledige GLB in meters. Losse voorwerpen en voorgestelde bouwwerken ontbreken bewust.
-- **Zon en schaduw** gebruikt een indicatieve ligging in Midden-Nederland en Nederlandse tijd voor 2026. Zuid als richting naar de poort is een aanname. Kies Woning om de kap mee te nemen. Nabije bebouwing en bomen kunnen in werkelijkheid extra schaduw geven. De vaste renders hebben per standpunt gekozen daglicht.
+- **Zon** opent de interactieve zonstudie. De directe link eindigt op `/#zon`. Kies een seizoen of datum en verschuif de tijd tussen zonsopkomst en zonsondergang. Schakel tussen 3D en plattegrond. Sluit het paneel met het kruisje voor meer ruimte. Tik op de klok om verder te gaan of op **Bekijken** voor normaal licht.
+
+## Zonstudie · v2.4
+
+- De zonnebaan volgt de NOAA-formules voor een afgeronde locatie in de regio. De klok volgt Europe/Amsterdam, inclusief zomertijd. De berekening gebruikt een vlakke horizon en een zonshoogte van −0,833° voor opkomst en ondergang. De belichting is een indicatie bij helder weer.
+- Het model opent op 25 september 2026 om 15.24 uur. Op de referentiefoto’s valt de schaduw van de achterste schutting naar schatting 2,6 m de tuin in. De richting vanaf de achterpui is voorlopig ≈ 185° vanaf het noorden, op basis van de schaduwlijnen op de zijschutting en de garagegevel. Deze richting is niet in het veld of op de kaart bevestigd.
+- Tik op het kompas, houd je telefoon horizontaal en richt de bovenkant vanaf de pui evenwijdig aan het pad de tuin in. Gebruik indien mogelijk het geografische noorden. De eigen richting wordt apart op dit apparaat bewaard en zit niet in het JSON-meetbestand.
+- De schaduw van het huis, inclusief de kap, blijft zichtbaar in de doorsnede. De optie **Schaduw van buren** voegt vereenvoudigde volumes van de rijwoningen, berging en twee huizen achter de tuin toe. Hoogtes en posities zijn geschat. Vooral bij een lage zonnestand kan dit veel verschil maken. Bomen buiten de tuin en bewolking ontbreken.
+- **Exporteren → Huidige weergave** voegt bij een zonstudie de datum, tijd, richting en instelling voor buren toe aan de PNG. De vaste renders onder **Beelden** houden hun eigen belichting.
 
 ## Inmeten op locatie
 
@@ -18,7 +26,7 @@ Open het losse bestand **Tuin-33.html** in een recente desktopbrowser. Dit besta
 3. De viewer past de geometrie vanuit het oorspronkelijke model aan. De pijl rechtsboven herstelt de laatste wijziging zolang deze pagina open blijft. Je kunt ook één veld of alle basismaten herstellen.
 4. De browser bewaart je gegevens lokaal per webadres. Gebruik **Exporteren → Meetgegevens** om de gegevens als JSON te bewaren. Met **Meetgegevens openen** vervang je je huidige metingen door die uit het gekozen bestand. Er is geen synchronisatie tussen een preview, productie, het offline bestand en andere apparaten.
 
-Bij gewijzigde afmetingen gebruikt de viewer WebGL 2. Het GLB-bestand en de PNG van de actuele weergave volgen de wijzigingen. De Blender-scène en de zeven beelden onder **Beelden** bewaren de oorspronkelijke toestand. In de galerij kun je zoomen, bladeren met de pijltjestoetsen en een origineel downloaden. De gebouwen en bomen achter de schutting zijn geschatte achtergrondvormen voor de perspectiefbeelden. Ze tellen niet mee bij metingen of bij de interactieve zonnestand.
+Bij gewijzigde afmetingen gebruikt de viewer WebGL 2. Het GLB-bestand en de PNG van de actuele weergave volgen de wijzigingen. De Blender-scène en de zeven beelden onder **Beelden** bewaren de oorspronkelijke toestand. In de galerij kun je zoomen, bladeren met de pijltjestoetsen en een origineel downloaden. De gebouwen en bomen achter de schutting zijn geschatte achtergrondvormen voor de perspectiefbeelden. Ze tellen niet mee bij metingen.
 
 ### Welke onderdelen bewegen mee?
 

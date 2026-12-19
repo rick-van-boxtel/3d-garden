@@ -4,7 +4,7 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "npm run build && python3 -m http.server 3000 --directory dist",
-    "test": "node --test measurements.test.mjs"
+    "test": "node --test *.test.mjs"
   },
   "dependencies": {
     "lucide": "1.94.0",
