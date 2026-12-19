@@ -1,0 +1,6 @@
+node_modules/
+renders/*.png
+__pycache__/
+*.blend1
+dist/
+viewer.min.js

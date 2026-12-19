@@ -1,0 +1,75 @@
+camera=bpy.data.cameras.new('Tuin 33')
+cam=bpy.data.objects.new('Camera',camera)
+scene.collection.objects.link(cam)
+scene.camera=cam
+scene.render.engine='CYCLES'
+scene.cycles.samples=int(args[1])
+scene.cycles.use_denoising=False
+scene.cycles.max_bounces=4
+scene.cycles.diffuse_bounces=2
+scene.cycles.sample_clamp_indirect=4
+scene.view_settings.view_transform='AgX'
+scene.view_settings.look='AgX - Medium High Contrast'
+scene.view_settings.exposure=.22
+scene.world=bpy.data.worlds.new('Buiten')
+scene.world.use_nodes=True
+nodes=scene.world.node_tree.nodes
+link=scene.world.node_tree.links.new
+sky=nodes.new('ShaderNodeTexSky')
+sky.sky_type='NISHITA'
+sky.sun_disc=False
+sky.sun_elevation=.75
+sky.sun_rotation=2.2
+sky.altitude=1500
+sky.dust_density=.48
+link(sky.outputs[0],nodes['Background'].inputs[0])
+nodes['Background'].inputs[1].default_value=.17
+sun=bpy.data.lights.new('Zon','SUN')
+sun.energy=4.25
+sun.color=(1,.885,.72)
+sun.angle=.095
+light=bpy.data.objects.new('Zon',sun)
+scene.collection.objects.link(light)
+light.rotation_euler=Vector(point(5,-6,-7)).to_track_quat('-Z','Y').to_euler()
+views={
+ 'overzicht':([-10,25,19],[4.66,3.78,1.4],14.7),
+ 'woning':([-6.5,31,18.3],[4.63,.65,4.04],20.1),
+ 'boven':([4.64,4,25],[4.64,4,0],10.75),
+ 'aanzicht':([W/2,16,H/2],[W/2,0,H/2],10.3),
+ 'gevel':([3.41,8.11,1.57],[4.62,0,1.96],25),
+ 'terras':([6.62,.52,1.64],[3.93,6.6,1.05],21),
+ 'hoek':([2.37,3.28,1.62],[8.65,6.20,1.13],24)
+}
+(root/'views.json').write_text(json.dumps(views,indent=2)+'\n')
+for name in args:
+    if name not in views: continue
+    eye,target,size=views[name]
+    studio=name in ['overzicht','boven','woning','aanzicht']
+    for ob in scene.objects:
+        if ob.type=='MESH':
+            ob.hide_render=(not ob.name.startswith('Gevel_') if name=='aanzicht'
+                            else ob.name.startswith('Woning_') and name in ['overzicht','boven'])
+    cam.location=point(*eye)
+    cam.rotation_euler=(Vector(point(*target))-cam.location).to_track_quat('-Z','Y').to_euler()
+    camera.type='ORTHO' if studio else 'PERSP'
+    if studio: camera.ortho_scale=size
+    else: camera.lens=size
+    scene.render.film_transparent=studio
+    # Studio key light for the axonometric view. Use distinct photo angles for each still.
+    direction={'overzicht':(-5.3,-4,-7),'boven':(-1,-1,-10),'terras':(5,-2,-7)}.get(name,(5,-6,-7))
+    light.rotation_euler=Vector(point(*direction)).to_track_quat('-Z','Y').to_euler()
+    scene.render.resolution_x=int(args[0])
+    scene.render.resolution_y=int(args[0]) if studio and name!='aanzicht' else round(int(args[0])*(.36 if name=='aanzicht' else .625))
+    scene.render.resolution_percentage=100
+    if 'save' in args and name=='woning':
+        scene.render.filepath='//woning.png'
+        bpy.context.preferences.filepaths.save_version=0
+        bpy.ops.file.pack_all()
+        for area in bpy.context.screen.areas:
+            if area.type=='VIEW_3D':
+                area.spaces.active.region_3d.view_perspective='CAMERA'
+                area.spaces.active.overlay.show_overlays=False
+                area.spaces.active.shading.color_type='TEXTURE'
+        bpy.ops.wm.save_as_mainfile(filepath=str(root.parent/'Tuin-33.blend'),compress=True)
+    scene.render.filepath=str(root/'renders'/(name+'.png'))
+    bpy.ops.render.render(write_still=True)
