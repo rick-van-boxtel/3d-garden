@@ -197,7 +197,7 @@ function paint(){
   if(aligned){
     const [cx,centerY]=screen(vector(views[view][1]))
     const side=scale*views[view][2]*camera.zoom
-    Object.assign(still.style,{left:cx+'px',top:centerY+'px',width:side+'px',height:side+'px'})
+    Object.assign(still.style,{left:cx+'px',top:centerY+'px',width:side+'px',height:'auto'})
   }
   live=!!model&&!group&&((changed&&!aligned)||solar||custom)&&!modelError
   if(live){
@@ -294,6 +294,7 @@ function overlay(){
 // The elevation uses the same orthographic projection and metre coordinates as Blender.
 function dimensionGroup(id,xy,dim,line){
   let labels=''
+  const segments=[]
   const width=scale*camera.zoom
   const cm=n=>fmt(n*100,1).replace(/,0$/,'')+' cm'
   const metres=n=>fmt(n)+' m'
@@ -306,7 +307,7 @@ function dimensionGroup(id,xy,dim,line){
   function segment(a,b,title,offset=0){
     const shifted=p=>[p[0],p[1]+offset]
     if(offset)labels+=line(a,shifted(a))+line(b,shifted(b))
-    dim(shifted(a),shifted(b),title)
+    segments.push([shifted(a),shifted(b),title])
   }
   if(id==='facade'){
     const face=(x,y)=>xy(x,0,y)
@@ -321,9 +322,10 @@ function dimensionGroup(id,xy,dim,line){
     const panels=[L.glass,L.fixed,L.middle,L.end]
     for(let i=0;i<3;i++){
       const a=panels[i],b=panels[i+1]
-      const name=width>110?['Vast · ','Deur · ','Vast · '][i]:''
-      segment(face(a,0),face(b,0),name+cm(b-a),compact&&i===1?64:32)
+      const name=i===1?'Deur · ':width>123?'Vast · ':''
+      segment(face(a,0),face(b,0),name+cm(b-a),width<96&&i===1?64:32)
     }
+    for(const args of segments)dim(...args)
     if(width>42){
       for(const x of [(L.grey+L.greyEnd)/2,(L.fixed+L.middle)/2]){
         dim(face(x,.05),face(x,L.doorTop),'≈ '+metres(L.doorTop-.05),true)
