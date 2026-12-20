@@ -16,6 +16,8 @@ Open het losse bestand **Tuin-33.html** in een recente desktopbrowser. Dit besta
 Open **Ontwerp** of gebruik de link met `/#ontwerp`. Het ontwerp gebruikt dezelfde tuingeometrie als de bestaande situatie. Zet beide bouwwerken afzonderlijk aan of uit, bekijk de maatlabels in de plattegrond of kies **Bekijk schaduw**. Met **Bekijken** ga je terug naar de bestaande situatie. Inmeten gebeurt in de bestaande situatie.
 
 - De pergola volgt het pad en de zijrand van het terras. Met de oorspronkelijke maten is dat 5,78 × 3,50 m vanaf de gevel. De hartlijn van de twee voorste staanders ligt 20 cm in het gras, vrij van tegels, goot en opsluitrand. De vrije hoogte is voorlopig 2,58 m.
+- Onder **Ontwerp → Betonpoer bij het pad** kun je vier voorbeeldmaten vergelijken. Reken met de breedste doorsnede van de poer, inclusief een eventuele verbrede voet. Het hart van de paal ligt 15 cm vanaf de klinkers en dus 10 cm vanaf de graskant van de band. Een gecentreerde poer van 16 cm breed laat dan 2 cm vrij. Bekijk ook de variant 10 cm verder van het pad. De vergelijking verandert alleen de detailtekening. Het 3D-model houdt de oorspronkelijke paalpositie.
+- De vrije ruimte is geometrisch bepaald. De ondergrondse steun van de opsluitbanden, afvoerleidingen, extra beton, werkruimte en de benodigde verankering bij wind zijn onbekend. Laat de poer en aansluiting dimensioneren voor de grond en de pergola met volgroeide beplanting.
 - In de 3D-weergave wissel je met **Zomer** en **Winter** tussen een volgroeid bladerdek en kale ranken bij dezelfde belichting. In **Zon** volgt de bladdichtheid de datum, met een geleidelijke overgang in het voor- en najaar. Dit is een illustratie van een bladverliezende klimplant. Soort, leeftijd en snoei zijn nog niet gekozen.
 - De overkapping heeft twee gesloten houten wanden langs de schuttingen. Dak en vloer meten elk 3 × 3 m. De vloer gebruikt 5 × 5 tegels van 60 × 60 cm. De vrije hoogte is 2,30 m. Bij de basismaten ligt de buitenkant van de staanders circa 5 cm van de binnenkant van de betonnen schuttingpalen. De dakrand en wanden liggen op dezelfde buitenlijn. Er blijft circa 1,84 m tussen de daken.
 - Alle zes staanders lopen door tot onder het maaiveld. De vier hoektegels hebben een open L-vorm met een staander van 12 × 12 cm in de hoek en een schematische voeg van 8 mm langs de twee binnenzijden. Er loopt geen tegelstrook buiten de palen of wanden door. Het detail onder **Ontwerp** toont de rechterachterhoek zonder dak en wanden. De maatlabels volgen het model. Grotere tussenruimtes zijn schematisch weergegeven.
@@ -48,7 +50,7 @@ Bij gewijzigde afmetingen gebruikt de viewer WebGL 2. Het GLB-bestand en de PNG 
 
 - De gevelbreedte en de linker rand van de glaspui liggen vast. Een aanpassing van de totale pui verandert het dubbele raam. De deur en het zijlicht behouden dan hun breedte. Maten van losse delen veranderen de totale breedte.
 - De veldzijde verschuift bij een gewijzigde tuinbreedte. De achterste afrastering en het tegelvlak bij de poort volgen de diepte. De erfgrenzen blijven recht en haaks.
-- Het terras ligt tegen de border aan de burenzijde. Het pad begint 22 cm vanaf de linker terrasrand. De bovenrand van het gazon volgt de goot en de linker gazonrand volgt het pad. Het gazon loopt door tot de geschatte schuttingranden, tenzij de breedte of diepte van het gazon zelf is ingevoerd.
+- Het terras ligt tegen de border aan de burenzijde. Het pad begint 22 cm vanaf de linker terrasrand. Meet de gazonbreedte en -diepte vanaf de graskant van de vaste opsluitbanden. De padbreedte omvat alleen de klinkers. Controleer bij oudere meetbestanden of deze meetpunten zijn gebruikt. Het gazon loopt door tot de geschatte schuttingranden, tenzij de breedte of diepte van het gazon zelf is ingevoerd.
 - De aanpassing verschaalt de bestaande onderdelen tussen deze vaste punten. Het aantal tegels, planken en stenen verandert niet. Het model is bedoeld voor schetsontwerp. Controleer aansluitingen en diagonalen voor uitvoering.
 
 Met `npm test` controleer je de afmetingen, aansluitingen, validatie en de coördinaten in de GLB-export. `npm run build` maakt de statische Vercel-site in `dist` met een gecomprimeerde en een ongecomprimeerde versie van de GLB. De originele foto's en tekeningen blijven buiten de site.
@@ -65,7 +67,8 @@ De hoofdbron is `model/build.py`. In de viewer loopt X vanaf de linker buitenhoe
 | Gevel, van veldzijde naar buren | 216 + 104 + 161 + 181,5 + 94,5 + 94,5 + 97 = 948,5 cm | Opgegeven meetreeks. Glas samen 370,5 cm. Volgens tekening en foto's is het derde vak een deur. |
 | Regenpijp | 39 cm vanaf grijze deur, 8 cm breed | Meetreeks. Hart op 3,63 m. |
 | Terras | 7,20 × 3,00 m | 12 × 5 tegels, 60 cm. De grindstrook van 8 cm komt erbij. |
-| Randafwerking | 6 cm goot, 40 cm border | Afstand vanaf de tegelrand tot de binnenzijde van de schutting. De opsluitrand is ≈ 5 cm. |
+| Goot en opsluitbanden | 6 cm goot, 5 cm band langs de goot en 5 cm band langs het pad | Bevestigd door de eigenaar met een foto van de aansluiting. De padband ligt in het model naast de 1,20 m klinkers aan de gazonkant. |
+| Border | 40 cm | Afstand vanaf de tegelrand tot de binnenzijde van de schutting. |
 | Pad en tegelvlak | 1,20 m breed, 22 cm inspringing. Naast de poort 1,88 × 1,30 m | Inclusief de vaste tegels naast de poort. |
 | Gaashek | 23 cm buiten gevelhoek | Foto met meetlint. Groei en volume van de haag zijn visueel geschat. |
 | Uitbouw | 2,40 m | Bevestigd door eigenaar en optieplattegrond 21.567-017, wijziging 05-06-2023. De garage ligt links gezien vanuit de tuin. |
@@ -75,7 +78,7 @@ De hoofdbron is `model/build.py`. In de viewer loopt X vanaf de linker buitenhoe
 | Diepte tuin | ≈ 8,44 m tot hart achterpaal | 12, 10, 10 en 10 planken van 14,5 cm met 5 cm tussenruimte, inclusief palen van 10 cm. |
 | Breedte tuin | ≈ 9,80 m | Gaaslijn tot hart van de zijpalen, rechte erfgrenzen verondersteld. De gevelketen eindigt 3 cm vóór de berekende binnenlijn van de schutting. |
 | Achterzijde | ≈ 1,40 m poort, ≈ 1,56 m laatste vak | Na 11 planken, de poort, 12 en 10 planken past een sluitvak van circa 8 planken. Met 10 planken zou het 1,90 m zijn. Meet de achterzijde en diagonalen. |
-| Gazon | ≈ 6,13 × 5,16 m | Gebaseerd op geschatte randen bij goot en schutting. |
+| Gazon | ≈ 6,08 × 5,16 m | Gras tussen de twee vaste opsluitbanden en de geschatte randen bij de schuttingen. |
 
 De grijze garagedeur heeft een deurstop. Op de platte daken ligt gemengd dakgrind. De positie en afmetingen van de dakventilatie zijn geschat. De eigenaar leverde foto's van de tuin en de daken. De oudere foto's zijn gebruikt voor de kap en gevel. De nieuwere serie bepaalt de bestrating en begroeiing. Foto's en bouwtekeningen worden niet meegeleverd. Materiaalkleuren, houtnerf, verbanden, beslag, beplanting en exacte deurhoogtes zijn benaderingen. Controleer maten op locatie voor plaatsing of uitvoering.
 

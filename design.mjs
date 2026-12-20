@@ -22,7 +22,7 @@ export function design(L,stepChoice=0){
       ['Frame',t-.04,t+.04,.025,.13,head+.04,head+.15])
   }
   frame(pergola,a,b,.13,d,head,head+.19,.12)
-  // Keep the entire footing in the grass, behind the channel and edging.
+  // Post centres only. Check footing and excavation separately against both edges.
   const posts=[a+.15,b-.15].map(x=>[x,d-.11])
   for(const [x,z] of posts)post(pergola,x,z,head)
   const count=Math.round((b-a-.24)/.28)
@@ -101,7 +101,7 @@ export function design(L,stepChoice=0){
     pergola:{parts:pergola,posts,x:a,z:0,width:b-a,depth:d,height:head+.14,clear:head-.05,
       valid:head+.19<L.H&&a>=L.greyEnd&&b>=L.end&&b-.071<=L.gx1&&d<=L.gz1},
     shelter:{sideGap:sideFence-right,rearGap:rearFence-back,parts:shelter,posts:corners,paving,joints,steps,cutouts,...route,gap,pathX,x:left,z:front,width:3,depth:3,height:h+.275,clear:h-.05,
-      valid:left>=L.px1&&front>=L.gz}
+      valid:left>=L.gx&&front>=L.gz}
   }
 }
 

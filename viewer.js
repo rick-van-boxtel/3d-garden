@@ -8,6 +8,7 @@ import {leafFraction} from './vines.mjs'
 import {design,steppingStones} from './design.mjs'
 import {designLayer} from './design-layer.mjs'
 import {cornerDetail} from './corner.mjs'
+import {footingPlan} from './footing.mjs'
 import base from './layout.json'
 import {guides,diagram} from './guides.mjs'
 const instructions=guides(base)
@@ -179,7 +180,7 @@ function reshape(){
     if(!o.isMesh)return
     const g=o.geometry,attr=g.attributes.position
     if(!originals.has(g))originals.set(g,attr.array.slice())
-    const prev=originals.get(g),axes=maps[o.userData.layer]
+    const prev=originals.get(g),axes=maps[o.name]??maps[o.userData.layer]
     for(let i=0;i<prev.length;i+=3){
       attr.array[i]=axes[0](prev[i])
       attr.array[i+1]=axes[1](prev[i+1])
@@ -419,7 +420,7 @@ function overlay(){
       dim(xy(L.tx,1),xy(L.tx1,1),fmt(L.tx1-L.tx)+' m',true,'terrace')
       dim(xy(8,L.tz),xy(8,L.tz1),fmt(L.tz1-L.tz)+' m',true,'length')
       dim(xy(L.px,(L.tz1+L.D)/2),xy(L.px1,(L.tz1+L.D)/2),fmt(L.px1-L.px)+' m',true,'path')
-      dim(xy(L.px1,(L.gz+L.gz1)/2),xy(L.gx1,(L.gz+L.gz1)/2),approx('lawnW')+fmt(L.gx1-L.px1)+' m',true,'lawnW')
+      dim(xy(L.gx,(L.gz+L.gz1)/2),xy(L.gx1,(L.gz+L.gz1)/2),approx('lawnW')+fmt(L.gx1-L.gx)+' m',true,'lawnW')
       dim(xy(L.gx1-.8,L.gz),xy(L.gx1-.8,L.gz1),approx('lawnD')+fmt(L.gz1-L.gz)+' m',true,'lawnD')
     }
   }
@@ -485,12 +486,12 @@ function dimensionGroup(id,xy,dim,line){
     const edge=L.D-L.post/2
     dim(xy(L.px-L.paving,edge-L.apron*.84),xy(L.px,edge-L.apron*.84),metres(L.paving),true,'paving')
     dim(xy(L.px+.51,edge-L.apron),xy(L.px+.51,edge),metres(L.apron),true,'apron')
-    tag(xy(5.9,L.tz1+.29),'Goot · 6 cm')
+    tag(xy(5.9,L.tz1+.29),'Goot '+cm(L.drain)+' · band '+cm(L.edging))
   }else if(id==='planting'){
-    const gx=L.gx1-L.px1,gz=L.gz1-L.gz
-    dim(xy(L.px1,L.gz+gz*.7),xy(L.gx1,L.gz+gz*.7),approx('lawnW')+metres(gx),true,'lawnW')
+    const gx=L.gx1-L.gx,gz=L.gz1-L.gz
+    dim(xy(L.gx,L.gz+gz*.7),xy(L.gx1,L.gz+gz*.7),approx('lawnW')+metres(gx),true,'lawnW')
     dim(xy(L.gx1-.68,L.gz),xy(L.gx1-.68,L.gz1),approx('lawnD')+metres(gz),true,'lawnD')
-    tag(xy(L.px1+gx*.34,L.gz+gz*.28),(estimate('lawnW')||estimate('lawnD')?'≈ ':'')+fmt(gx*gz,1)+' m²',estimate('lawnW')||estimate('lawnD'))
+    tag(xy(L.gx+gx*.34,L.gz+gz*.28),(estimate('lawnW')||estimate('lawnD')?'≈ ':'')+fmt(gx*gz,1)+' m²',estimate('lawnW')||estimate('lawnD'))
     dim(xy(L.left,L.tz1-.72),xy(L.tx,L.tz1-.72),'≈ '+metres(L.tx-L.left),true)
     dim(xy(L.left,L.tz1+.37),xy(L.px,L.tz1+.37),'≈ '+metres(L.px-L.left),true)
     dim(xy((L.left+L.px)/2,L.tz1),xy((L.left+L.px)/2,L.D-.05-L.apron),'≈ '+metres(L.D-.05-L.apron-L.tz1),true)
@@ -615,9 +616,9 @@ function properties(id){
   const metrics={
     Gevel:[['Breedte',fmt(L.W,3)+' m'],['Hoogte kozijn',approx('height')+metres(L.doorTop-.05)]],
     Woning:[['Goot boven peil','≈ 5,70 m'],['Nok boven peil','≈ 10,09 m']],
-    Terras:[['Grindstrook','8 cm'],['Afvoergoot','6 cm']],
+    Terras:[['Grindstrook','8 cm'],['Afvoergoot',cm(L.drain)],['Opsluitband',cm(L.edging)]],
     Pad:[['Pad',area(L.px1-L.px,L.D-.05-L.tz1,estimate('depth'))],['Naast poort',area(L.paving,L.apron)]],
-    Gazon:[['Oppervlakte',area(L.gx1-L.px1,L.gz1-L.gz,estimate('lawnW')||estimate('lawnD'))]],
+    Gazon:[['Band langs het pad',cm(L.edging)],['Oppervlakte',area(L.gx1-L.gx,L.gz1-L.gz,estimate('lawnW')||estimate('lawnD'))]],
     Buren:[['Schuttinghoogte',approx('fence')+metres(L.FH-.05)]],
     Achter:[['Tuinbreedte',approx('width')+metres(L.X-L.left)]],
     Basis:[['Tuinoppervlak',area(L.X-L.left,L.D,true)]]
@@ -638,7 +639,7 @@ function info(layer){
     Woning:'Uitbouw 2,40 m · vloeren op 2,93 en 5,86 m boven peil. Nok en goot zijn geschat.',
     Terras:`${metres(L.tx1-L.tx)} × ${metres(L.tz1-L.tz)} · ${fmt((L.tx1-L.tx)*(L.tz1-L.tz))} m²`,
     Pad:`Pad ${metres(L.px1-L.px)} · bij de poort ${metres(L.paving)} × ${metres(L.apron)}`,
-    Gazon:`${approx('lawnW')}${metres(L.gx1-L.px1)} × ${approx('lawnD')}${metres(L.gz1-L.gz)}`,
+    Gazon:`${approx('lawnW')}${metres(L.gx1-L.gx)} × ${approx('lawnD')}${metres(L.gz1-L.gz)}`,
     Buren:`Diepte tot hart achterpaal ${approx('depth')}${metres(L.D)}`,
     Achter:`Poort ${approx('gate')}${metres(L.gate)} · scherm ${approx('fence')}${metres(L.FH-.05)} hoog`,
     Gaas:`Afstand tot de hoek van het huis ${metres(-L.left)}`,
@@ -688,6 +689,7 @@ function sync(){
     const {gap,steps,joint,margin,z}=sketch.shelter
     $('route').hidden=!included('shelter')
     $('cornerInfo').hidden=!included('shelter')
+    $('footing').hidden=!included('pergola')
     $('spacing').textContent=(included('pergola')?`≈ ${cm(z-sketch.pergola.depth)} tussen dakranden · `:'')+`≈ ${cm(gap)} gras`
     for(const button of $('stepChoice').children){
       button.setAttribute('aria-pressed',String(+button.dataset.steps===steps.length))
@@ -761,6 +763,17 @@ const conceptImages={schets:'Zomer',winter:'Winter',pergola:'Pergola',overkappin
 function designDetails(){
   const {gap,automatic,options}=sketch.shelter
   $('cornerPlan').innerHTML=cornerDetail(sketch.shelter,L.post,cm)
+  const drawFooting=()=>{
+    const width=Number($('poerWidth').value)/100
+    const shift=$('poerShift').checked ? .10 : 0
+    $('poerPlan').innerHTML=footingPlan(L,sketch.pergola,width,shift,cm)
+  }
+  $('poerWidth').onchange=$('poerShift').onchange=drawFooting
+  $('footing').ontoggle=()=>{
+    const section=$('footing')
+    if(section?.open)section.scrollIntoView({block:'start'})
+  }
+  drawFooting()
   const counts=[...new Set([...options,automatic])].sort((a,b)=>a-b)
   $('stepChoice').hidden=counts.length<2
   $('stepChoice').innerHTML=counts.map(n=>{
@@ -823,6 +836,16 @@ function showDesign(){
       <button id="compare">Bestaand</button>
       <button id="shade"><i data-icon="Sun"></i>Bekijk schaduw</button>
     </div>
+    <details id="footing">
+      <summary>Betonpoer bij het pad</summary>
+      <p>De stippellijn toont de breedste maat van het betonblok onder de paal. Dit is een rekenvoorbeeld. Beide opsluitbanden blijven liggen.</p>
+      <label class="row">Breedste maat
+        <select id="poerWidth">${[15,16,20,30].map(n=>`<option value="${n}" ${n===16?'selected':''}>${n} × ${n} cm</option>`).join('')}</select>
+      </label>
+      ${check('poerShift','10 cm verder van het pad',false)}
+      <div id="poerPlan" aria-live="polite"></div>
+      <p>Deze vergelijking verandert alleen de tekening hierboven. De vrije ruimte is gemeten tot de zichtbare banden. De fundering eronder, graafruimte en draagkracht zijn nog onbekend.</p>
+    </details>
     <h3>Ontwerpbeelden</h3>
     <p>Vaste beelden met drie staptegels en de oorspronkelijke tuinmaten.</p>
     <div class="stills concepts">${miniatures(conceptImages)}</div>
@@ -835,7 +858,7 @@ function showDesign(){
     <h3>Verbinding door het gras</h3>
     <p>Reken als vuistregel met 56 tot 66 cm van midden tot midden. Probeer de afstand in het gras met losse markeringen. Op de plattegrond verbinden de lijnen de middelpunten van de eerste twee tegels.</p>
     <h3>Bladverliezende klimplanten</h3>
-    <p>De staanders staan met hun hart 20 cm in het gras. Twee klimplanten groeien erlangs over de liggers. De beelden tonen een volgroeid voorbeeld bij gelijk licht. Kies Zon om de lichtinval per datum te bekijken.</p>
+    <p>De palen staan met hun hart 20 cm voorbij de band bij de goot. Twee klimplanten groeien erlangs over de liggers. De beelden tonen een volgroeid voorbeeld bij gelijk licht. Kies Zon om de lichtinval per datum te bekijken.</p>
     <p>Op de plattegrond zie je de vloer en de palen. De stippellijn markeert de dakrand.</p>
     <p class="sunInfo">Schetsontwerp. Hoogtes en afstanden tot de schutting zijn voorlopig. Fundering, bevestiging, draagkracht en afwatering zijn nog niet uitgewerkt.</p>`,true)
   bindSwitches()
@@ -901,7 +924,7 @@ on('photos',()=>{
 
 function current(id){
   if(id==='pui')return L.end-L.glass
-  if(id==='lawnW')return L.gx1-L.px1
+  if(id==='lawnW')return L.gx1-L.gx
   if(id==='lawnD')return L.gz1-L.gz
   return edits[id]??spec[id][2]
 }
@@ -980,7 +1003,7 @@ function showSizes(){
     <div class="groupPicker">${groupButtons()}</div>
     ${check('lines','Maatlijnen tonen',dimensions)}
     <div class="totals">${row('Terras',fmt((L.tx1-L.tx)*(L.tz1-L.tz))+' m²')}
-      ${row('Gazon',(estimate('lawnW')||estimate('lawnD')?'≈ ':'')+fmt((L.gx1-L.px1)*(L.gz1-L.gz))+' m²')}
+      ${row('Gazon',(estimate('lawnW')||estimate('lawnD')?'≈ ':'')+fmt((L.gx1-L.gx)*(L.gz1-L.gz))+' m²')}
       ${row('Achterpui',fmt((L.end-L.glass)*100,1)+' cm')}</div>
     ${todo.length?`<button id="todo" aria-pressed="${onlyMissing}"><i data-icon="ClipboardList"></i>${onlyMissing?'Alle maten bekijken':'Alleen nog te meten'}<i data-icon="ArrowRight"></i></button>`:''}
     ${Object.values(groups).map(([name])=>{

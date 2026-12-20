@@ -5,6 +5,7 @@ import {design} from './design.mjs'
 import {layout} from './measurements.mjs'
 import {designLayer} from './design-layer.mjs'
 import {cornerDetail} from './corner.mjs'
+import {footingSpace,footingPlan} from './footing.mjs'
 import {Group,Box3,Mesh,BufferGeometry,Float32BufferAttribute,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {leafFraction} from './vines.mjs'
 
@@ -23,6 +24,24 @@ test('Pergola staat in het gras en laat pad, goot en regenpijp vrij',()=>{
     if(y<base.doorTop)assert.ok(z>base.gz&&z1<base.gz+.3)
     if(z<.105)assert.ok(x1<base.pipe-.045||x>base.pipe+.045)
     assert.ok(y1<base.H)
+  }
+})
+test('De poer houdt rekening met beide vaste banden en verandert de pergola niet',()=>{
+  for(const L of [base,layout(base,{path:1.35,length:3.3})]){
+    const {pergola:p}=design(L)
+    const [x,z]=p.posts[0]
+    near(x-L.px1,.15)
+    near(z-L.gz,.20)
+    for(const [size,side,front] of [[.15,.025,.125],[.16,.02,.12],[.2,0,.1],[.3,-.05,.05]]){
+      for(const shift of [0,.10]){
+        const space=footingSpace(L,p,size,shift)
+        near(space.pathGap,side+shift)
+        near(space.terraceGap,front)
+      }
+    }
+    assert.match(footingPlan(L,p,.2,0,String),/Raakt band/)
+    assert.match(footingPlan(L,p,.3,0,String),/overlap/)
+    assert.deepEqual(p.posts[0],[x,z])
   }
 })
 test('Dak blijft 3 × 3 m in de grashoek bij gewijzigde tuindiepte',()=>{
@@ -149,7 +168,7 @@ test('Het hoekdetail toont de twee afstanden tot de binnenkant van de schuttingp
   const cm=n=>Math.round(n*100)+' cm'
   const detail=edits=>cornerDetail(design(layout(base,edits)).shelter,base.post,cm)
   assert.match(detail({}),/5 cm vrij rechts en 5 cm achter/)
-  assert.match(detail({lawnW:5.95,lawnD:5}),/23 cm vrij rechts en 20 cm achter/)
+  assert.match(detail({lawnW:5.95,lawnD:5}),/18 cm vrij rechts en 20 cm achter/)
 })
 test('Twee tegels met gelijke stroken gras geven een langere stap',()=>{
   const s=design(base,2).shelter
