@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {design} from './design.mjs'
 import {layout} from './measurements.mjs'
 import {designLayer} from './design-layer.mjs'
-import {Group,Box3,Mesh,BufferGeometry,Float32BufferAttribute,MeshBasicMaterial} from 'three'
+import {Group,Box3,Mesh,BufferGeometry,Float32BufferAttribute,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {leafFraction} from './vines.mjs'
 
 const base=JSON.parse(readFileSync('layout.json'))
@@ -63,10 +63,8 @@ test('De twee dichte schuttingwanden sluiten aan op de tegelvloer en de ligger',
   assert.equal(walls.length,2)
   near(walls[0][2]-walls[0][1],2.62)
   near(walls[1][4]-walls[1][3],2.62)
-  assert.equal(s.paving.length,26)
-  near(s.paving[0][2]-s.paving[0][1],3)
-  near(s.paving[0][4]-s.paving[0][3],3)
-  for(const [name,x,x1,z,z1,,y] of s.paving.slice(1)){
+  assert.equal(s.paving.length,25)
+  for(const [name,x,x1,z,z1,,y] of s.paving){
     assert.ok(name.startsWith('Keramiek'))
     near(x1-x,.594)
     near(z1-z,.594)
@@ -79,20 +77,57 @@ test('De staptegels sluiten aan op de deur en volgen de beschikbare ruimte',()=>
     if(depth===8.44){
       near(s.z-p.depth,1.79)
       near(s.gap,2.1)
-      near(s.joint,.225)
+      near(s.joint,.25)
+      near(s.margin,.20)
+      near(s.pitch,.65)
       assert.equal(s.steps.length,3)
     }
     let previous=L.gz
     for(const [,x,x1,z,z1] of s.steps){
-      near(z-previous,s.joint)
+      near(z-previous,previous===L.gz?s.margin:s.joint)
       near(x1-x,.6)
       near((x+x1)/2,(L.fixed+L.middle)/2)
       near(z1-z,.4)
       assert.ok(x>s.x+.19&&x1<s.x+2.81&&z>L.gz&&z1<s.z)
       previous=z1
     }
-    near(s.z-previous,s.joint)
+    near(s.z-previous,s.margin)
   }
+})
+test('Alle zes staanders gaan door de grond en de vloer is eromheen gesneden',()=>{
+  const sketch=design(base),layer=designLayer(new Group())
+  const {shelter:s,pergola:p}=sketch
+  assert.equal(p.posts.length,2)
+  assert.equal(s.posts.length,4)
+  for(const item of [s,p]){
+    const buried=item.parts.filter(part=>part[5]<0)
+    assert.equal(buried.length,item.posts.length)
+    for(const [x,z] of item.posts){
+      assert.ok(buried.some(([,a,b,c,d,,top])=>a===x-.06&&b===x+.06&&c===z-.06&&d===z+.06&&top>2))
+    }
+    assert.ok(!item.parts.some(([name,,,,,low])=>name==='Voet'&&low<.05))
+  }
+  assert.equal(s.paving.filter(tile=>tile[7]).length,4)
+  layer.rebuild(sketch)
+  const floor=layer.root.children.filter(o=>o.userData.stone)
+  const hit=(x,z)=>new Raycaster(new Vector3(x,1,z),new Vector3(0,-1,0)).intersectObjects(floor)[0]
+  for(const [x,z] of s.posts){
+    assert.equal(hit(x,z),undefined)
+    for(const sign of [-1,1]){
+      near(hit(x+sign*.065,z).point.y,.047)
+      near(hit(x,z+sign*.08).point.y,.05)
+    }
+  }
+})
+test('Twee tegels met gelijke stroken gras geven een langere stap',()=>{
+  const s=design(base,2).shelter
+  assert.equal(s.steps.length,2)
+  assert.equal(s.cutouts.length,3)
+  near(s.pitch,2.50/3)
+  near(s.margin,s.joint)
+  near(s.margin,1.30/3)
+  const short=design(layout(base,{depth:7.6}),3).shelter
+  assert.ok(short.steps.length<3)
 })
 test('In de plattegrond blijven de tegels zichtbaar, in de winter alleen kale ranken',()=>{
   const layer=designLayer(new Group())

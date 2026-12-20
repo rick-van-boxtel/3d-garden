@@ -332,9 +332,14 @@ progress::-webkit-progress-value{background:var(--green)}
 @media(max-height:570px) and (max-width:820px){nav button{padding:0 4px;font-size:11px}nav button svg{display:none}}
 
 /* Seasonal foliage and the walking route */
-#growth{display:flex;gap:4px;padding:4px;background:#eff3ed;border-radius:12px;margin:12px 0}
-#growth button{padding:9px 3px;font-size:12px;color:var(--muted)}
-#growth button[aria-pressed=true]{background:var(--green);color:white}
+#growth,#stepChoice{display:flex;gap:4px;padding:4px;background:#eff3ed;border-radius:12px;margin:12px 0}
+#growth button,#stepChoice button{padding:9px 3px;font-size:12px;color:var(--muted)}
+#growth button[aria-pressed=true],#stepChoice button[aria-pressed=true]{background:var(--green);color:white}
+#stepChoice{margin:6px 0}
+#stepChoice button{flex-direction:column;gap:2px;flex:1}
+#stepChoice small{font-size:11px;font-weight:550;margin:0;color:inherit}
+#content #stones{font-size:12px;line-height:1.45;margin:6px 0}
+.concepts button[data-photo="paal"]{grid-column:1/-1}
 #spacing,#foliage{font-size:12px;color:var(--green);font-weight:750;margin:10px 0}
 .concepts{grid-template-columns:repeat(2,minmax(0,1fr))}
 .concepts img{height:94px}
@@ -344,6 +349,6 @@ progress::-webkit-progress-value{background:var(--green)}
   .concepts img{height:56px}
   .concepts span{font-size:10px}
   #growth{margin:8px 0}
-  #growth button{font-size:11px;padding:7px 2px}
+  #growth button,#stepChoice button{font-size:11px;padding:7px 2px}
   #spacing{font-size:11px;margin:6px 0}
 }

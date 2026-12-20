@@ -18,6 +18,7 @@ export function designLayer(model){
   })
   const materials={
     ...tileMaterials,
+    Naad:new T.MeshStandardMaterial({color:0x514940,roughness:.94}),
     Tak:new T.MeshStandardMaterial({color:0x59402a,roughness:.89}),
     Loof:new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.84}),
     Frame:new T.MeshStandardMaterial({color:0x303433,metalness:.38,roughness:.38}),
@@ -34,10 +35,10 @@ export function designLayer(model){
     if(masked)trimGrass(blades,null)
     masked=false
     cutouts=items.shelter.cutouts
-    for(const [key,{parts,paving=[],steps=[]}] of Object.entries(items)){
+    for(const [key,{parts,paving=[],joints=[],steps=[]}] of Object.entries(items)){
       const batches=new Map()
-      for(const [finish,x,x1,z,z1,y,y1] of [...parts,...paving,...steps]){
-        const g=new T.BoxGeometry(x1-x,y1-y,z1-z)
+      for(const [finish,x,x1,z,z1,y,y1,cut] of [...parts,...paving,...joints,...steps]){
+        const g=cut?cutMesh(cut,(x+x1)/2,(y+y1)/2,(z+z1)/2):new T.BoxGeometry(x1-x,y1-y,z1-z)
         const {uv,position:p,normal:n}=g.attributes
         for(let i=0;i<uv.count;i++){
           const u=Math.abs(n.getX(i))>.5?p.getZ(i):p.getX(i)
@@ -55,7 +56,7 @@ export function designLayer(model){
         mesh.castShadow=mesh.receiveShadow=true
         mesh.userData.design=key
         mesh.userData.roof=roof
-        mesh.userData.stone=finish.startsWith("Keramiek")||finish==="Voeg"
+        mesh.userData.stone=finish.startsWith("Keramiek")||finish==="Voeg"||finish==="Naad"
         root.add(mesh)
       }
     }
@@ -75,6 +76,25 @@ export function designLayer(model){
     }
   }
   return {root,rebuild,display}
+}
+
+// Keep separate vertices per face for flat normals along the cut edges.
+function cutMesh({vertices,faces},cx,cy,cz){
+  const pos=[],index=[]
+  for(const face of faces){
+    const k=pos.length/3
+    for(const i of face){
+      const [x,z,y]=vertices[i]
+      pos.push(x-cx,y-cy,z-cz)
+    }
+    index.push(k,k+1,k+2,k,k+2,k+3)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(pos.length/3*2),2))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  return g
 }
 
 // Mesh batches use the garden's [x,z,height] frame, converted to Three Y-up.

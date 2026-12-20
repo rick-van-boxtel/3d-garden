@@ -5,7 +5,7 @@ import {createElement, ChevronLeft, ChevronRight, RotateCw, Orbit, Images, Undo2
 import {daylight,direction,timeText} from './solar.mjs'
 import {hiddenHouse,surroundings} from './sun-shadows.mjs'
 import {leafFraction} from './vines.mjs'
-import {design} from './design.mjs'
+import {design,steppingStones} from './design.mjs'
 import {designLayer} from './design-layer.mjs'
 import base from './layout.json'
 import {guides,diagram} from './guides.mjs'
@@ -86,6 +86,7 @@ const groups={
 }
 let group='',previousView='overzicht'
 let summer=true
+const cm=n=>fmt(n*100,1).replace(/,0$/,'')+' cm'
 let sketch=design(L), structures, choice={pergola:false,shelter:false}
 const included=id=>choice[id]&&sketch[id].valid
 const hasDesign=()=>Object.keys(sketch).some(included)
@@ -310,7 +311,7 @@ function paint(){
     const side=scale*views[view][2]*camera.zoom
     Object.assign(still.style,{left:cx+'px',top:centerY+'px',width:side+'px',height:'auto'})
   }
-  const sketchRender= !group&&view==='overzicht'&&included('pergola')&&included('shelter')
+  const sketchRender=!group&&view==='overzicht'&&included('pergola')&&included('shelter')&&sketch.shelter.steps.length===3
   const dynamicDesign=!group&&hasDesign()&&!sketchRender
   const imageName=sketchRender?(summer?'schets':'winter'):view
   if(still.getAttribute('src')!==renderURL(imageName))still.src=renderURL(imageName)
@@ -393,9 +394,18 @@ function overlay(){
         dim(xy(x,z+depth/2),xy(x+width,z+depth/2),title,true)
       }
       if(included('shelter')){
-        const {x,z}=sketch.shelter
+        const {x,z,pathX,centres,pitch}=sketch.shelter
         const start=included('pergola')?sketch.pergola.depth:L.gz
         if(z-start>.7)dim(xy(x+2.25,start),xy(x+2.25,z),'≈ '+metres(z-start))
+        if(centres.length>=2){
+          const x0=pathX-1.1
+          const [a,b]=centres.map(d=>L.gz+d)
+          for(const d of [a,b]){
+            const [u,v]=xy(pathX,d)
+            html+=line(xy(x0,d),[u,v],'#245943')+`<circle cx="${u}" cy="${v}" r="3" fill="#245943" stroke="#fff"/>`
+          }
+          dim(xy(x0,a),xy(x0,b),'≈ '+cm(pitch),true)
+        }
       }
     }
   }else if(!solar&&ortho&&dimensions&&!measuring&&view!=='woning'){
@@ -427,7 +437,6 @@ function dimensionGroup(id,xy,dim,line){
   let labels=''
   const segments=[]
   const width=scale*camera.zoom
-  const cm=n=>fmt(n*100,1).replace(/,0$/,'')+' cm'
   const metres=n=>fmt(n)+' m'
   function tag([x,y],text,estimated=false,id=''){
     const len=text.length*(w<660?5.8:7.3)+15
@@ -675,12 +684,16 @@ function sync(){
   $('design').classList.toggle('selected',!solar&&!measuringMode&&openPanel!=='photos'&&(openPanel==='design'||hasDesign()))
   if(openPanel==='design'&&$('compare')){
     $('compare').textContent=hasDesign()?'Toon bestaand':'Toon ontwerp'
-    const {gap,steps,joint,z}=sketch.shelter
-    $('spacing').textContent=included('shelter')&&included('pergola')?
-      `≈ ${metres(z-sketch.pergola.depth)} tussen de dakranden · ≈ ${metres(gap)} gras`:''
-    $('stones').textContent=steps.length?
-      `${steps.length} ${steps.length===1?'staptegel':'staptegels'} van 60 × 40 cm. Tussenruimte ≈ ${fmt(100*joint,1)} cm gras.`:
-      'Te weinig gras voor een losse staptegel.'
+    const {gap,steps,joint,margin,z}=sketch.shelter
+    $('route').hidden=!included('shelter')
+    $('spacing').textContent=(included('pergola')?`≈ ${cm(z-sketch.pergola.depth)} tussen dakranden · `:'')+`≈ ${cm(gap)} gras`
+    for(const button of $('stepChoice').children){
+      button.setAttribute('aria-pressed',String(+button.dataset.steps===steps.length))
+    }
+    const spacing=steps.length>1&&Math.abs(joint-margin)<.001?
+      `Overal ≈ ${cm(joint)} gras, ook aan de uiteinden.`:
+      `${steps.length>1?'≈ '+cm(joint)+' gras ertussen, ':''}≈ ${cm(margin)} aan beide uiteinden.`
+    $('stones').textContent=steps.length?'60 × 40 cm per tegel. '+spacing:'Te weinig gras voor een losse staptegel.'
     $('growth').hidden=plan
     for(const button of $('growth').children){
       button.disabled=!included('pergola')
@@ -709,6 +722,7 @@ function commit(next,remember=true){
   if(['sun','design'].includes(openPanel)){
     document.querySelector('#content .structures').innerHTML=switches()
     bindSwitches()
+    if(openPanel==='design')stepButtons()
   }
   try{localStorage.setItem(key,JSON.stringify(next));local=true}catch{local=false}
   reshape()
@@ -741,7 +755,26 @@ $('import').onchange=async e=>{
 }
 on('undo',()=>{if(history.length)commit(history.pop(),false)})
 on('browse',()=>{clearDesign();exitSun();if(group)leaveGroup();else{close();stopMeasure()}})
-const conceptImages={schets:'Zomer',winter:'Winter',pergola:'Pergola',overkapping:'Overkapping'}
+const conceptImages={schets:'Zomer',winter:'Winter',pergola:'Pergola',overkapping:'Overkapping',paal:'Uitsparing rond de staander'}
+function stepButtons(){
+  const {gap,automatic,options}=sketch.shelter
+  const counts=[...new Set([...options,automatic])].sort((a,b)=>a-b)
+  $('stepChoice').hidden=counts.length<2
+  $('stepChoice').innerHTML=counts.map(n=>{
+    const {pitch}=steppingStones(gap,n)
+    return `<button data-steps="${n}">${n} ${n===1?'tegel':'tegels'}${n===automatic?' · advies':''}<small>${pitch?'≈ '+cm(pitch)+' hart-op-hart':'Centraal'}</small></button>`
+  }).join('')
+  for(const button of $('stepChoice').children)button.onclick=()=>{
+    if(sketch.shelter.steps.length!==+button.dataset.steps){
+      sketch=design(L,+button.dataset.steps)
+      structures?.rebuild(sketch)
+    }
+    if(!plan)go('boven')
+    updateLayers()
+    sync()
+    draw()
+  }
+}
 function switches(){
   return Object.entries(sketch).map(([id,item])=>{
     const title=id==='shelter'?'Overkapping':'Pergola'
@@ -778,21 +811,28 @@ function showDesign(){
     <div id="growth" role="group" aria-label="Klimplanten">
       <button id="summer">Zomer · vol blad</button><button id="winter">Winter · kale ranken</button>
     </div>
-    <div id="spacing"></div>
+    <div id="route">
+      <div id="spacing"></div>
+      <div id="stepChoice" role="group" aria-label="Aantal staptegels op de plattegrond"></div>
+      <p id="stones" aria-live="polite"></p>
+    </div>
     <div class="designActions">
       <button id="compare">Bestaand</button>
       <button id="shade"><i data-icon="Sun"></i>Bekijk schaduw</button>
     </div>
     <h3>Ontwerpbeelden</h3>
+    <p>Vaste beelden met drie staptegels en de oorspronkelijke tuinmaten.</p>
     <div class="stills concepts">${miniatures(conceptImages)}</div>
     <h3>Verbinding door het gras</h3>
-    <p id="stones"></p>
-    <p>Onder de overkapping liggen 25 tegels van 60 × 60 cm. De twee wanden aan de schuttingzijde zijn volledig gesloten.</p>
+    <p>Reken als vuistregel met 56 tot 66 cm van midden tot midden. Probeer de afstand in het gras met losse markeringen. Op de plattegrond verbinden de lijnen de middelpunten van de eerste twee tegels.</p>
+    <h3>Staanders en vloer</h3>
+    <p>Alle zes staanders lopen de grond in. Onder de overkapping liggen 25 tegels van 60 × 60 cm. De vier hoektegels zijn om de staanders uitgesneden. Beide wanden langs de schutting zijn dicht.</p>
     <h3>Bladverliezende klimplanten</h3>
     <p>De staanders staan met hun hart 20 cm in het gras. Twee klimplanten groeien erlangs over de liggers. De beelden tonen een volgroeid voorbeeld bij gelijk licht. Kies Zon om de lichtinval per datum te bekijken.</p>
-    <p>Op de plattegrond zie je de vloer en de palen. De stippellijn markeert de dakrand. De vier renders gebruiken de oorspronkelijke tuinmaten.</p>
-    <p class="sunInfo">Schetsontwerp. Hoogtes en afstanden tot de schutting zijn voorlopig. Bevestiging, draagkracht en afwatering zijn nog niet uitgewerkt.</p>`,true)
+    <p>Op de plattegrond zie je de vloer en de palen. De stippellijn markeert de dakrand.</p>
+    <p class="sunInfo">Schetsontwerp. Hoogtes en afstanden tot de schutting zijn voorlopig. Fundering, bevestiging, draagkracht en afwatering zijn nog niet uitgewerkt.</p>`,true)
   bindSwitches()
+  stepButtons()
   bindPhotos()
   on('compare',()=>{
     const active=hasDesign()

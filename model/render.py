@@ -44,7 +44,7 @@ views={
 }
 (root/'views.json').write_text(json.dumps(views,indent=2)+'\n')
 if 'concept' in args:
-    views.update(schets=views['overzicht'], winter=views['overzicht'], pergola=([2.35,8.05,1.63],[5.49,1.01,1.76],23),
+    views.update(paal=([5.96,4.87,.78],[6.58,5.44,.095],46), schets=views['overzicht'], winter=views['overzicht'], pergola=([2.35,8.05,1.63],[5.49,1.01,1.76],23),
                  overkapping=([2.28,3.54,1.54],[7.60,6.52,1.32],26))
 for name in args:
     if name not in views: continue
@@ -65,7 +65,7 @@ for name in args:
     else: camera.lens=size
     scene.render.film_transparent=studio
     # Studio key light for the axonometric view. Use distinct photo angles for each still.
-    direction={'winter':(4.5,-4,-7),'schets':(4.5,-4,-7),'pergola':(4.4,-5.7,-6),'overkapping':(7,3,-4),'achterhek':(-2,6,-5),'overzicht':(5.3,-4,-7),'boven':(-1,-1,-10),'terras':(-5,3,-5),'hoek':(5,4,-6),'gevel':(5,-6,-5)}.get(name,(5,-6,-7))
+    direction={'paal':(5,3,-8),'winter':(4.5,-4,-7),'schets':(4.5,-4,-7),'pergola':(4.4,-5.7,-6),'overkapping':(7,3,-4),'achterhek':(-2,6,-5),'overzicht':(5.3,-4,-7),'boven':(-1,-1,-10),'terras':(-5,3,-5),'hoek':(5,4,-6),'gevel':(5,-6,-5)}.get(name,(5,-6,-7))
     light.rotation_euler=Vector(point(*direction)).to_track_quat('-Z','Y').to_euler()
     scene.render.resolution_x=int(args[0])
     scene.render.resolution_y=int(args[0]) if studio and name not in ('aanzicht','achterhek') else round(int(args[0])*(.36 if name=='aanzicht' else .625))
