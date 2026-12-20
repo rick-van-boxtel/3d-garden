@@ -16,7 +16,7 @@ export function fields(b){
     path:['Terras en paden','Padbreedte',b.px1-b.px,.7,2],
     paving:['Terras en paden','Tegelvlak · breedte',1.88,1,2.4],
     apron:['Terras en paden','Tegelvlak · diepte',1.3,.8,2],
-    lawnW:['Gazon en borders','Gazonbreedte',b.gx1-b.px1,3,7.5,'Vanaf het pad tot de rechter grasrand.'],
+    lawnW:['Gazon en borders','Gazonbreedte',b.gx1-b.gx,3,7.5,'Vanaf de graskant van de opsluitband langs het pad tot de rechter grasrand.'],
     lawnD:['Gazon en borders','Gazondiepte',b.gz1-b.gz,2,8,'Vanaf de opsluitband tot de achterste grasrand.'],
     border:['Gazon en borders','Border langs terras',b.X-b.post/2-b.tx1,.1,.9],
   }
@@ -34,15 +34,15 @@ export function layout(b,edits){
   const last=b.last+v.width-(b.X-b.left)+b.gate-v.gate
   const greyEnd=b.grey+v.garage,glass=b.glass,fixed=glass+v.fixed,middle=fixed+v.door,end=middle+v.pane
   const tx1=X-b.post/2-v.border,tx=tx1-v.terrace,tz1=b.tz+v.length
-  const px=tx+.22,px1=px+v.path,gz=tz1+.11
-  const gx1=edits.lawnW==null?b.gx1:px1+edits.lawnW
+  const px=tx+.22,px1=px+v.path,gx=px1+b.edging,gz=tz1+b.drain+b.edging
+  const gx1=edits.lawnW==null?b.gx1:gx+edits.lawnW
   const gz1=edits.lawnD==null?D-.09:gz+edits.lawnD
   if(left>0||px-v.paving<left+.03)throw Error('Het tegelvlak past niet tussen het pad en het gaashek.')
   if(end>b.W-.55||v.height>v.roof-.24)throw Error('Er blijft te weinig ruimte voor het metselwerk en de dakrand.')
   if(last<.45||D-v.apron-tz1<.6)throw Error('De poort of het tegelvlak past niet binnen deze erfgrenzen.')
   if(gx1>X-.05+1e-6||gz1>D-.05+1e-6)throw Error('Het gemeten gazon komt voorbij de schutting. Controleer gazon en erfgrenzen.')
   return {...b,D,X,left,gateX,last,gate:v.gate,greyEnd,glass,fixed,middle,end,pipe:greyEnd+.43,
-    H:v.roof+.05,doorTop:v.height+.05,FH:v.fence+.05,tx1,tx,tz1,px,px1,gz,gx1,gz1,paving:v.paving,apron:v.apron}
+    H:v.roof+.05,doorTop:v.height+.05,FH:v.fence+.05,tx1,tx,tz1,px,px1,gx,gz,gx1,gz1,paving:v.paving,apron:v.apron}
 }
 
 // Piecewise-linear coordinate maps keep shared edges together, without accumulating edits.
@@ -74,7 +74,8 @@ export function transforms(b,l){
     Terras:[map('tx','px1','tx1'),fixed,map('tz','tz1','gz')],
     Pad:[axis([[b.px-1.88,l.px-l.paving],[b.px,l.px],[b.px1,l.px1]]),fixed,
       axis([[b.tz1,l.tz1],[b.D-.05-1.30,l.D-.05-l.apron],[b.D-.05,l.D-.05]])],
-    Gazon:[map('px1','gx1'),fixed,map('gz','gz1')]
+    Gazon:[map('px1','gx','gx1'),fixed,map('gz','gz1')],
+    Gazon_Beton:[map('px1','gx'),fixed,axis([[b.gz,l.gz],[b.D-b.post/2,l.D-l.post/2]])]
   }
 }
 
@@ -86,7 +87,7 @@ export function fitModel(source,b,l){
   const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(data,20,size)))
   const maps=transforms(b,l)
   for(const node of doc.nodes){
-    const axes=maps[node.name.split('_')[0]]
+    const axes=maps[node.name]??maps[node.name.split('_')[0]]
     if(!axes)continue
     for(const primitive of doc.meshes[node.mesh].primitives){
       const a=doc.accessors[primitive.attributes.POSITION],v=doc.bufferViews[a.bufferView]

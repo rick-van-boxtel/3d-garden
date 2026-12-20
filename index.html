@@ -19,6 +19,7 @@
   </div>
   <nav aria-label="Werkmodus">
     <button id="browse" class="selected"><i data-icon="Orbit"></i>Bekijken</button>
+    <button id="design"><i data-icon="Pencil"></i>Ontwerp</button>
     <button id="sizes"><i data-icon="Ruler"></i>Inmeten</button>
     <button id="sun" aria-label="Zon en schaduw"><i data-icon="Sun"></i>Zon</button>
     <button id="photos"><i data-icon="Images"></i>Beelden</button>
@@ -45,6 +46,9 @@
     <div class="photoFoot">
       <button id="prev" aria-label="Vorige render"><i data-icon="ChevronLeft"></i></button>
       <span id="count" aria-live="polite"></span>
+      <div id="photoWidths" hidden role="group" aria-label="Vergelijk de breedtes in deze render">
+        <button>5,33 m</button><button>5,78 m</button>
+      </div>
       <button id="next" aria-label="Volgende render"><i data-icon="ChevronRight"></i></button>
     </div>
   </dialog>

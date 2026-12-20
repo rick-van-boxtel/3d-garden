@@ -5,7 +5,7 @@ import {fields,layout,transforms,fitModel} from './measurements.mjs'
 import { guides, projectGuide } from './guides.mjs'
 const b=JSON.parse(readFileSync('layout.json'))
 const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-5,`${x} vs ${y}`)
-const area=l=>(l.gx1-l.px1)*(l.gz1-l.gz)
+const area=l=>(l.gx1-l.gx)*(l.gz1-l.gz)
 
 test('De basismaten zijn een vaste referentie',()=>{
   const shape=layout(b,{})
@@ -14,7 +14,7 @@ test('De basismaten zijn een vaste referentie',()=>{
     const updated=layout(b,{[id]:v})
     for(const key in shape)near(updated[key],shape[key])
   }
-  near(area(shape),31.6308)
+  near(area(shape),31.3728)
 })
 test('Poort, schutting en bestrating sluiten aan na een wijziging',()=>{
   const l=layout(b,{depth:8.9,width:10,gate:1.55,terrace:7,length:3.3,path:1.35})
@@ -24,6 +24,10 @@ test('Poort, schutting en bestrating sluiten aan na een wijziging',()=>{
   near(m.Gaas[0](b.left),l.X-10)
   near(m.Terras[2](b.tz1),m.Pad[2](b.tz1))
   near(m.Pad[0](b.px1),m.Gazon[0](b.px1))
+  near(m.Gazon[0](b.gx)-m.Pad[0](b.px1),.05)
+  near(m.Gazon_Beton[0](b.gx),m.Gazon[0](b.gx))
+  near(m.Gazon_Beton[2](b.D-.05),l.D-.05)
+  near(m.Gazon_Beton[2](b.gz),m.Terras[2](b.gz))
   near(m.Gazon[2](b.gz1),8.81)
   near(m.Gazon[2](b.gz),3.49)
 })
@@ -53,6 +57,13 @@ test('De geëxporteerde GLB bevat de nieuwe coördinaten en begrenzingen',()=>{
   const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(out,20,size)))
   const n=doc.nodes.find(n=>n.name==='Gazon_Gras')
   const a=doc.accessors[doc.meshes[n.mesh].primitives[0].attributes.POSITION]
+  const edge=doc.nodes.find(n=>n.name==='Gazon_Beton')
+  const band=doc.accessors[doc.meshes[edge.mesh].primitives[0].attributes.POSITION]
+  near(band.min[0],b.px1)
+  near(band.max[0]-band.min[0],.05)
+  near(band.max[0],a.min[0])
+  near(band.min[2],b.gz)
+  near(band.max[2],8.85)
   const v=doc.bufferViews[a.bufferView]
   const xyz=new Float32Array(out,28+size+v.byteOffset,a.count*3)
   near(a.max[2],8.81)

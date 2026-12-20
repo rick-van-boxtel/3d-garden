@@ -1,0 +1,143 @@
+// A mature deciduous climber trained along the front beam and over the rafters.
+// Use a fixed seed so summer and winter show the same underlying branches.
+export function vines(p,species='druif'){
+  const wisteria=species==='blauweregen'
+  let seed=873
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+  const between=(a,b)=>a+(b-a)*rand()
+  const {sin,cos,PI}=Math, stems=[],leaves=[]
+  // One pinnate wisteria leaf. The leaflets along its central stalk open together.
+  function compound([x,z,y],vertical){
+    const a=between(0,2*PI),len=between(.23,.36),drop=vertical?between(.5,1.05):between(.12,.68)
+    const c=cos(a),s=sin(a),rank=rand(),tone=Math.floor(rand()*7)
+    const point=(u,v,lift=0)=>[x+len*(c*u*cos(drop)-s*v),z+len*(s*u*cos(drop)+c*v),y+len*(lift-u*u*sin(drop)*.72)]
+    const blade=(u,v,du,dv)=>{
+      const coords=[[0,0],[.28,.052],[.56,.061],[.8,.042],[1,0],[.8,-.042],[.56,-.061],[.28,-.052]]
+      const verts=[point(u+du*.48,v+dv*.48,.023)]
+      for(const [t,b] of coords)verts.push(point(u+du*t-dv*b*3,v+dv*t+du*b*3,-.05*t*t))
+      leaves.push([tone,rank,verts])
+    }
+    const stalk=[point(.45,0)]
+    for(const [u,v] of [[0,0],[.3,.005],[.55,.005],[.82,0],[.55,-.005],[.3,-.005]])stalk.push(point(u,v))
+    leaves.push([tone,rank,stalk])
+    for(let i=0;i<5;i++){
+      const u=.13+.145*i
+      for(const side of [-1,1])blade(u,0,.15+.019*i,side*(.29-.021*i))
+    }
+    blade(.81,0,.31,0)
+  }
+  function leaf(origin,vertical=false){
+    if(wisteria)return compound(origin,vertical)
+    const [x,z,y]=origin
+    const a=rand()*2*PI, tilt=vertical?between(-1.45,-.55):between(-.86,.8)
+    const size=between(.062,.116)
+    const center=[x+cos(a)*size,z+sin(a)*size,y+size*sin(tilt)]
+    const vertices=[center]
+    for(const [u,v] of [[-.85,0],[-1,.55],[-.3,.96],[-.15,.62],[.42,.83],[.33,.42],[1,0],[.33,-.42],[.42,-.83],[-.15,-.62],[-.3,-.96],[-1,-.55]]){
+      const t=size*cos(tilt)*u
+      vertices.push([center[0]+t*cos(a)-v*size*sin(a),center[1]+t*sin(a)+v*size*cos(a),
+        center[2]+size*(u*sin(tilt)-.24*Math.abs(v)+between(-.09,.09))])
+    }
+    leaves.push([Math.floor(rand()*7),rand(),vertices])
+  }
+  function line(n,point,r,foliage=0,vertical=false){
+    let prev=point(0)
+    for(let i=1;i<=n;i++){
+      const t=i/n,next=point(t)
+      stems.push([prev,next,r*(1-.63*t)])
+      if(!wisteria||i%2)for(let j=0;j<foliage;j++)leaf(next,vertical)
+      prev=next
+    }
+    return prev
+  }
+  const h=p.height+.05,d=p.depth
+  for(const [i,[x,z]] of p.posts.entries()){
+    const s=i===0?1:-1
+    const base=x+s*.13
+    const tip=wisteria
+      ?line(86,t=>[x+.115*cos(22*t),z+.115*sin(22*t),.046+t*(h-.012)],.038,1,true)
+      :line(36,t=>[base+s*.025*sin(16*t),z+.025*cos(21*t),.046+t*(h-.012)],.024,2,true)
+    for(let j=0;j<10;j++){
+      const y=.42+j*.23
+      const ax=wisteria?x+.115*cos(22*y/h):base+s*.025*sin(16*y/h)
+      const az=wisteria?z+.115*sin(22*y/h):z
+      line(6,t=>[ax+.09*sin(t*4+j)-.09*sin(j),az+.09*sin(t*5),y+t*.39],.006,2,true)
+    }
+    const half=Math.abs(p.x+p.width/2-tip[0])
+    line(30,t=>[tip[0]+s*t*half,tip[1]+.045*sin(t*22),tip[2]+.025*sin(t*18)],.021,3)
+    const arms=Math.round(half/.117)
+    for(let j=0;j<arms;j++){
+      const start=tip[0]+s*half*j/arms
+      const end=between(.24,.56),phase=between(0,6)
+      const wave=t=>.09*sin(t*13+phase)+.055*cos(t*22+phase)
+      line(31,t=>[start+wave(t)*t+s*t*between(-.08,.08),
+        d-.11-t*(d-.11-end),h+.046+wave(t)*.43+between(-.02,.04)],.009,2)
+      if(j%2===0){
+        const length=between(.22,.62)
+        line(8,t=>[start+.055*sin(t*7+phase),d-.11+.18*Math.min(1,t*5)+.04*sin(8*t),
+          h+.03-length*t*t],.006,2,true)
+      }
+    }
+  }
+  // Tapered hanging flower clusters or bunches of grapes on the trained arms.
+  const clusters=[],buds=[]
+  const slats=p.parts.filter(part=>part[0].startsWith('Eik'))
+  const inside=wisteria?116:38,outside=wisteria?36:14
+  for(let i=0;i<inside+outside;i++){
+    const slot=i%(slats.length-1)
+    const front=i>=inside
+    const x=front?p.x+.11+(i-inside+.5)*(p.width-.22)/outside+between(-.033,.033):(slats[slot][2]+slats[slot+1][1])/2+between(-.06,.06)
+    const z=front?d+between(.04,.12):i<slats.length-1?d-.21:between(.48,d-.24)
+    const len=front?(wisteria?between(.39,.66):between(.32,.44)):wisteria?between(.30,.58):between(.22,.35)
+    const drift=between(-.045,.045),rank=rand()
+    const stemY=h+.045
+    const start=clusters.length
+    if(front)clusters.push([0,rank,[[x,z-.08,stemY],[x-.006,z,stemY],[x-.006,d-.12,stemY],[x+.006,d-.12,stemY],[x+.006,z,stemY]]])
+    for(let k=0;k<4;k++){
+      const t=k/4,b=t+.25
+      clusters.push([0,rank,[ [x+t*drift,z,stemY-len*t],[x+t*drift-.004,z,stemY-len*t],
+        [x+b*drift-.004,z,stemY-len*b],[x+b*drift+.004,z,stemY-len*b],[x+t*drift+.004,z,stemY-len*t] ]])
+    }
+    if(!wisteria)buds.push(...clusters.slice(start))
+    for(let j=0;j<(wisteria?46:57);j++){
+      const t=j/(wisteria?45:56),a=j*2.4+i,dx=cos(a),dz=sin(a)
+      const offset=(wisteria ? .029 : .045)*(1-.9*t)
+      const cx=x+drift*t+dx*offset,cz=z+dz*offset,cy=stemY-len*(.32+.68*t)
+      const r=wisteria ? (front ? .045 : .034)*(1-.5*t):between(.012,.017)
+      const shade=1+Math.floor(rand()*4)
+      if(wisteria){
+        const petals=[[0,0,0],[.45,-.66,.25],[.96,-.73,.27],[1.24,0,.35],[.96,.73,.27],[.45,.66,.25],[.66,.5,-.69],[.85,0,-.96],[.66,-.5,-.69]]
+        clusters.push([shade,rank,[[.72,0,-.18],...petals].map(([u,v,f])=>[cx+r*(dx*u-dz*v),cz+r*(dz*u+dx*v),cy+r*f])])
+      }else{
+        // Small, greenish inflorescences precede the ripening berries.
+        if(j%2===0){
+          const ax=x+drift*t,cz0=z+dz*offset*.8
+          buds.push([5+j%3,rank,[[cx,cz0,cy+.005],[cx-.006,cz0,cy],[cx,cz0+.006,cy],[cx+.006,cz0,cy],[cx,cz0-.006,cy]]])
+          buds.push([0,rank,[[ax, z,cy+.03],[cx-.002,cz0,cy],[cx+.002,cz0,cy],[ax+.002,z,cy+.045],[ax-.002,z,cy+.045]]])
+        }
+        const ring=Array.from({length:6},(_,k)=>[cx+r*cos(k*PI/3),cz+r*sin(k*PI/3),cy])
+        for(const sign of [-1,1])clusters.push([shade,rank,[[cx,cz,cy+r*sign],...ring]])
+      }
+    }
+  }
+  return {stems,leaves,clusters,buds,colors:wisteria?['648038','8961be','b79adc','d5bef5','9873cd']:['71883e','4c385f','453454','776688','372547','a2b636','ddd980','98b55a']}
+}
+
+// Illustrative canopy development, not a local phenology forecast.
+export function stage(date,species='druif'){
+  const w=species==='blauweregen'
+  const month=Number(date.slice(5,7)),day=Number(date.slice(8))
+  const t=Math.min(1,(day-1)/(month===6?20:new Date(Date.UTC(2026,month,0)).getUTCDate()))
+  const interpolate=values=>values[month-1]*(1-t)+values[month]*t
+  const leaves=interpolate(w?[0,0,0,0,.18,.88,1,1,1,1,.48,0,0]:[0,0,0,0,.09,.75,1,1,1,1,.42,0,0])
+  const clusters=interpolate([0,0,0,0,0,0,0,.6,1,0,0,0,0])
+  // Illustrative peak in mid-May, with some early and late flowers.
+  if(w){
+    const fromMay=month===4?day-31:month===5?day-1:month===6?day+30:90
+    return {leaves,buds:0,clusters:Math.max(0,Math.min(1,(fromMay+9)/19,(41-fromMay)/22))}
+  }
+  const buds=month===6?Math.min(1,day/10,(31-day)/10):0
+  return {leaves,clusters,buds}
+}
+export const leafFraction=(date,species)=>stage(date,species).leaves
+export const sampleDates=['04-15','05-15','06-21','08-15']

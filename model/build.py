@@ -54,12 +54,15 @@ pitch=(10.09-5.86)/run
 doorTop=P+2.45
 
 FH=1.95
-gz=tz1+.06+.05
+drain=.06
+edging=.05
+gz=tz1+drain+edging
+gx=px1+edging
 gx1=X-.10
 gz1=D-.09
 cut=-.95
 layout={k:round(v,5) for k,v in locals().copy().items() if k in
- 'P level1 level2 ridge gutter extension sideX garage doorTop grey greyEnd glass fixed middle end W pipe tx tz tx1 tz1 X left px px1 D gate last H FH gz gx1 gz1 cut tile post'.split()}
+ 'P level1 level2 ridge gutter extension sideX garage doorTop grey greyEnd glass fixed middle end W pipe tx tz tx1 tz1 X left px px1 D gate last H FH drain edging gx gz gx1 gz1 cut tile post'.split()}
 layout['gateX']=round(left+2*post+panel(11),5)
 assert last>0 and abs((tx1-tx)*(tz1-tz)-21.6)<1e-6
 (root/'layout.json').write_text(json.dumps(layout,indent=2)+'\n')
@@ -182,8 +185,8 @@ for i in range(12):
 for i in range(470):
     x,z=r(tx+.01,tx1-.01),r(.013,.066)
     rod(pick(['Licht','Licht','Beton']),(x,z,.026),(x+r(-.008,.008),z,r(.036,.045)),r(.008,.015),6)
-box('Metaal',px1,tx1,tz1,tz1+.06,.022,.05)
-box('Beton',px1,tx1,tz1+.06,gz,.022,.048,.002)
+box('Metaal',px1,tx1,tz1,tz1+drain,.022,.05)
+box('Beton',px1,tx1,tz1+drain,gz,.022,.048,.002)
 for i in range(int((tx1-px1)/.075)):
     x=px1+.075*i
     for j in range(4):
@@ -213,7 +216,12 @@ for i in range(3):
     x=px-(i+1)*tile
     box('Licht',x+.002,x+.598,D-.648,D-.052,.04,.05,.002)
 layer='Gazon'
-box('Gras',px1,gx1,gz,gz1,.02,.046,.006)
+box('Gras',gx,gx1,gz,gz1,.02,.046,.006)
+# Fixed concrete edge, beside the pavers on the lawn side. Only the visible
+# width was measured. Preserve the seed of the other garden materials.
+edge_state=rng.getstate()
+box('Beton',px1,gx,gz,D-post/2,.022,.048,.002)
+rng.setstate(edge_state)
 # Double boarded fences, with a single shared corner post.
 def fence(axis,start,at,sections):
     def seg(m,a,b,h,t,w,off=0,bev=.002):
@@ -442,9 +450,14 @@ for i in range(24):
                     [(0,1,6),(1,2,3,6),(3,4,5,6),(5,0,6)],uv=False)
             x,z,h0=x1,z1,h
 flush()
+args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+if 'concept' in args:
+    exec((root/'model/concept.py').read_text())
 def turf(count):
     for i in range(count):
-        x,z=r(px1,gx1),r(gz,gz1)
+        x,z=r(gx,gx1),r(gz,gz1)
+        if 'concept' in args and any(a-.016<x<b+.016 and c-.016<z<d+.016 for a,b,c,d in concept['shelter']['cutouts']):
+            continue
         a=r(0,pi*2)
         drift=sin(x*4+z*.8)+cos(z*2.7-x)
         h=r(.014,.036)+.003*drift
@@ -454,7 +467,6 @@ def turf(count):
     flush()
 layer='Gazon'
 turf(15500)
-args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 if 'export' in args:
     bpy.ops.export_scene.gltf(filepath=str(root/'garden.glb'),export_apply=True,export_yup=True,export_extras=True)
     exec((root/'model/materials.py').read_text())
