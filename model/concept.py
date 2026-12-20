@@ -1,11 +1,13 @@
 """Concept renders use the same metre coordinates as the interactive sketch."""
 import subprocess
 script="""import {design} from './design.mjs'
-import {vines} from './vines.mjs'
+import {vines,stage,sampleDates} from './vines.mjs'
 import {readFileSync} from 'node:fs'
 const plan=design(JSON.parse(readFileSync('layout.json')),0,process.argv.includes('compact'))
-console.log(JSON.stringify([plan,vines(plan.pergola)]))"""
-concept,climber=json.loads(subprocess.check_output(['node','--input-type=module','-e',script,'compact' if 'compact' in args else 'wide'],cwd=root))
+const kind=process.argv.at(-1)
+console.log(JSON.stringify([plan,vines(plan.pergola,kind),sampleDates.map(d=>stage('2026-'+d,kind))]))"""
+species='blauweregen' if 'blauweregen' in args else 'druif'
+concept,climber,stages=json.loads(subprocess.check_output(['node','--input-type=module','-e',script,'compact' if 'compact' in args else 'wide',species],cwd=root))
 material('Naad','514940',rough=.94)
 material('Frame','303433',rough=.38,metal=.38)
 material('Voet','1c2122',rough=.42,metal=.48)
@@ -24,8 +26,15 @@ layer='Ranken'
 for a,b,radius in climber['stems']:
     rod('Tak',a,b,radius,6)
 flush()
-layer='Loof'
-for tone,_,points in climber['leaves']:
-    geo(greens[tone],[point(*v) for v in points],[(0,1+i,1+(i+1)%12) for i in range(12)],uv=False)
-flush()
+# Group faces by the months in which they appear. The wood stays fixed.
+palettes={'leaves':greens}
+if 'planten' in args:
+    palettes['buds']=palettes['clusters']=[material('Tros'+str(i),c) for i,c in enumerate(climber['colors'])]
+for kind,tones in palettes.items():
+    for tone,order,points in climber[kind]:
+        visible=''.join(str(i) for i,stage in enumerate(stages) if order<stage[kind])
+        layer='Loof'+visible if 'planten' in args else 'Loof'
+        n=len(points)-1
+        geo(tones[tone],[point(*v) for v in points],[(0,1+i,1+(i+1)%n) for i in range(n)],uv=False)
+    flush()
 del climber

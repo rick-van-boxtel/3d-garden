@@ -7,7 +7,7 @@ export function designLayer(model){
   const root=new T.Group()
   let map=null
   const blades=[]
-  let masked=false,cutouts,canopy
+  let masked=false,cutouts,canopy,bunches,buds
   const tileMaterials={}
   model.traverse(o=>{
     if(!o.isMesh)return
@@ -29,7 +29,7 @@ export function designLayer(model){
     const color=new T.Color(1.1,.81,.52).multiplyScalar(value)
     materials['Eik'+i]=new T.MeshStandardMaterial({map,color,roughness:.78})
   })
-  function rebuild(items){
+  function rebuild(items,species){
     root.traverse(o=>o.geometry?.dispose())
     root.clear()
     if(masked)trimGrass(blades,null)
@@ -60,16 +60,25 @@ export function designLayer(model){
         root.add(mesh)
       }
     }
-    const [wood,leaves]=trainedVine(items.pergola,materials)
-    root.add(wood,leaves)
+    const vine=trainedVine(items.pergola,materials,species)
+    root.add(...vine)
+    const [,leaves,fruit,flowers]=vine
+    buds=flowers?.geometry
     canopy=leaves.geometry
+    bunches=fruit.geometry
   }
-  function display(pergola,shelter,leafAmount,cutaway=false,bare=false){
+  function display(pergola,shelter,leafAmount,cutaway=false,bare=false,clusterAmount=0,budAmount=0){
     for(const part of root.children){
       const {design,roof,vine}=part.userData
       part.visible=(design==='pergola'?pergola:shelter)&&!(cutaway&&roof)&&!((cutaway||bare)&&vine)
     }
-    canopy.setDrawRange(0,36*Math.round(canopy.index.count/36*leafAmount))
+    for(const [mesh,fraction] of [[canopy,leafAmount],[bunches,clusterAmount],[buds,budAmount]]){
+      if(!mesh)continue
+      const {ranks,ends}=mesh.userData
+      let i=0
+      while(i<ranks.length&&ranks[i]<fraction)i++
+      mesh.setDrawRange(0,ends[i])
+    }
     if(masked!==shelter){
       trimGrass(blades,shelter?cutouts:null)
       masked=shelter
@@ -98,9 +107,9 @@ function cutMesh({vertices,faces},cx,cy,cz){
 }
 
 // Mesh batches use the garden's [x,z,height] frame, converted to Three Y-up.
-function trainedVine(pergola,materials){
-  const {stems,leaves}=vines(pergola)
-  const branches=[],foliage=[],colors=[],faces=[]
+function trainedVine(pergola,materials,species){
+  const {stems,leaves,clusters,colors,buds}=vines(pergola,species)
+  const branches=[],faces=[]
   const palette=['36552a','507334','608239','759742','466c34','8dac46','314d28'].map(hex=>new T.Color('#'+hex))
   const v=([x,z,h])=>new T.Vector3(x,h,z)
   for(const [a,b,r] of stems){
@@ -125,21 +134,31 @@ function trainedVine(pergola,materials){
   wood.setAttribute('position',new T.Float32BufferAttribute(branches,3))
   wood.setIndex(faces)
   wood.computeVertexNormals()
-  const canopy=new T.BufferGeometry(),indices=[]
-  // Random growth order lets us draw part of the same canopy in spring/autumn.
-  for(const [tone,,points] of leaves.sort((a,b)=>a[1]-b[1])){
-    const start=foliage.length/3
-    for(const [x,z,y] of points){
-      foliage.push(x,y,z)
-      colors.push(...palette[tone].toArray())
+  // Keep each compound leaf and cluster together as the season changes.
+  function batch(items,tones){
+    const geometry=new T.BufferGeometry(),indices=[],vertices=[],rgb=[]
+    const ranks=[],ends=[0]
+    for(const [tone,rank,points] of items.sort((a,b)=>a[1]-b[1])){
+      const start=vertices.length/3,n=points.length-1
+      for(const [x,z,y] of points){
+        vertices.push(x,y,z)
+        const {r,g,b}=tones[tone]
+        rgb.push(r,g,b)
+      }
+      for(let i=0;i<n;i++)indices.push(start,start+i+1,start+(i+1)%n+1)
+      if(ranks.at(-1)!==rank)ranks.push(rank)
+      ends[ranks.length]=indices.length
     }
-    for(let i=0;i<12;i++)indices.push(start,start+i+1,start+(i+1)%12+1)
+    geometry.userData={ranks,ends}
+    geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+    geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+    geometry.setIndex(indices)
+    geometry.computeVertexNormals()
+    return new T.Mesh(geometry,materials.Loof)
   }
-  canopy.setAttribute('position',new T.Float32BufferAttribute(foliage,3))
-  canopy.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  canopy.setIndex(indices)
-  canopy.computeVertexNormals()
-  const meshes=[new T.Mesh(wood,materials.Tak),new T.Mesh(canopy,materials.Loof)]
+  const tones=colors.map(hex=>new T.Color('#'+hex))
+  const meshes=[new T.Mesh(wood,materials.Tak),batch(leaves,palette),batch(clusters,tones)]
+  if(buds.length)meshes.push(batch(buds,tones))
   for(const mesh of meshes){
     mesh.castShadow=mesh.receiveShadow=true
     mesh.userData.design='pergola'

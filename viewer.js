@@ -4,7 +4,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {createElement, ChevronLeft, ChevronRight, RotateCw, Orbit, Images, Undo2, Check, Pencil, ArrowRight, Upload, ClipboardList, RotateCcw, Box, Grid3x3, Ruler, RulerDimensionLine, PanelsTopLeft, Sun, Layers, Download, ChevronDown, Plus, Minus, Scan, Maximize2, CircleHelp, X, Image as ImageIcon, FileBox, FileDown} from 'lucide'
 import {daylight,direction,timeText} from './solar.mjs'
 import {hiddenHouse,surroundings} from './sun-shadows.mjs'
-import {leafFraction} from './vines.mjs'
+import {stage,sampleDates} from './vines.mjs'
+import {openStudy,plants} from './study.mjs'
 import {design,steppingStones} from './design.mjs'
 import {designLayer} from './design-layer.mjs'
 import {cornerDetail} from './corner.mjs'
@@ -87,7 +88,8 @@ const groups={
   boundary:['Erfgrenzen','boven']
 }
 let group='',previousView='overzicht'
-let growth='bare',compact=location.hash!=='#ontwerp-breed'
+const phases=['april','mei','summer','augustus']
+let species='druif',growth='bare',compact=location.hash!=='#ontwerp-breed'
 const cm=n=>fmt(n*100,1).replace(/,0$/,'')+' cm'
 // A wider path or a changed garage door can rule out the full-width frame.
 function measuredDesign(){
@@ -170,7 +172,7 @@ async function loadModel(){
   model=root
   structures=designLayer(root)
   if(edited())reshape()
-  structures.rebuild(sketch)
+  structures.rebuild(sketch,species)
   scene.add(structures.root)
   houseShadow=hiddenHouse(root)
   scene.add(root,houseShadow)
@@ -197,7 +199,8 @@ function reshape(){
   })
 }
 function updateLayers(){
-  structures?.display(!group&&included('pergola'),!group&&included('shelter'),solar?leafFraction(date):Number(growth==='summer'),plan&&!solar,!solar&&growth==='bare')
+  const current=stage(solar?date:'2026-'+(sampleDates[phases.indexOf(growth)]||'12-21'),species)
+  structures?.display(!group&&included('pergola'),!group&&included('shelter'),current.leaves,plan&&!solar,!solar&&growth==='bare',current.clusters,current.buds)
   if(houseShadow)houseShadow.visible=solar&&!enabled.Woning
   context.group.visible=solar&&neighbors
   context.moveFence(L.D)
@@ -318,7 +321,7 @@ function paint(){
     const side=scale*views[view][2]*camera.zoom
     Object.assign(still.style,{left:cx+'px',top:centerY+'px',width:side+'px',height:'auto'})
   }
-  const sketchRender=compact&&growth!=='bare'&&!group&&view==='overzicht'&&included('pergola')&&included('shelter')&&sketch.shelter.steps.length===3
+  const sketchRender=compact&&species==='druif'&&['winter','summer'].includes(growth)&&!group&&view==='overzicht'&&included('pergola')&&included('shelter')&&sketch.shelter.steps.length===3
   const dynamicDesign=!group&&hasDesign()&&!sketchRender
   const imageName=sketchRender?(growth==='summer'?'schets':'winter'):view
   if(still.getAttribute('src')!==renderURL(imageName))still.src=renderURL(imageName)
@@ -601,7 +604,7 @@ viewport.addEventListener('pointerup',e=>{
 })
 window.addEventListener('resize',resize)
 new ResizeObserver(()=>resize()).observe(viewport)
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('edit').open&&!$('lightbox').open){if(group&&!openPanel)leaveGroup();else{close();stopMeasure()}}})
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('plantStudy')&&!$('edit').open&&!$('lightbox').open){if(group&&!openPanel)leaveGroup();else{close();stopMeasure()}}})
 // Use the visible layer as a shortcut to its orthographic drawing.
 const details={
   Gevel:['facade','Bruine baksteen · glas · aluminium'],
@@ -704,7 +707,8 @@ function sync(){
       `${steps.length>1?'≈ '+cm(joint)+' gras ertussen, ':''}≈ ${cm(margin)} aan beide uiteinden.`
     $('stones').textContent=steps.length?'60 × 40 cm per tegel. '+spacing:'Te weinig gras voor een losse staptegel.'
     $('frameOptions').hidden=!included('pergola')
-    $('growth').hidden=plan
+    $('plantControls').hidden=plan
+    for(const button of $('species').children)button.setAttribute('aria-pressed',String(button.dataset.kind===species&&growth!=='bare'))
     for(const button of $('growth').children){
       button.disabled=!included('pergola')
       button.setAttribute('aria-pressed',String(button.id===growth))
@@ -728,7 +732,7 @@ function commit(next,remember=true){
   edits=next
   L=shape
   sketch=measuredDesign()
-  structures?.rebuild(sketch)
+  structures?.rebuild(sketch,species)
   if(['sun','design'].includes(openPanel)){
     document.querySelector('#content .structures').innerHTML=switches()
     bindSwitches()
@@ -801,7 +805,7 @@ function designDetails(){
   for(const button of $('stepChoice').children)button.onclick=()=>{
     if(sketch.shelter.steps.length!==+button.dataset.steps){
       sketch=design(L,+button.dataset.steps,compact)
-      structures?.rebuild(sketch)
+      structures?.rebuild(sketch,species)
     }
     if(!plan)go('boven')
     updateLayers()
@@ -833,6 +837,37 @@ function miniatures(items){
 function bindPhotos(){
   $('content').querySelectorAll('[data-photo]').forEach(btn=>btn.onclick=()=>showPhoto(btn.dataset.photo))
 }
+function study(mode){
+  if($('plantStudy'))return
+  const i=phases.indexOf(growth)
+  openStudy({mode,initialKind:species,initialMonth:i>=0?i:mode==='zitplek'?2:1,p:sketch.pergola,bearing,renderURL,
+    apply(result){
+      if(['#zitplek','#planten'].includes(location.hash))location.hash=result?'ontwerp':''
+      if(result){
+        setPlant(result.kind,phases[result.month])
+        if(openPanel)close()
+        if(group)leaveGroup()
+        exitSun()
+        choice.pergola=true
+        go('overzicht')
+        showDesign()
+        if(matchMedia('(max-width:760px)').matches&&sketch.pergola.valid)$('plantControls').scrollIntoView({block:'start'})
+        if(!sketch.pergola.valid)notice('De pergola past niet bij de huidige maten.')
+      }
+      ensureModel()
+    }
+  })
+}
+function setPlant(next,phase){
+  if(species!==next){
+    species=next
+    structures?.rebuild(sketch,species)
+  }
+  growth=phase
+  updateLayers()
+  sync()
+  draw()
+}
 function showDesign(){
   if(openPanel==='design')return close()
   if(group)leaveGroup()
@@ -842,6 +877,9 @@ function showDesign(){
   if(!plan&&view!=='overzicht')go('overzicht')
   panel('design','Tuinontwerp',`
     <div class="structures">${switches()}</div>
+    <div class="designActions explore">
+      <button id="plantsStudy">Vergelijk planten</button><button id="seatStudy">Zon op je zitplek</button>
+    </div>
     <div id="frameOptions">
       <div id="frameWidth" role="group" aria-label="Breedte pergola"><button id="compact"></button><button id="wide"></button></div>
       <p id="pipeInfo" aria-live="polite"></p>
@@ -849,8 +887,11 @@ function showDesign(){
         <button id="framePhoto"><i data-icon="Maximize2"></i>Bekijk frame</button>
         <button id="pipePhoto"><i data-icon="Maximize2"></i>Detail regenpijp</button>
       </div>
-      <div id="growth" role="group" aria-label="Klimplanten">
-        <button id="bare">Kaal frame</button><button id="summer">Zomer</button><button id="winter">Winter</button>
+      <div id="plantControls">
+        <div id="species" class="studySwitch" role="group" aria-label="Klimplant">${Object.entries(plants).map(([k,label])=>`<button data-kind="${k}">${label}</button>`).join('')}</div>
+        <div id="growth" role="group" aria-label="Bladgroei">
+          <button id="bare">Kaal frame</button><button id="april">Apr</button><button id="mei">Mei</button><button id="summer">Jun</button><button id="augustus">Aug</button><button id="winter">Winter</button>
+        </div>
       </div>
     </div>
     <div id="route">
@@ -904,7 +945,7 @@ function showDesign(){
     if(compact===(button.id==='compact'))return
     compact=button.id==='compact'
     sketch=design(L,sketch.shelter.steps.length,compact)
-    structures?.rebuild(sketch)
+    structures?.rebuild(sketch,species)
     document.querySelector('#content .structures').innerHTML=switches()
     bindSwitches()
     designDetails()
@@ -912,13 +953,11 @@ function showDesign(){
     sync()
     draw()
   }
-  for(const id of ['bare','summer','winter'])on(id,()=>{
-    growth=id
-    updateLayers()
-    sync()
-    draw()
-  })
-  on('shade',()=>showSun(date.slice(0,5)+(growth==='winter'?'12-21':'06-21')))
+  on('plantsStudy',()=>study('planten'))
+  on('seatStudy',()=>study('zitplek'))
+  for(const button of $('species').children)button.onclick=()=>setPlant(button.dataset.kind,growth==='bare'?'mei':growth)
+  for(const button of $('growth').children)button.onclick=()=>setPlant(species,button.id)
+  on('shade',()=>showSun(date.slice(0,5)+(sampleDates[phases.indexOf(growth)]||(growth==='winter'?'12-21':'06-21'))))
   updateLayers()
   sync()
   draw()
@@ -1133,7 +1172,9 @@ function changeDay(next){
   })
   $('sunArc').setAttribute('d','M'+points.join(' L'))
   updateLayers()
-  $('foliage').textContent=leafFraction(date)===0?'Kale ranken':leafFraction(date)===1?'Vol blad':'Gedeeltelijk blad'
+  const {leaves,clusters,buds}=stage(date,species)
+  const detail=buds>0?' · bloei':clusters>0?(species==='druif'?' · druiventrossen':' · bloei'):''
+  $('foliage').textContent=plants[species]+' · '+(leaves===0?'kale ranken':leaves===1?'vol blad':'gedeeltelijk blad')+detail
   updateSun()
 }
 function exitSun(){
@@ -1158,6 +1199,7 @@ function showSun(startDate=date){
   if(!solar)go(view==='overzicht'?'boven':view)
   if(!panel('sun','Zon en schaduw',`
     <div id="seasons" role="group" aria-label="Seizoen">${seasons.map(([label,d])=>`<button data-date="${d}">${label}</button>`).join('')}</div>
+    <button class="seatLink" id="seatFromSun">Zon op je zitplek →</button>
     <div class="sunDate"><output id="timeLabel" for="time"></output>
       <input type="date" id="date" aria-label="Datum" value="${date}" min="2000-01-01" max="2099-12-31"></div>
     <div class="sunChart">
@@ -1182,6 +1224,7 @@ function showSun(startDate=date){
     <p class="sunInfo">De bladgroei is een seizoensindicatie. Nederlandse tijd · helder weer. De woning en schuttingen tellen ook in de plattegrond mee. De tuinrichting is afgeleid uit fotoschaduwen. De berging en omliggende huizen zijn benaderingen. Bomen buiten de tuin ontbreken.</p>
     <button class="primary" id="resetLight">Terug naar renderlicht</button>`,true))return
   solar=true
+  on('seatFromSun',()=>study('zitplek'))
   bindSwitches()
   main.classList.add('sunMode')
   $('clock').hidden=false
@@ -1283,9 +1326,19 @@ on('save',()=>{
   on('read',()=>$('import').click())
   on('screenshot',async()=>{await capture();close()})
   on('original',async()=>{download(await (await fetch(renderURL(view))).blob(),'Tuin-33-'+view+'.webp');close()})
-  on('glb',async()=>{const blob=await file;if(blob){download(edited()?new Blob([fitModel(source,base,L)],{type:blob.type}):blob,'Tuin-33.glb');close()}})
+  on('glb',async()=>{const blob=await ensureModel();if(blob){download(edited()?new Blob([fitModel(source,base,L)],{type:blob.type}):blob,'Tuin-33.glb');close()}})
 })
 go('overzicht')
 if(location.hash==='#zon')showSun()
 if(['#ontwerp','#ontwerp-breed'].includes(location.hash))showDesign()
-const file=loadModel().catch(e=>{console.error(e);modelError=true;draw()})
+let file
+function ensureModel(){
+  return file??=loadModel().catch(e=>{console.error(e);modelError=true;draw()})
+}
+function linkedStudy(){
+  if(!['#zitplek','#planten'].includes(location.hash))return false
+  study(location.hash.slice(1))
+  return true
+}
+if(!linkedStudy())ensureModel()
+window.addEventListener('hashchange',linkedStudy)

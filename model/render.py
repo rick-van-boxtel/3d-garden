@@ -49,6 +49,11 @@ if 'concept' in args:
     views.update(frame=terrace,smal=terrace,buisbreed=pipe_detail,buissmal=pipe_detail)
     views.update(paal=([5.96,4.87,.86],[6.58,5.44,.075],46), schets=views['overzicht'], winter=views['overzicht'], pergola=([2.35,8.05,1.63],[5.49,1.01,1.76],23),
                  overkapping=([2.28,3.54,1.54],[7.60,6.52,1.32],26))
+plant_views={}
+if 'planten' in args:
+    plant_views={species+month:str(i) for i,month in enumerate(['04','05','06','08'])}
+    for key in plant_views:
+        views[key]=([3.35,8.35,3.54],[6.06,1.68,1.72],29)
 for name in args:
     if name not in views: continue
     eye,target,size=views[name]
@@ -57,8 +62,9 @@ for name in args:
     bpy.data.collections['Omgeving'].hide_render=studio
     for ob in scene.objects:
         if ob.type=='MESH':
-            ob.hide_render=(True if name in ('frame','smal','buisbreed','buissmal') and ob.name.startswith(('Ranken_','Loof_'))
-                            else True if name in ('frame','smal') and ob.name.startswith(('shelter_Frame','shelter_Dakvlak','shelter_Eik','shelter_Voet'))
+            ob.hide_render=(plant_views[name] not in ob.name.split('_')[0] if name in plant_views and ob.name.startswith('Loof')
+                            else True if name in ('frame','smal','buisbreed','buissmal') and ob.name.startswith(('Ranken_','Loof_'))
+                            else True if (name in ('frame','smal') or name in plant_views) and ob.name.startswith(('shelter_Frame','shelter_Dakvlak','shelter_Eik','shelter_Voet'))
                             else True if name=='winter' and ob.name.startswith('Loof_')
                             else not ob.name.startswith('Achter_') if name=='achterhek'
                             else not ob.name.startswith('Gevel_') if name=='aanzicht'

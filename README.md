@@ -20,7 +20,7 @@ Open **Ontwerp** of gebruik de link met `/#ontwerp` voor de smalle versie of `/#
 - Beide varianten reiken 3,50 m vanaf de gevel. De hartlijn van de twee staanders ligt 20 cm in het gras voorbij de opsluitband bij de goot. De vrije hoogte is voorlopig 2,58 m. De balkmaten, het aantal latten en hun onderlinge afstand dienen als visueel voorbeeld.
 - Onder **Ontwerp → Betonpoer bij het pad** kun je vier voorbeeldmaten vergelijken. Reken met de breedste doorsnede van de poer, inclusief een eventuele verbrede voet. Een gecentreerde poer van 16 cm breed laat bij **Tegen gevel** circa 38 cm vrij tot de band langs het pad en bij **Tot pad** circa 2 cm. Bij de brede variant kun je de paal in de detailtekening 10 cm opschuiven. Die optie verandert alleen de tekening.
 - De vrije ruimte is geometrisch bepaald. De ondergrondse steun van de opsluitbanden, afvoerleidingen, extra beton, werkruimte en de benodigde verankering bij wind zijn onbekend. Laat de poer en aansluiting dimensioneren voor de grond en de pergola met volgroeide beplanting.
-- In de 3D-weergave wissel je met **Zomer** en **Winter** tussen een volgroeid bladerdek en kale ranken bij dezelfde belichting. In **Zon** volgt de bladdichtheid de datum, met een geleidelijke overgang in het voor- en najaar. Dit is een illustratie van een bladverliezende klimplant. Soort, leeftijd en snoei zijn nog niet gekozen.
+- Kies onder **Ontwerp** voor druif of blauwe regen en een maand. Met **Kaal frame** zie je alleen de constructie. **Winter** laat de kale ranken zien. De zonstudie volgt de gekozen plant en de ingestelde datum.
 - De overkapping heeft twee gesloten houten wanden langs de schuttingen. Dak en vloer meten elk 3 × 3 m. De vloer gebruikt 5 × 5 tegels van 60 × 60 cm. De vrije hoogte is 2,30 m. Bij de basismaten ligt de buitenkant van de staanders circa 5 cm van de binnenkant van de betonnen schuttingpalen. De dakrand en wanden liggen op dezelfde buitenlijn. Er blijft circa 1,84 m tussen de daken.
 - Alle zes staanders lopen door tot onder het maaiveld. De vier hoektegels hebben een open L-vorm met een staander van 12 × 12 cm in de hoek en een schematische voeg van 8 mm langs de twee binnenzijden. Er loopt geen tegelstrook buiten de palen of wanden door. Het detail onder **Ontwerp** toont de rechterachterhoek zonder dak en wanden. De maatlabels volgen het model. Grotere tussenruimtes zijn schematisch weergegeven.
 - De 5 cm ruimte is een ontwerpkeuze. Controleer de hele schuttinglijn op uitspringende palen en scheefstand. Houd rekening met de montagevolgorde van de gesloten wanden, onderhoud en de afvoer van regenwater op eigen terrein. De strook is te smal om erachter te werken.
@@ -38,6 +38,21 @@ python model/finish.py frame buisbreed smal buissmal schets winter pergola overk
 ```
 
 Met `woning compact concept dense render save saveonly` na de twee getallen maak je een apart Blender-bestand. Laat `compact` weg voor de brede versie.
+
+## Planten vergelijken en zon op je zitplek
+
+Open `/#planten` of `/#zitplek`. Deze twee onderdelen laden zonder WebGL en zonder het grote tuinmodel. De vergelijking gebruikt acht vaste renders van de smalle pergola op 15 april, 15 mei, 21 juni en 15 augustus. De camera en belichting blijven gelijk. Kies **Bekijk in 3D** om de gekozen plant en maand in het draaibare model te bekijken met de eigen tuinmaten. De ranken, bloemen en vruchten zijn illustraties van volwassen planten. Bloei, hoeveelheid blad en datum van uitlopen kunnen per ras, snoei en jaar afwijken.
+
+De zitplektekening snijdt een zonnestraal vanaf een gezicht op 1,20 m hoogte met het vlak van de begroeiing, 3 cm boven het frame. De stoel staat midden tussen de zijkanten. Het oranje punt toont waar blad direct zonlicht kan onderscheppen. De stippellijn toont die positie gedurende de dag. Het is een geometrisch hulpmiddel. Gebruik **Zon** voor de schaduw van de constructie, gevel en geschatte omgeving. De tijdelijke richtingsschuif in de tekening overschrijft de tuinrichting niet.
+
+De acht renders maak je per soort met de volgende commando’s.
+
+```sh
+for soort in druif blauweregen; do
+  blender -b -P model/build.py -- 1280 8 "${soort}04" "${soort}05" "${soort}06" "${soort}08" "$soort" compact concept planten dense render
+  python model/finish.py "${soort}04" "${soort}05" "${soort}06" "${soort}08"
+done
+```
 
 ## Zonstudie · v2.4
 
