@@ -64,10 +64,10 @@ export function designLayer(model){
     root.add(wood,leaves)
     canopy=leaves.geometry
   }
-  function display(pergola,shelter,leafAmount,cutaway=false){
+  function display(pergola,shelter,leafAmount,cutaway=false,bare=false){
     for(const part of root.children){
       const {design,roof,vine}=part.userData
-      part.visible=(design==='pergola'?pergola:shelter)&&!(cutaway&&(roof||vine))
+      part.visible=(design==='pergola'?pergola:shelter)&&!(cutaway&&roof)&&!((cutaway||bare)&&vine)
     }
     canopy.setDrawRange(0,36*Math.round(canopy.index.count/36*leafAmount))
     if(masked!==shelter){

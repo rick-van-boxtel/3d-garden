@@ -36,7 +36,7 @@ export function vines(p){
       const y=.42+j*.23
       line(6,t=>[base+s*.025*sin(16*y/h)+.09*sin(t*4+j)-.09*sin(j),z+.09*sin(t*5),y+t*.39],.006,2,true)
     }
-    const half=p.width/2-.28
+    const half=Math.abs(p.x+p.width/2-tip[0])
     line(30,t=>[tip[0]+s*t*half,tip[1]+.045*sin(t*22),tip[2]+.025*sin(t*18)],.021,3)
     const arms=Math.round(half/.117)
     for(let j=0;j<arms;j++){

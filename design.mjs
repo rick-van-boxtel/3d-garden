@@ -1,12 +1,15 @@
 // Sketch geometry shared by Three.js and Cycles, metres in the garden frame.
 // Dimensions are the outer edges of the roof, not the clear spans.
-export function design(L,stepChoice=0){
+export function design(L,stepChoice=0,compact=false){
   const pergola=[], shelter=[]
-  const a=L.px1, b=L.tx1, d=L.gz+.31
+  // Allow for the widest clamp (radius 45 mm) as well as the pipe.
+  const pipeEdge=L.pipe+.045, pipeFront=.057+.045
+  const a=compact?Math.max(L.px1,pipeEdge+.11):L.px1, b=L.tx1, d=L.gz+.31
+  const wallGap=compact ? .025 : .15
   const head=Math.max(2.63,L.doorTop+.075)
-  const frame=(parts,x,x1,z,z1,y,top,w)=>{
-    parts.push(['Frame',x,x1,z,z+w,y,top],['Frame',x,x1,z1-w,z1,y,top])
-    for(const i of [x,x1-w])parts.push(['Frame',i,i+w,z+w,z1-w,y,top])
+  const frame=(parts,x,x1,z,z1,y,top,w,front=w)=>{
+    parts.push(['Frame',x,x1,z,z+w,y,top],['Frame',x,x1,z1-front,z1,y,top])
+    for(const i of [x,x1-w])parts.push(['Frame',i,i+w,z+w,z1-front,y,top])
   }
   const post=(parts,x,z,y)=>{
     // Schematic continuation below grade, within the cutaway garden base.
@@ -18,17 +21,18 @@ export function design(L,stepChoice=0){
   const brackets=[a+.17,a+(b-a)*.32,a+(b-a)*.65,b-.17]
   for(const x of brackets){
     const t=Math.abs(x-L.pipe)<.15?L.pipe+.18:x
-    pergola.push(['Voet',t-.062,t+.062,0,.025,head,head+.19],
-      ['Frame',t-.04,t+.04,.025,.13,head+.04,head+.15])
+    pergola.push(['Voet',t-.062,t+.062,0,.025,head,head+.19])
+    if(!compact)pergola.push(['Voet',t-.04,t+.04,.025,wallGap,head+.04,head+.15])
   }
-  frame(pergola,a,b,.13,d,head,head+.19,.12)
+  frame(pergola,a,b,wallGap,d,head,head+.19,.12,.17)
   // Post centres only. Check footing and excavation separately against both edges.
-  const posts=[a+.15,b-.15].map(x=>[x,d-.11])
+  const posts=[Math.max(a+.06,L.px1+.15),b-.06].map(x=>[x,d-.11])
   for(const [x,z] of posts)post(pergola,x,z,head)
-  const count=Math.round((b-a-.24)/.28)
+  // Only light battens inside the four rails, flush with their top faces.
+  const count=Math.round((b-a-.24)/.36)-1
   for(let i=0;i<count;i++){
-    const x=a+.12+(i+.5)*(b-a-.24)/count
-    pergola.push([timber(i),x-.035,x+.035,.25,d-.12,head+.025,head+.175])
+    const x=a+.12+(i+1)*(b-a-.24)/(count+1)
+    pergola.push([timber(i),x-.025,x+.025,wallGap+.12,d-.17,head+.09,head+.19])
   }
 
   // Keep the entire footprint clear of the innermost faces of the concrete
@@ -99,7 +103,8 @@ export function design(L,stepChoice=0){
   const cutouts=[[left,right,front,back],...steps.map(t=>t.slice(1,5))]
   return {
     pergola:{parts:pergola,posts,x:a,z:0,width:b-a,depth:d,height:head+.14,clear:head-.05,
-      valid:head+.19<L.H&&a>=L.greyEnd&&b>=L.end&&b-.071<=L.gx1&&d<=L.gz1},
+      compact,slatCount:count,wallGap,besidePipe:a>pipeEdge,pipeClearance:a>pipeEdge?a-pipeEdge:wallGap-pipeFront,
+      valid:head+.19<L.H&&a>=L.greyEnd&&a<=L.glass&&b>=L.end&&b<=L.gx1&&b<L.W-.255&&d<=L.gz1},
     shelter:{sideGap:sideFence-right,rearGap:rearFence-back,parts:shelter,posts:corners,paving,joints,steps,cutouts,...route,gap,pathX,x:left,z:front,width:3,depth:3,height:h+.275,clear:h-.05,
       valid:left>=L.gx&&front>=L.gz}
   }

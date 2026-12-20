@@ -44,6 +44,9 @@ views={
 }
 (root/'views.json').write_text(json.dumps(views,indent=2)+'\n')
 if 'concept' in args:
+    terrace=([4.5,9.5,5.9],[6.1,1.65,1.44],32)
+    pipe_detail=([2.24,2.4,3.98],[3.77,.17,2.69],48)
+    views.update(frame=terrace,smal=terrace,buisbreed=pipe_detail,buissmal=pipe_detail)
     views.update(paal=([5.96,4.87,.86],[6.58,5.44,.075],46), schets=views['overzicht'], winter=views['overzicht'], pergola=([2.35,8.05,1.63],[5.49,1.01,1.76],23),
                  overkapping=([2.28,3.54,1.54],[7.60,6.52,1.32],26))
 for name in args:
@@ -54,7 +57,9 @@ for name in args:
     bpy.data.collections['Omgeving'].hide_render=studio
     for ob in scene.objects:
         if ob.type=='MESH':
-            ob.hide_render=(True if name=='winter' and ob.name.startswith('Loof_')
+            ob.hide_render=(True if name in ('frame','smal','buisbreed','buissmal') and ob.name.startswith(('Ranken_','Loof_'))
+                            else True if name in ('frame','smal') and ob.name.startswith(('shelter_Frame','shelter_Dakvlak','shelter_Eik','shelter_Voet'))
+                            else True if name=='winter' and ob.name.startswith('Loof_')
                             else not ob.name.startswith('Achter_') if name=='achterhek'
                             else not ob.name.startswith('Gevel_') if name=='aanzicht'
                             else (studio and ob.name.startswith('Omgeving_')) or (ob.name.startswith('Woning_') and name in ['schets','winter','overzicht','boven']))

@@ -13,10 +13,12 @@ Open het losse bestand **Tuin-33.html** in een recente desktopbrowser. Dit besta
 
 ## Ontwerp · pergola en overkapping
 
-Open **Ontwerp** of gebruik de link met `/#ontwerp`. Het ontwerp gebruikt dezelfde tuingeometrie als de bestaande situatie. Zet beide bouwwerken afzonderlijk aan of uit, bekijk de maatlabels in de plattegrond of kies **Bekijk schaduw**. Met **Bekijken** ga je terug naar de bestaande situatie. Inmeten gebeurt in de bestaande situatie.
+Open **Ontwerp** of gebruik de link met `/#ontwerp` voor de smalle versie of `/#ontwerp-breed` voor de brede. Het ontwerp gebruikt dezelfde tuingeometrie als de bestaande situatie. Zet beide bouwwerken afzonderlijk aan of uit, bekijk de maatlabels in de plattegrond of kies **Bekijk schaduw**. Met **Bekijken** ga je terug naar de bestaande situatie. Inmeten gebeurt in de bestaande situatie.
 
-- De pergola volgt het pad en de zijrand van het terras. Met de oorspronkelijke maten is dat 5,78 × 3,50 m vanaf de gevel. De hartlijn van de twee voorste staanders ligt 20 cm in het gras, vrij van tegels, goot en opsluitrand. De vrije hoogte is voorlopig 2,58 m.
-- Onder **Ontwerp → Betonpoer bij het pad** kun je vier voorbeeldmaten vergelijken. Reken met de breedste doorsnede van de poer, inclusief een eventuele verbrede voet. Het hart van de paal ligt 15 cm vanaf de klinkers en dus 10 cm vanaf de graskant van de band. Een gecentreerde poer van 16 cm breed laat dan 2 cm vrij. Bekijk ook de variant 10 cm verder van het pad. De vergelijking verandert alleen de detailtekening. Het 3D-model houdt de oorspronkelijke paalpositie.
+- Kies **Naast pijp** (standaard) of **Tot pad**. De pergola heeft één gevelbalk, één voorbalk op twee palen en twee zijbalken. Tussen de gevelbalk en voorbalk lopen alleen smalle houten latten. **Kaal frame** verbergt ook de ranken. Via **Bekijk frame** en **Detail regenpijp** vergelijk je dezelfde camerapositie voor beide breedtes.
+- Bij de oorspronkelijke maten is de smalle versie 5,33 m breed. De linkerzijde begint 45 cm verder naar rechts, circa 11 cm voorbij de buitenkant van de gemodelleerde pijpbeugel. De brede versie van 5,78 m heeft een gevelbalk op 15 cm afstand van de muur. Vóór de omtrek van de beugel resteert dan circa 4,8 cm. Controleer de werkelijke positie van pijp, beugels en uitloop. De getekende afstandhouders zijn schematisch.
+- Beide varianten reiken 3,50 m vanaf de gevel. De hartlijn van de twee staanders ligt 20 cm in het gras voorbij de opsluitband bij de goot. De vrije hoogte is voorlopig 2,58 m. De balkmaten, het aantal latten en hun onderlinge afstand dienen als visueel voorbeeld.
+- Onder **Ontwerp → Betonpoer bij het pad** kun je vier voorbeeldmaten vergelijken. Reken met de breedste doorsnede van de poer, inclusief een eventuele verbrede voet. Een gecentreerde poer van 16 cm breed laat bij **Naast pijp** circa 38 cm vrij tot de band langs het pad en bij **Tot pad** circa 2 cm. Bij de brede variant kun je de paal in de detailtekening 10 cm opschuiven. Die optie verandert alleen de tekening.
 - De vrije ruimte is geometrisch bepaald. De ondergrondse steun van de opsluitbanden, afvoerleidingen, extra beton, werkruimte en de benodigde verankering bij wind zijn onbekend. Laat de poer en aansluiting dimensioneren voor de grond en de pergola met volgroeide beplanting.
 - In de 3D-weergave wissel je met **Zomer** en **Winter** tussen een volgroeid bladerdek en kale ranken bij dezelfde belichting. In **Zon** volgt de bladdichtheid de datum, met een geleidelijke overgang in het voor- en najaar. Dit is een illustratie van een bladverliezende klimplant. Soort, leeftijd en snoei zijn nog niet gekozen.
 - De overkapping heeft twee gesloten houten wanden langs de schuttingen. Dak en vloer meten elk 3 × 3 m. De vloer gebruikt 5 × 5 tegels van 60 × 60 cm. De vrije hoogte is 2,30 m. Bij de basismaten ligt de buitenkant van de staanders circa 5 cm van de binnenkant van de betonnen schuttingpalen. De dakrand en wanden liggen op dezelfde buitenlijn. Er blijft circa 1,84 m tussen de daken.
@@ -24,10 +26,18 @@ Open **Ontwerp** of gebruik de link met `/#ontwerp`. Het ontwerp gebruikt dezelf
 - De 5 cm ruimte is een ontwerpkeuze. Controleer de hele schuttinglijn op uitspringende palen en scheefstand. Houd rekening met de montagevolgorde van de gesloten wanden, onderhoud en de afvoer van regenwater op eigen terrein. De strook is te smal om erachter te werken.
 - Tussen de tegelvloeren ligt circa 2,26 m, waarvan 11 cm goot en rand en 2,15 m gras. Bij drie staptegels van 60 × 40 cm liggen de middelpunten op 42,5, 107,5 en 172,5 cm vanaf de grasrand. Dat geeft 25 cm gras tussen de tegels en 22,5 cm aan de uiteinden. Met twee tegels en gelijke grasstroken liggen de middelpunten circa 85 cm uit elkaar.
 - Wissel tussen **2 tegels** en **3 tegels** om de plattegronden te vergelijken. De maatlijn loopt tussen de eerste twee middelpunten. De [rekenhulp voor staptegels](https://github.com/homo-techno/fullcalculator/blob/ffefa98b7216fb5fdb711780e4fba80d09170df1/src/calculators/stepping-stone-calc.ts) noemt 22 tot 26 inch (circa 56 tot 66 cm) als vuistregel. Test je eigen staplengte met losse markeringen. Bij gewijzigde tuinmaten bepaalt de viewer het aantal opnieuw met 65 cm als streefafstand.
-- In de plattegrond zijn de daken weggelaten en de buitenranden gestippeld. In de zonstudie blijven ze schaduw werpen. De vijf vaste ontwerpbeelden tonen het voorstel met drie staptegels bij de oorspronkelijke maten. Exporteer de actieve weergave als PNG. De GLB en JSON blijven respectievelijk de bestaande tuin en de metingen bevatten.
+- In de plattegrond zijn de daken weggelaten en de buitenranden gestippeld. In de zonstudie blijven ze schaduw werpen. De vaste ontwerpbeelden gebruiken de oorspronkelijke maten. Zomer en winter tonen de smalle variant met drie staptegels. Exporteer de actieve weergave als PNG. De GLB en JSON blijven respectievelijk de bestaande tuin en de metingen bevatten.
 - De overspanningen, profielen, gevelbevestiging, fundering en afwatering zijn schematisch. Voor uitvoering is technische uitwerking nodig.
 
-`design.mjs` en `vines.mjs` leveren de geometrie voor Three.js en Blender. Render de ontwerpbeelden met Node.js op het zoekpad via `blender -b -P model/build.py -- 1400 12 paal overkapping schets winter pergola concept dense render` en voer daarna `python model/finish.py paal overkapping schets winter pergola` uit. Met `woning concept dense render save saveonly` na de twee getallen maak je een apart Blender-bestand.
+`design.mjs` en `vines.mjs` leveren de geometrie voor Three.js en Blender. Met Node.js op het zoekpad maak je de vaste beelden voor beide varianten.
+
+```sh
+blender -b -P model/build.py -- 1440 10 frame buisbreed concept dense render
+blender -b -P model/build.py -- 1440 10 smal buissmal schets winter pergola overkapping paal compact concept dense render
+python model/finish.py frame buisbreed smal buissmal schets winter pergola overkapping paal
+```
+
+Met `woning compact concept dense render save saveonly` na de twee getallen maak je een apart Blender-bestand. Laat `compact` weg voor de brede versie.
 
 ## Zonstudie · v2.4
 

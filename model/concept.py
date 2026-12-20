@@ -3,9 +3,9 @@ import subprocess
 script="""import {design} from './design.mjs'
 import {vines} from './vines.mjs'
 import {readFileSync} from 'node:fs'
-const plan=design(JSON.parse(readFileSync('layout.json')))
+const plan=design(JSON.parse(readFileSync('layout.json')),0,process.argv.includes('compact'))
 console.log(JSON.stringify([plan,vines(plan.pergola)]))"""
-concept,climber=json.loads(subprocess.check_output(['node','--input-type=module','-e',script],cwd=root))
+concept,climber=json.loads(subprocess.check_output(['node','--input-type=module','-e',script,'compact' if 'compact' in args else 'wide'],cwd=root))
 material('Naad','514940',rough=.94)
 material('Frame','303433',rough=.38,metal=.38)
 material('Voet','1c2122',rough=.42,metal=.48)

@@ -26,6 +26,53 @@ test('Pergola staat in het gras en laat pad, goot en regenpijp vrij',()=>{
     assert.ok(y1<base.H)
   }
 })
+test('Vier randbalken op twee palen, alleen smalle latten tussen gevel en voorbalk',()=>{
+  const wide=design(base,2),narrow=design(base,2,true)
+  assert.deepEqual(wide.shelter,narrow.shelter)
+  near(wide.pergola.width-narrow.pergola.width,.45)
+  near(narrow.pergola.x-base.pipe-.045,.11)
+  near(wide.pergola.wallGap-.057-.045,.048)
+  for(const p of [wide.pergola,narrow.pergola]){
+    assert.ok(p.valid)
+    near(p.x+p.width,base.tx1)
+    near(p.depth,3.5)
+    const rails=p.parts.filter(([m,,,,,y])=>m==='Frame'&&y>0)
+    assert.equal(rails.length,4)
+    const [wall,front,left,right]=rails
+    near(wall[3],p.wallGap)
+    near(front[4],p.depth)
+    near(left[1],p.x)
+    near(right[2],base.tx1)
+    for(const rail of [left,right]){
+      near(rail[3],wall[4])
+      near(rail[4],front[3])
+    }
+    for(const [x,z] of p.posts){
+      assert.ok(x-.06>=base.gx&&x+.06<=base.gx1)
+      assert.ok(z-.06>=front[3]-1e-6&&z+.06<=front[4])
+      near(z-base.gz,.20)
+    }
+    const slats=p.parts.filter(([m])=>m.startsWith('Eik'))
+    assert.equal(slats.length,p.compact?13:14)
+    for(const [,x,x1,z,z1,y,y1] of slats){
+      assert.ok(x>left[2]&&x1<right[1])
+      near(x1-x,.05)
+      near(y1-y,.10)
+      near(z,wall[4])
+      near(z1,front[3])
+    }
+  }
+})
+test('De smalle variant volgt de ingemeten gevel en laat beide banden vrij',()=>{
+  for(const L of [base,layout(base,{path:1.35,length:3.3})]){
+    const p=design(L,0,true).pergola
+    near(p.x,L.pipe+.155)
+    const space=footingSpace(L,p,.16)
+    near(space.terraceGap,.12)
+    near(space.pathGap,p.x+.06-L.gx-.08)
+    assert.ok(space.pathGap>0)
+  }
+})
 test('De poer houdt rekening met beide vaste banden en verandert de pergola niet',()=>{
   for(const L of [base,layout(base,{path:1.35,length:3.3})]){
     const {pergola:p}=design(L)
@@ -192,6 +239,10 @@ test('In de plattegrond blijven de tegels zichtbaar, in de winter alleen kale ra
   layer.display(true,true,0)
   assert.equal(leaves.geometry.drawRange.count,0)
   assert.ok(meshes.some(o=>o.userData.vine&&o.visible&&o!==leaves))
+  layer.display(true,true,0,false,true)
+  assert.ok(meshes.every(o=>o.visible===!o.userData.vine))
+  layer.display(true,true,1)
+  assert.ok(meshes.every(o=>o.visible))
 })
 
 test('Volle zomer, kale winter en geleidelijke bladwissel',()=>{

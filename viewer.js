@@ -87,9 +87,14 @@ const groups={
   boundary:['Erfgrenzen','boven']
 }
 let group='',previousView='overzicht'
-let summer=true
+let growth='bare',compact=location.hash!=='#ontwerp-breed'
 const cm=n=>fmt(n*100,1).replace(/,0$/,'')+' cm'
-let sketch=design(L), structures, choice={pergola:false,shelter:false}
+// A wider path or a changed garage door can rule out the full-width frame.
+function measuredDesign(){
+  if(!compact&&L.px1<L.greyEnd)compact=true
+  return design(L,0,compact)
+}
+let sketch=measuredDesign(), structures, choice={pergola:false,shelter:false}
 const included=id=>choice[id]&&sketch[id].valid
 const hasDesign=()=>Object.keys(sketch).some(included)
 function clearDesign(){
@@ -192,7 +197,7 @@ function reshape(){
   })
 }
 function updateLayers(){
-  structures?.display(!group&&included('pergola'),!group&&included('shelter'),solar?leafFraction(date):Number(summer),plan&&!solar)
+  structures?.display(!group&&included('pergola'),!group&&included('shelter'),solar?leafFraction(date):Number(growth==='summer'),plan&&!solar,!solar&&growth==='bare')
   if(houseShadow)houseShadow.visible=solar&&!enabled.Woning
   context.group.visible=solar&&neighbors
   context.moveFence(L.D)
@@ -313,9 +318,9 @@ function paint(){
     const side=scale*views[view][2]*camera.zoom
     Object.assign(still.style,{left:cx+'px',top:centerY+'px',width:side+'px',height:'auto'})
   }
-  const sketchRender=!group&&view==='overzicht'&&included('pergola')&&included('shelter')&&sketch.shelter.steps.length===3
+  const sketchRender=compact&&growth!=='bare'&&!group&&view==='overzicht'&&included('pergola')&&included('shelter')&&sketch.shelter.steps.length===3
   const dynamicDesign=!group&&hasDesign()&&!sketchRender
-  const imageName=sketchRender?(summer?'schets':'winter'):view
+  const imageName=sketchRender?(growth==='summer'?'schets':'winter'):view
   if(still.getAttribute('src')!==renderURL(imageName))still.src=renderURL(imageName)
   still.alt=sketchRender?'Tuin met open pergola en overkapping':names[view]|| (plan?'Plattegrond':'Achtergevel')
   live=!!model&&(dynamicDesign||edited()||(!group&&((changed&&!aligned)||solar||custom)))&&!modelError
@@ -698,10 +703,11 @@ function sync(){
       `Overal ≈ ${cm(joint)} gras, ook aan de uiteinden.`:
       `${steps.length>1?'≈ '+cm(joint)+' gras ertussen, ':''}≈ ${cm(margin)} aan beide uiteinden.`
     $('stones').textContent=steps.length?'60 × 40 cm per tegel. '+spacing:'Te weinig gras voor een losse staptegel.'
+    $('frameOptions').hidden=!included('pergola')
     $('growth').hidden=plan
     for(const button of $('growth').children){
       button.disabled=!included('pergola')
-      button.setAttribute('aria-pressed',String((button.id==='summer')===summer))
+      button.setAttribute('aria-pressed',String(button.id===growth))
     }
   }
   if($('foliage'))$('foliage').hidden=!included('pergola')
@@ -721,7 +727,7 @@ function commit(next,remember=true){
   if(remember)history.push(edits)
   edits=next
   L=shape
-  sketch=design(L)
+  sketch=measuredDesign()
   structures?.rebuild(sketch)
   if(['sun','design'].includes(openPanel)){
     document.querySelector('#content .structures').innerHTML=switches()
@@ -759,13 +765,24 @@ $('import').onchange=async e=>{
 }
 on('undo',()=>{if(history.length)commit(history.pop(),false)})
 on('browse',()=>{clearDesign();exitSun();if(group)leaveGroup();else{close();stopMeasure()}})
-const conceptImages={schets:'Zomer',winter:'Winter',pergola:'Pergola',overkapping:'Overkapping',paal:'Uitsparing op de hoek'}
+const conceptImages={smal:'Frame 5,33 m',frame:'Frame 5,78 m',buissmal:'Pijp · 5,33 m',buisbreed:'Pijp · 5,78 m',schets:'Zomer',winter:'Winter',pergola:'Pergola',overkapping:'Overkapping',paal:'Uitsparing op de hoek'}
 function designDetails(){
   const {gap,automatic,options}=sketch.shelter
+  const p=sketch.pergola
+  for(const button of $('frameWidth').children){
+    const narrow=button.id==='compact'
+    const variant=narrow===compact?p:design(L,0,narrow).pergola
+    button.disabled=!variant.valid
+    button.setAttribute('aria-pressed',String(narrow===compact))
+    button.textContent=(narrow?'Naast pijp':'Tot pad')+' · '+metres(variant.width)
+  }
+  $('pipeInfo').textContent=(p.besidePipe?'Links blijft ≈ '+cm(p.pipeClearance)+' vrij tot de pijpbeugel.':
+    'De gevelbalk loopt vóór de regenpijp langs met ≈ '+cm(p.pipeClearance)+' speling.')+' Vier randbalken en '+p.slatCount+' smalle latten.'
+  $('poerShift').closest('label').hidden=compact
   $('cornerPlan').innerHTML=cornerDetail(sketch.shelter,L.post,cm)
   const drawFooting=()=>{
     const width=Number($('poerWidth').value)/100
-    const shift=$('poerShift').checked ? .10 : 0
+    const shift=!compact&&$('poerShift').checked ? .10 : 0
     $('poerPlan').innerHTML=footingPlan(L,sketch.pergola,width,shift,cm)
   }
   $('poerWidth').onchange=$('poerShift').onchange=drawFooting
@@ -782,7 +799,7 @@ function designDetails(){
   }).join('')
   for(const button of $('stepChoice').children)button.onclick=()=>{
     if(sketch.shelter.steps.length!==+button.dataset.steps){
-      sketch=design(L,+button.dataset.steps)
+      sketch=design(L,+button.dataset.steps,compact)
       structures?.rebuild(sketch)
     }
     if(!plan)go('boven')
@@ -824,8 +841,16 @@ function showDesign(){
   if(!plan&&view!=='overzicht')go('overzicht')
   panel('design','Tuinontwerp',`
     <div class="structures">${switches()}</div>
-    <div id="growth" role="group" aria-label="Klimplanten">
-      <button id="summer">Zomer · vol blad</button><button id="winter">Winter · kale ranken</button>
+    <div id="frameOptions">
+      <div id="frameWidth" role="group" aria-label="Breedte pergola"><button id="compact"></button><button id="wide"></button></div>
+      <p id="pipeInfo" aria-live="polite"></p>
+      <div class="designActions">
+        <button id="framePhoto"><i data-icon="Maximize2"></i>Bekijk frame</button>
+        <button id="pipePhoto"><i data-icon="Maximize2"></i>Detail regenpijp</button>
+      </div>
+      <div id="growth" role="group" aria-label="Klimplanten">
+        <button id="bare">Kaal frame</button><button id="summer">Zomer</button><button id="winter">Winter</button>
+      </div>
     </div>
     <div id="route">
       <div id="spacing"></div>
@@ -847,7 +872,7 @@ function showDesign(){
       <p>Deze vergelijking verandert alleen de tekening hierboven. De vrije ruimte is gemeten tot de zichtbare banden. De fundering eronder, graafruimte en draagkracht zijn nog onbekend.</p>
     </details>
     <h3>Ontwerpbeelden</h3>
-    <p>Vaste beelden met drie staptegels en de oorspronkelijke tuinmaten.</p>
+    <p>Vaste beelden met de oorspronkelijke tuinmaten. De zomer- en winterbeelden tonen de smallere pergola.</p>
     <div class="stills concepts">${miniatures(conceptImages)}</div>
     <section id="cornerInfo">
       <h3>Rechterachterhoek bij de schutting</h3>
@@ -860,7 +885,7 @@ function showDesign(){
     <h3>Bladverliezende klimplanten</h3>
     <p>De palen staan met hun hart 20 cm voorbij de band bij de goot. Twee klimplanten groeien erlangs over de liggers. De beelden tonen een volgroeid voorbeeld bij gelijk licht. Kies Zon om de lichtinval per datum te bekijken.</p>
     <p>Op de plattegrond zie je de vloer en de palen. De stippellijn markeert de dakrand.</p>
-    <p class="sunInfo">Schetsontwerp. Hoogtes en afstanden tot de schutting zijn voorlopig. Fundering, bevestiging, draagkracht en afwatering zijn nog niet uitgewerkt.</p>`,true)
+    <p class="sunInfo">Schetsontwerp. Controleer de positie van de regenpijp en de beugels ter plaatse. Balkmaten en afstanden zijn voorlopig. De bevestiging aan de gevel, windbelasting, fundering en afwatering vragen nog om technische uitwerking.</p>`,true)
   bindSwitches()
   designDetails()
   bindPhotos()
@@ -872,13 +897,27 @@ function showDesign(){
     sync()
     draw()
   })
-  for(const id of ['summer','winter'])on(id,()=>{
-    summer=id==='summer'
+  on('framePhoto',()=>showPhoto(compact?'smal':'frame'))
+  on('pipePhoto',()=>showPhoto(compact?'buissmal':'buisbreed'))
+  for(const button of $('frameWidth').children)button.onclick=()=>{
+    if(compact===(button.id==='compact'))return
+    compact=button.id==='compact'
+    sketch=design(L,sketch.shelter.steps.length,compact)
+    structures?.rebuild(sketch)
+    document.querySelector('#content .structures').innerHTML=switches()
+    bindSwitches()
+    designDetails()
+    updateLayers()
+    sync()
+    draw()
+  }
+  for(const id of ['bare','summer','winter'])on(id,()=>{
+    growth=id
     updateLayers()
     sync()
     draw()
   })
-  on('shade',()=>showSun(date.slice(0,5)+(summer?'06-21':'12-21')))
+  on('shade',()=>showSun(date.slice(0,5)+(growth==='winter'?'12-21':'06-21')))
   updateLayers()
   sync()
   draw()
@@ -893,7 +932,14 @@ function showPhoto(id){
     index=(index+offset+ids.length)%ids.length
     const name=ids[index]
     $('large').src=renderURL(name)
-    $('lightbox').querySelector('small').textContent=name in conceptImages?'Schetsontwerp':'Basisrender'
+    const pair=[['smal','frame'],['buissmal','buisbreed']].find(keys=>keys.includes(name))
+    $('photoWidths').hidden=!pair
+    $('count').hidden=!!pair
+    if(pair)Array.from($('photoWidths').children).forEach((button,i)=>{
+      button.setAttribute('aria-pressed',String(name===pair[i]))
+      button.onclick=()=>update(ids.indexOf(pair[i])-index)
+    })
+    $('lightbox').querySelector('small').textContent=name in conceptImages?'Schets · oorspronkelijke maten':'Basisrender'
     $('large').alt=photos[name]
     $('large').classList.remove('zoomed')
     $('photoTitle').textContent=photos[name]
@@ -1240,5 +1286,5 @@ on('save',()=>{
 })
 go('overzicht')
 if(location.hash==='#zon')showSun()
-if(location.hash==='#ontwerp')showDesign()
+if(['#ontwerp','#ontwerp-breed'].includes(location.hash))showDesign()
 const file=loadModel().catch(e=>{console.error(e);modelError=true;draw()})

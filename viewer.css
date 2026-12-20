@@ -208,6 +208,10 @@ progress::-webkit-progress-value{background:var(--green)}
 .photoHead small{color:var(--muted)}
 .photoFoot{justify-content:center;padding:6px;gap:24px}
 #lightbox button{width:42px;height:42px}
+#photoWidths{display:flex;gap:3px;padding:3px;background:var(--paper);border-radius:12px}
+#lightbox #photoWidths button{width:74px;height:36px;font-size:13px}
+#photoWidths button[aria-pressed=true]{background:var(--green);color:white}
+@media(max-width:380px){.photoFoot{gap:8px}}
 .photoBody{overflow:auto;min-height:0;flex:1;background:var(--paper)}
 #large{width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in}
 #large.zoomed{width:auto;height:auto;min-width:100%;min-height:100%;cursor:zoom-out}
@@ -313,7 +317,7 @@ progress::-webkit-progress-value{background:var(--green)}
 #content .designActions #shade{background:var(--green);color:white;flex:0 0 54%}
 .concepts{grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}
 .concepts img{height:64px;object-fit:cover}
-.concepts button:first-child img{object-fit:contain}
+.concepts button[data-photo="schets"] img{object-fit:contain}
 .concepts span{justify-content:center;padding:5px 0}
 .concepts svg{display:none}
 @media(min-width:1120px) and (max-width:1280px){.status{display:none}}
@@ -332,10 +336,12 @@ progress::-webkit-progress-value{background:var(--green)}
 @media(max-height:570px) and (max-width:820px){nav button{padding:0 4px;font-size:11px}nav button svg{display:none}}
 
 /* Seasonal foliage and the walking route */
-#growth,#stepChoice{display:flex;gap:4px;padding:4px;background:#eff3ed;border-radius:12px;margin:12px 0}
-#growth button,#stepChoice button{padding:9px 3px;font-size:12px;color:var(--muted)}
-#growth button[aria-pressed=true],#stepChoice button[aria-pressed=true]{background:var(--green);color:white}
-#stepChoice{margin:6px 0}
+#frameWidth,#growth,#stepChoice{display:flex;gap:4px;padding:4px;background:#eff3ed;border-radius:12px;margin:12px 0}
+#frameWidth button,#growth button,#stepChoice button{padding:9px 3px;font-size:12px;color:var(--muted)}
+#frameWidth button[aria-pressed=true],#growth button[aria-pressed=true],#stepChoice button[aria-pressed=true]{background:var(--green);color:white}
+#frameWidth,#stepChoice{margin:6px 0}
+#content #pipeInfo{font-size:12px;line-height:1.55;margin:6px 0;color:var(--green)}
+#frameOptions{border-bottom:1px solid var(--line);padding-bottom:4px}
 #stepChoice button{flex-direction:column;gap:2px;flex:1}
 #stepChoice small{font-size:11px;font-weight:550;margin:0;color:inherit}
 #content #stones{font-size:12px;line-height:1.45;margin:6px 0}
@@ -355,12 +361,12 @@ progress::-webkit-progress-value{background:var(--green)}
 #spacing,#foliage{font-size:12px;color:var(--green);font-weight:750;margin:10px 0}
 .concepts{grid-template-columns:repeat(2,minmax(0,1fr))}
 .concepts img{height:94px}
-.concepts button:nth-child(2) img{object-fit:contain}
+.concepts button[data-photo="winter"] img{object-fit:contain}
 @media(max-width:760px){
   .concepts{grid-template-columns:repeat(4,minmax(0,1fr))}
   .concepts img{height:56px}
   .concepts span{font-size:10px}
   #growth{margin:8px 0}
-  #growth button,#stepChoice button{font-size:11px;padding:7px 2px}
+  #frameWidth button,#growth button,#stepChoice button{font-size:11px;padding:7px 2px}
   #spacing{font-size:11px;margin:6px 0}
 }
