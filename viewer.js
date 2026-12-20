@@ -774,10 +774,11 @@ function designDetails(){
     const variant=narrow===compact?p:design(L,0,narrow).pergola
     button.disabled=!variant.valid
     button.setAttribute('aria-pressed',String(narrow===compact))
-    button.textContent=(narrow?'Naast pijp':'Tot pad')+' · '+metres(variant.width)
+    button.textContent=(narrow?'Tegen gevel':'Tot pad')+' · '+metres(variant.width)
   }
-  $('pipeInfo').textContent=(p.besidePipe?'Links blijft ≈ '+cm(p.pipeClearance)+' vrij tot de pijpbeugel.':
-    'De gevelbalk loopt vóór de regenpijp langs met ≈ '+cm(p.pipeClearance)+' speling.')+' Vier randbalken en '+p.slatCount+' smalle latten.'
+  const mounting=p.wallGap?'De balk staat op afstandhouders, '+cm(p.wallGap)+' van de gevel.':'De balk ligt direct tegen de bakstenen.'
+  const clearance=p.besidePipe?'naast de pijpbeugel':'vóór de regenpijp'
+  $('pipeInfo').textContent=mounting+' Er blijft ≈ '+cm(p.pipeClearance)+' vrij '+clearance+'. Vier randbalken en '+p.slatCount+' smalle latten.'
   $('poerShift').closest('label').hidden=compact
   $('cornerPlan').innerHTML=cornerDetail(sketch.shelter,L.post,cm)
   const drawFooting=()=>{

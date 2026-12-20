@@ -5,7 +5,7 @@ export function design(L,stepChoice=0,compact=false){
   // Allow for the widest clamp (radius 45 mm) as well as the pipe.
   const pipeEdge=L.pipe+.045, pipeFront=.057+.045
   const a=compact?Math.max(L.px1,pipeEdge+.11):L.px1, b=L.tx1, d=L.gz+.31
-  const wallGap=compact ? .025 : .15
+  const wallGap=compact ? 0 : .15
   const head=Math.max(2.63,L.doorTop+.075)
   const frame=(parts,x,x1,z,z1,y,top,w,front=w)=>{
     parts.push(['Frame',x,x1,z,z+w,y,top],['Frame',x,x1,z1-front,z1,y,top])
@@ -17,12 +17,13 @@ export function design(L,stepChoice=0,compact=false){
     parts.push(['Frame',x-.06,x+.06,z-.06,z+.06,-.22,y])
   }
   const timber=i=>'Eik'+(i*7%5)
-  // Mounting arms keep the wall rail clear of the existing downpipe.
-  const brackets=[a+.17,a+(b-a)*.32,a+(b-a)*.65,b-.17]
-  for(const x of brackets){
-    const t=Math.abs(x-L.pipe)<.15?L.pipe+.18:x
-    pergola.push(['Voet',t-.062,t+.062,0,.025,head,head+.19])
-    if(!compact)pergola.push(['Voet',t-.04,t+.04,.025,wallGap,head+.04,head+.15])
+  // Only the wide rail needs stand-offs to pass in front of the downpipe.
+  if(wallGap>0){
+    for(const x of [a+.17,a+(b-a)*.32,a+(b-a)*.65,b-.17]){
+      const t=Math.abs(x-L.pipe)<.15?L.pipe+.18:x
+      pergola.push(['Voet',t-.062,t+.062,0,.025,head,head+.19],
+        ['Voet',t-.04,t+.04,.025,wallGap,head+.04,head+.15])
+    }
   }
   frame(pergola,a,b,wallGap,d,head,head+.19,.12,.17)
   // Post centres only. Check footing and excavation separately against both edges.

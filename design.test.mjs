@@ -63,6 +63,20 @@ test('Vier randbalken op twee palen, alleen smalle latten tussen gevel en voorba
     }
   }
 })
+test('Alleen de brede pergola houdt de gevelbalk met afstandhouders vóór de regenpijp',()=>{
+  for(const L of [base,layout(base,{garage:1.12,path:1.35,length:3.3})]){
+    const narrow=design(L,0,true).pergola,wide=design(L).pergola
+    const brackets=p=>p.parts.filter(([material])=>material==='Voet')
+    const back=p=>Math.min(...p.parts.filter(([material])=>material==='Frame').map(part=>part[3]))
+    near(back(narrow),0)
+    assert.equal(brackets(narrow).length,0)
+    near(narrow.pipeClearance,.11)
+    near(back(wide),.15)
+    assert.equal(brackets(wide).filter(part=>part[3]===0).length,4)
+    assert.equal(brackets(wide).filter(part=>part[4]===wide.wallGap).length,4)
+    near(wide.pipeClearance,.048)
+  }
+})
 test('De smalle variant volgt de ingemeten gevel en laat beide banden vrij',()=>{
   for(const L of [base,layout(base,{path:1.35,length:3.3})]){
     const p=design(L,0,true).pergola
