@@ -136,3 +136,26 @@ python model/meetblad.py
 ```
 
 `export` maakt `garden.glb` met een lagere sprietdichtheid. `dense` voegt geometrie toe voor Cycles. `save` bewaart de scène met ingepakte materiaalkaarten bij het aanzicht Woning. De offline HTML, de Blender-scène en het meetblad worden naast deze map geschreven. `model/finish.py` gebruikt het Python-pakket `oidn==0.2.1` voor ruisreductie bij een Blender-installatie zonder OpenImageDenoise. Om alleen de Blender-scène op te slaan kun je `woning render dense save saveonly` na de twee numerieke argumenten opgeven. Het meetblad gebruikt ReportLab en DejaVu Sans. Bouw na een maatwijziging ook de beelden en viewer opnieuw op. Werk daarbij de beschrijvende teksten en de maatlabels in het meetblad bij.
+
+## Lichtstudie met een doorlopend bladerdak
+
+Open `/licht.html` voor negen dagen van winter tot nazomer. Deze pagina gebruikt native keuzerondjes en werkt zonder JavaScript, WebGL of het 3D-model. De 3D-link `/#bladerdak` toont zeven houten latten en zes geleidekabels. De eerdere variant met dertien latten blijft beschikbaar. De 3D-weergave reageert op eigen tuinmaten. De lichtstudie gebruikt de vaste maten van bouwnummer 17.
+
+De tabel vergelijkt drie varianten op dezelfde hoogte met dezelfde volwassen bladverliezende klimplant. De referentie is de tuin zonder nieuwe constructies of meubels. De berekening gebruikt een geschatte richting van 185° en controleert ook 170° en 200°. Per tien minuten wordt het beschenen glasoppervlak met de invalshoek gewogen. Bij de afzonderlijke berekening voor een bewolkte hemel varieert de helderheid met de hoogte aan de hemel volgens het bewolkte CIE-model. Dit is een relatieve studie zonder binnenreflecties of warmteberekening.
+
+De gewone webbuild gebruikt de opgeslagen uitkomsten uit `model/light/days.json`. Voor een herberekening met Node, g++, OpenMP, NumPy en Pillow voer je vanuit de projectmap het volgende uit. De scratchbestanden blijven in een tijdelijke map.
+
+```sh
+root="$PWD"
+(
+  cd "$(mktemp -d)" || exit 1
+  node "$root/model/light/scene.mjs" &&
+  g++ -O3 -std=c++17 -fopenmp "$root/model/light/rays.cpp" -o rays &&
+  ./rays 6000 &&
+  python3 "$root/model/light/summary.py"
+)
+blender -b --python-exit-code 1 -P model/build.py -- 1296 8 blad-zomer blad-winter blad-april blad-mei zwart inrichting lichtstudie compact concept planten dense render
+python3 model/finish.py blad-zomer blad-winter blad-april blad-mei
+```
+
+Het stralenmodel gebruikt de glasopeningen en tafelpositie van deze versie van de woning. Controleer die vaste waarden in `rays.cpp` bij wijzigingen aan de basisgeometrie. De varianten delen één geometrische zoekboom. Elk bit van het masker in `scene.mjs` vertegenwoordigt een variant.

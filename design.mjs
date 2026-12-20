@@ -1,6 +1,6 @@
 // Sketch geometry shared by Three.js and Cycles, metres in the garden frame.
 // Dimensions are the outer edges of the roof, not the clear spans.
-export function design(L,stepChoice=0,compact=false){
+export function design(L,stepChoice=0,compact=false,wires=false){
   const pergola=[], shelter=[]
   // Allow for the widest clamp (radius 45 mm) as well as the pipe.
   const pipeEdge=L.pipe+.045, pipeFront=.057+.045
@@ -33,7 +33,11 @@ export function design(L,stepChoice=0,compact=false){
   const count=Math.round((b-a-.24)/.36)-1
   for(let i=0;i<count;i++){
     const x=a+.12+(i+1)*(b-a-.24)/(count+1)
-    pergola.push([timber(i),x-.025,x+.025,wallGap+.12,d-.17,head+.09,head+.19])
+    if(wires&&i%2===1){
+      pergola.push(['Metaal',x-.002,x+.002,wallGap+.12,d-.17,head+.14,head+.144])
+    }else{
+      pergola.push([timber(i),x-.025,x+.025,wallGap+.12,d-.17,head+.09,head+.19])
+    }
   }
 
   // Keep the entire footprint clear of the innermost faces of the concrete
@@ -104,7 +108,7 @@ export function design(L,stepChoice=0,compact=false){
   const cutouts=[[left,right,front,back],...steps.map(t=>t.slice(1,5))]
   return {
     pergola:{parts:pergola,posts,x:a,z:0,width:b-a,depth:d,height:head+.14,clear:head-.05,
-      compact,slatCount:count,wallGap,besidePipe:a>pipeEdge,pipeClearance:a>pipeEdge?a-pipeEdge:wallGap-pipeFront,
+      compact,slatCount:wires?Math.ceil(count/2):count,wireCount:wires?Math.floor(count/2):0,wallGap,besidePipe:a>pipeEdge,pipeClearance:a>pipeEdge?a-pipeEdge:wallGap-pipeFront,
       valid:head+.19<L.H&&a>=L.greyEnd&&a<=L.glass&&b>=L.end&&b<=L.gx1&&b<L.W-.255&&d<=L.gz1},
     shelter:{sideGap:sideFence-right,rearGap:rearFence-back,parts:shelter,posts:corners,paving,joints,steps,cutouts,...route,gap,pathX,x:left,z:front,width:3,depth:3,height:h+.275,clear:h-.05,
       valid:left>=L.gx&&front>=L.gz}
