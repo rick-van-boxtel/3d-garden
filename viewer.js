@@ -7,6 +7,7 @@ import {hiddenHouse,surroundings} from './sun-shadows.mjs'
 import {leafFraction} from './vines.mjs'
 import {design,steppingStones} from './design.mjs'
 import {designLayer} from './design-layer.mjs'
+import {cornerDetail} from './corner.mjs'
 import base from './layout.json'
 import {guides,diagram} from './guides.mjs'
 const instructions=guides(base)
@@ -686,6 +687,7 @@ function sync(){
     $('compare').textContent=hasDesign()?'Toon bestaand':'Toon ontwerp'
     const {gap,steps,joint,margin,z}=sketch.shelter
     $('route').hidden=!included('shelter')
+    $('cornerInfo').hidden=!included('shelter')
     $('spacing').textContent=(included('pergola')?`≈ ${cm(z-sketch.pergola.depth)} tussen dakranden · `:'')+`≈ ${cm(gap)} gras`
     for(const button of $('stepChoice').children){
       button.setAttribute('aria-pressed',String(+button.dataset.steps===steps.length))
@@ -722,7 +724,7 @@ function commit(next,remember=true){
   if(['sun','design'].includes(openPanel)){
     document.querySelector('#content .structures').innerHTML=switches()
     bindSwitches()
-    if(openPanel==='design')stepButtons()
+    if(openPanel==='design')designDetails()
   }
   try{localStorage.setItem(key,JSON.stringify(next));local=true}catch{local=false}
   reshape()
@@ -755,9 +757,10 @@ $('import').onchange=async e=>{
 }
 on('undo',()=>{if(history.length)commit(history.pop(),false)})
 on('browse',()=>{clearDesign();exitSun();if(group)leaveGroup();else{close();stopMeasure()}})
-const conceptImages={schets:'Zomer',winter:'Winter',pergola:'Pergola',overkapping:'Overkapping',paal:'Uitsparing rond de staander'}
-function stepButtons(){
+const conceptImages={schets:'Zomer',winter:'Winter',pergola:'Pergola',overkapping:'Overkapping',paal:'Uitsparing op de hoek'}
+function designDetails(){
   const {gap,automatic,options}=sketch.shelter
+  $('cornerPlan').innerHTML=cornerDetail(sketch.shelter,L.post,cm)
   const counts=[...new Set([...options,automatic])].sort((a,b)=>a-b)
   $('stepChoice').hidden=counts.length<2
   $('stepChoice').innerHTML=counts.map(n=>{
@@ -823,16 +826,20 @@ function showDesign(){
     <h3>Ontwerpbeelden</h3>
     <p>Vaste beelden met drie staptegels en de oorspronkelijke tuinmaten.</p>
     <div class="stills concepts">${miniatures(conceptImages)}</div>
+    <section id="cornerInfo">
+      <h3>Rechterachterhoek bij de schutting</h3>
+      <p>De vier palen van 12 × 12 cm staan op de buitenhoeken. Uit elke hoektegel is één hoek gezaagd. Achter de twee dichte wanden ligt geen tegelstrook.</p>
+      <div id="cornerPlan"></div>
+      <p>De maten lopen tot de binnenkant van de betonnen hoekpaal. De vrije ruimte is voorlopig. Controleer ook de tussenpalen en de ruimte voor montage en afwatering.</p>
+    </section>
     <h3>Verbinding door het gras</h3>
     <p>Reken als vuistregel met 56 tot 66 cm van midden tot midden. Probeer de afstand in het gras met losse markeringen. Op de plattegrond verbinden de lijnen de middelpunten van de eerste twee tegels.</p>
-    <h3>Staanders en vloer</h3>
-    <p>Alle zes staanders lopen de grond in. Onder de overkapping liggen 25 tegels van 60 × 60 cm. De vier hoektegels zijn om de staanders uitgesneden. Beide wanden langs de schutting zijn dicht.</p>
     <h3>Bladverliezende klimplanten</h3>
     <p>De staanders staan met hun hart 20 cm in het gras. Twee klimplanten groeien erlangs over de liggers. De beelden tonen een volgroeid voorbeeld bij gelijk licht. Kies Zon om de lichtinval per datum te bekijken.</p>
     <p>Op de plattegrond zie je de vloer en de palen. De stippellijn markeert de dakrand.</p>
     <p class="sunInfo">Schetsontwerp. Hoogtes en afstanden tot de schutting zijn voorlopig. Fundering, bevestiging, draagkracht en afwatering zijn nog niet uitgewerkt.</p>`,true)
   bindSwitches()
-  stepButtons()
+  designDetails()
   bindPhotos()
   on('compare',()=>{
     const active=hasDesign()

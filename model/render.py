@@ -44,7 +44,7 @@ views={
 }
 (root/'views.json').write_text(json.dumps(views,indent=2)+'\n')
 if 'concept' in args:
-    views.update(paal=([5.96,4.87,.78],[6.58,5.44,.095],46), schets=views['overzicht'], winter=views['overzicht'], pergola=([2.35,8.05,1.63],[5.49,1.01,1.76],23),
+    views.update(paal=([5.96,4.87,.86],[6.58,5.44,.075],46), schets=views['overzicht'], winter=views['overzicht'], pergola=([2.35,8.05,1.63],[5.49,1.01,1.76],23),
                  overkapping=([2.28,3.54,1.54],[7.60,6.52,1.32],26))
 for name in args:
     if name not in views: continue

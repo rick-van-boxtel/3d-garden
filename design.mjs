@@ -31,33 +31,35 @@ export function design(L,stepChoice=0){
     pergola.push([timber(i),x-.035,x+.035,.25,d-.12,head+.025,head+.175])
   }
 
-  // Free-standing pavilion. 10 cm from the fence faces on the default lawn.
-  const right=Math.min(L.gx1,L.X-L.post/2-.10)
-  const back=Math.min(L.gz1,L.D-L.post/2-.10)
+  // Keep the entire footprint clear of the innermost faces of the concrete
+  // fence posts. The 5 cm allowance is a design choice, not a site measurement.
+  const clearance=.05, sideFence=L.X-L.post/2, rearFence=L.D-L.post/2
+  const right=Math.min(L.gx1,sideFence-clearance)
+  const back=Math.min(L.gz1,rearFence-clearance)
   const left=right-3, front=back-3, h=2.35
-  const corners=[]
-  for(const x of [left+.13,right-.13]){
-    for(const z of [front+.13,back-.13]){
+  const corners=[], w=.12, span=3-2*w
+  for(const x of [left+w/2,right-w/2]){
+    for(const z of [front+w/2,back-w/2]){
       corners.push([x,z])
       post(shelter,x,z,h)
     }
   }
-  frame(shelter,left+.07,right-.07,front+.07,back-.07,h,h+.18,.12)
-  shelter.push(['Voet',left+.035,right-.035,front+.035,back-.035,h+.16,h+.205],
-    ['Dakvlak',left+.025,right-.025,front+.025,back-.025,h+.21,h+.226])
-  frame(shelter,left,right,front,back,h+.185,h+.31,.038)
+  // Posts, walls, roof trim and paving share one outside line on every side.
+  frame(shelter,left,right,front,back,h,h+.18,w)
+  shelter.push(['Voet',left+w,right-w,front+w,back-w,h+.16,h+.205],
+    ['Dakvlak',left+.038,right-.038,front+.038,back-.038,h+.205,h+.226])
+  frame(shelter,left,right,front,back,h+.18,h+.31,.038)
   frame(shelter,left,right,front,back,h+.31,h+.325,.055)
-  // Timber ceiling, two opaque walls and full-height vertical boards.
   for(let i=0;i<24;i++){
-    const x=left+.19+i*2.62/24
-    shelter.push([timber(i),x,x+2.62/24-.004,front+.19,back-.19,h+.117,h+.16])
+    const x=left+w+i*span/24
+    shelter.push([timber(i),x,x+span/24-.004,front+w,back-w,h+.117,h+.16])
   }
-  shelter.push(['Voet',left+.19,right-.19,back-.126,back-.075,.05,h],
-    ['Voet',right-.126,right-.075,front+.19,back-.19,.05,h])
-  for(let i=0;i<22;i++){
-    const x=left+.19+i*2.62/22,z=front+.19+i*2.62/22
-    shelter.push([timber(i),x,x+2.62/22-.004,back-.155,back-.126,.05,h],
-      [timber(i+3),right-.155,right-.126,z,z+2.62/22-.004,.05,h])
+  shelter.push(['Voet',left+w,right-w,back-.08,back,.05,h],
+    ['Voet',right-.08,right,front+w,back-w,.05,h])
+  for(let i=0;i<23;i++){
+    const x=left+w+i*span/23,z=front+w+i*span/23
+    shelter.push([timber(i),x,x+span/23-.004,back-.109,back-.08,.05,h],
+      [timber(i+3),right-.109,right-.08,z,z+span/23-.004,.05,h])
   }
 
   // Floor tiles and a direct path in line with the opening door.
@@ -71,14 +73,19 @@ export function design(L,stepChoice=0){
   for(let i=0;i<5;i++)for(let j=0;j<5;j++){
     const x=left+.6*i,z=front+.6*j
     const tile=['Keramiek'+((i+2*j+i*j)%3),x+.003,x+.597,z+.003,z+.597,.035,.05]
-    const center=corners.find(([u,v])=>u>x&&u<x+.6&&v>z&&v<z+.6)
-    if(center){
-      // 12 cm post through a 14 cm cut. 1 cm recessed reveal for illustration.
-      const [u,v]=center
-      tile.push(ring(tile,u,v,.07))
-      const reveal=['Naad',u-.07,u+.07,v-.07,v+.07,.04,.047]
-      reveal.push(ring(reveal,u,v,.06))
-      joints.push(reveal)
+    if((i===0||i===4)&&(j===0||j===4)){
+      // Open L cut at the two outside edges. Only the two inner edges of
+      // the post have a recessed joint, with no lip behind either wall.
+      const dx=i===0?1:-1,dz=j===0?1:-1
+      const u=i===0?left:right,v=j===0?front:back
+      const cut=w+.008
+      tile.push(notch(tile,u,v,dx,dz,cut))
+      const strip=(a,b,c,d)=>{
+        const x0=u+dx*a,x1=u+dx*b,z0=v+dz*c,z1=v+dz*d
+        joints.push(['Naad',Math.min(x0,x1),Math.max(x0,x1),Math.min(z0,z1),Math.max(z0,z1),.04,.047])
+      }
+      strip(w,cut,.003,cut)
+      strip(.003,w,w,cut)
     }
     paving.push(tile)
   }
@@ -93,25 +100,24 @@ export function design(L,stepChoice=0){
   return {
     pergola:{parts:pergola,posts,x:a,z:0,width:b-a,depth:d,height:head+.14,clear:head-.05,
       valid:head+.19<L.H&&a>=L.greyEnd&&b>=L.end&&b-.071<=L.gx1&&d<=L.gz1},
-    shelter:{parts:shelter,posts:corners,paving,joints,steps,cutouts,...route,gap,pathX,x:left,z:front,width:3,depth:3,height:h+.275,clear:h-.05,
+    shelter:{sideGap:sideFence-right,rearGap:rearFence-back,parts:shelter,posts:corners,paving,joints,steps,cutouts,...route,gap,pathX,x:left,z:front,width:3,depth:3,height:h+.275,clear:h-.05,
       valid:left>=L.px1&&front>=L.gz}
   }
 }
 
-// Square through-hole. The same four top faces, underside and inner and outer
-// walls are used in Blender and Three.js. Winding is for [x,height,z] coordinates.
-function ring([,x,x1,z,z1,y,y1],u,v,r){
-  const vertices=[],faces=[]
-  for(const h of [y,y1]){
-    for(const [a,b,c,d] of [[x,x1,z,z1],[u-r,u+r,v-r,v+r]]){
-      vertices.push([a,d,h],[b,d,h],[b,c,h],[a,c,h])
-    }
+// Extrude one L-shaped polygon. Split each cap from the inside corner
+// to the opposite corner so both renderers use the same two convex quads.
+function notch([,x,x1,z,z1,y,y1],u,v,dx,dz,cut){
+  const a=dx>0?x:x1,b=dx>0?x1:x,c=dz>0?z:z1,d=dz>0?z1:z
+  const i=u+dx*cut,j=v+dz*cut
+  const outline=[[i,c],[i,j],[a,j],[a,d],[b,d],[b,c]]
+  const vertices=[y,y1].flatMap(h=>outline.map(([x,z])=>[x,z,h]))
+  const faces=[[7,8,9,10],[7,10,11,6],[4,3,2,1],[0,5,4,1]]
+  for(let k=0;k<6;k++){
+    const next=(k+1)%6
+    faces.push([k,next,next+6,k+6])
   }
-  for(let i=0;i<4;i++){
-    const j=(i+1)%4
-    faces.push([8+i,8+j,12+j,12+i],[i,4+i,4+j,j],
-      [i,j,8+j,8+i],[4+i,12+i,12+j,4+j])
-  }
+  if(dx!==dz)for(const face of faces)face.reverse()
   return {vertices,faces}
 }
 

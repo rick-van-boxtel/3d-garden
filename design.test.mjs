@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {design} from './design.mjs'
 import {layout} from './measurements.mjs'
 import {designLayer} from './design-layer.mjs'
+import {cornerDetail} from './corner.mjs'
 import {Group,Box3,Mesh,BufferGeometry,Float32BufferAttribute,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {leafFraction} from './vines.mjs'
 
@@ -28,12 +29,14 @@ test('Dak blijft 3 × 3 m in de grashoek bij gewijzigde tuindiepte',()=>{
   for(const depth of [7.6,8.44,9.1]){
     const L=layout(base,{depth}), {shelter:s}=design(L)
     assert.ok(s.valid)
-    near(s.z+s.depth,depth-.15)
-    near(s.x+s.width,L.X-.15)
+    near(s.z+s.depth,depth-.10)
+    near(s.x+s.width,L.X-.10)
+    near(s.sideGap,.05)
+    near(s.rearGap,.05)
     near(s.width,3)
     near(s.depth,3)
     assert.ok(s.x>L.px1&&s.z>L.gz)
-    if(depth===8.44)near(s.z-L.tz1,2.21)
+    if(depth===8.44)near(s.z-L.tz1,2.26)
   }
   assert.equal(design(layout(base,{lawnD:2.9})).shelter.valid,false)
 })
@@ -61,8 +64,10 @@ test('De twee dichte schuttingwanden sluiten aan op de tegelvloer en de ligger',
   const {shelter:s}=design(base)
   const walls=s.parts.filter(([name,,,,,y,top])=>name==='Voet'&&y===.05&&top===s.clear+.05)
   assert.equal(walls.length,2)
-  near(walls[0][2]-walls[0][1],2.62)
-  near(walls[1][4]-walls[1][3],2.62)
+  near(walls[0][2]-walls[0][1],2.76)
+  near(walls[1][4]-walls[1][3],2.76)
+  near(walls[0][4],s.z+3)
+  near(walls[1][2],s.x+3)
   assert.equal(s.paving.length,25)
   for(const [name,x,x1,z,z1,,y] of s.paving){
     assert.ok(name.startsWith('Keramiek'))
@@ -75,10 +80,10 @@ test('De staptegels sluiten aan op de deur en volgen de beschikbare ruimte',()=>
   for(const depth of [7.6,8.44,9.7]){
     const L=layout(base,{depth}),{shelter:s,pergola:p}=design(L)
     if(depth===8.44){
-      near(s.z-p.depth,1.79)
-      near(s.gap,2.1)
+      near(s.z-p.depth,1.84)
+      near(s.gap,2.15)
       near(s.joint,.25)
-      near(s.margin,.20)
+      near(s.margin,.225)
       near(s.pitch,.65)
       assert.equal(s.steps.length,3)
     }
@@ -113,19 +118,46 @@ test('Alle zes staanders gaan door de grond en de vloer is eromheen gesneden',()
   const hit=(x,z)=>new Raycaster(new Vector3(x,1,z),new Vector3(0,-1,0)).intersectObjects(floor)[0]
   for(const [x,z] of s.posts){
     assert.equal(hit(x,z),undefined)
-    for(const sign of [-1,1]){
-      near(hit(x+sign*.065,z).point.y,.047)
-      near(hit(x,z+sign*.08).point.y,.05)
+    const dx=x<s.x+1.5?1:-1,dz=z<s.z+1.5?1:-1
+    near(x-dx*.06,dx===1?s.x:s.x+3)
+    near(z-dz*.06,dz===1?s.z:s.z+3)
+    for(const [a,b] of [[dx,0],[0,dz]]){
+      assert.equal(hit(x-a*.065,z-b*.065),undefined)
+      near(hit(x+a*.064,z+b*.064).point.y,.047)
+      near(hit(x+a*.08,z+b*.08).point.y,.05)
     }
+    near(hit(x+dx*.17,z+dz*.10).point.y,.05)
   }
+})
+test('De L-vormige hoektegels blijven binnen het vlak van de palen, ook bij een kleiner gazon',()=>{
+  const s=design(layout(base,{lawnW:5.95,lawnD:5})).shelter
+  assert.ok(s.sideGap>.05&&s.rearGap>.05)
+  near(s.sideGap,base.X-base.post/2-(s.x+3))
+  near(s.rearGap,base.D-base.post/2-(s.z+3))
+  for(const [,x,x1,z,z1,,,cut] of [...s.paving,...s.joints]){
+    assert.ok(x>=s.x-1e-8&&x1<=s.x+3+1e-8&&z>=s.z-1e-8&&z1<=s.z+3+1e-8)
+    if(!cut)continue
+    const outline=cut.vertices.slice(0,6)
+    const area=outline.reduce((sum,[a,b],i)=>{
+      const [c,d]=outline[(i+1)%6]
+      return sum+(a*d-b*c)/2
+    },0)
+    near(Math.abs(area),.594**2-.125**2)
+  }
+})
+test('Het hoekdetail toont de twee afstanden tot de binnenkant van de schuttingpaal',()=>{
+  const cm=n=>Math.round(n*100)+' cm'
+  const detail=edits=>cornerDetail(design(layout(base,edits)).shelter,base.post,cm)
+  assert.match(detail({}),/5 cm vrij rechts en 5 cm achter/)
+  assert.match(detail({lawnW:5.95,lawnD:5}),/23 cm vrij rechts en 20 cm achter/)
 })
 test('Twee tegels met gelijke stroken gras geven een langere stap',()=>{
   const s=design(base,2).shelter
   assert.equal(s.steps.length,2)
   assert.equal(s.cutouts.length,3)
-  near(s.pitch,2.50/3)
+  near(s.pitch,.85)
   near(s.margin,s.joint)
-  near(s.margin,1.30/3)
+  near(s.margin,.45)
   const short=design(layout(base,{depth:7.6}),3).shelter
   assert.ok(short.steps.length<3)
 })
