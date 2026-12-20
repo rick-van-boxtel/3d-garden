@@ -1,3 +1,4 @@
+import {vines} from './vines.mjs'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
@@ -5,8 +6,20 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 export function designLayer(model){
   const root=new T.Group()
   let map=null
-  model.traverse(o=>{if(o.isMesh&&o.material.name.startsWith('Hout'))map=o.material.map})
+  const blades=[]
+  let masked=false,cutouts,canopy
+  const tileMaterials={}
+  model.traverse(o=>{
+    if(!o.isMesh)return
+    const {name}=o.material
+    if(name.startsWith('Hout'))map=o.material.map
+    if(name.startsWith('Spriet'))blades.push({geometry:o.geometry,original:o.geometry.index.array.slice()})
+    if(name.startsWith('Keramiek')||name==='Voeg')tileMaterials[name]=o.material
+  })
   const materials={
+    ...tileMaterials,
+    Tak:new T.MeshStandardMaterial({color:0x59402a,roughness:.89}),
+    Loof:new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.84}),
     Frame:new T.MeshStandardMaterial({color:0x303433,metalness:.38,roughness:.38}),
     Voet:new T.MeshStandardMaterial({color:0x1c2122,metalness:.48,roughness:.42}),
     Dakvlak:new T.MeshStandardMaterial({color:0x424442,roughness:.85})
@@ -18,9 +31,12 @@ export function designLayer(model){
   function rebuild(items){
     root.traverse(o=>o.geometry?.dispose())
     root.clear()
-    for(const [key,{parts}] of Object.entries(items)){
+    if(masked)trimGrass(blades,null)
+    masked=false
+    cutouts=items.shelter.cutouts
+    for(const [key,{parts,paving=[],steps=[]}] of Object.entries(items)){
       const batches=new Map()
-      for(const [finish,x,x1,z,z1,y,y1] of parts){
+      for(const [finish,x,x1,z,z1,y,y1] of [...parts,...paving,...steps]){
         const g=new T.BoxGeometry(x1-x,y1-y,z1-z)
         const {uv,position:p,normal:n}=g.attributes
         for(let i=0;i<uv.count;i++){
@@ -29,16 +45,106 @@ export function designLayer(model){
           uv.setXY(i,u/1.7+x,v/1.7+z)
         }
         g.translate((x+x1)/2,(y+y1)/2,(z+z1)/2)
-        if(!batches.has(finish))batches.set(finish,[])
-        batches.get(finish).push(g)
+        const roof=y>=items[key].clear+.05-.001
+        const batch=finish+(roof?'-roof':'')
+        if(!batches.has(batch))batches.set(batch,{finish,roof,boxes:[]})
+        batches.get(batch).boxes.push(g)
       }
-      for(const [name,boxes] of batches){
-        const mesh=new T.Mesh(mergeGeometries(boxes),materials[name])
+      for(const {finish,roof,boxes} of batches.values()){
+        const mesh=new T.Mesh(mergeGeometries(boxes),materials[finish])
         mesh.castShadow=mesh.receiveShadow=true
         mesh.userData.design=key
+        mesh.userData.roof=roof
+        mesh.userData.stone=finish.startsWith("Keramiek")||finish==="Voeg"
         root.add(mesh)
       }
     }
+    const [wood,leaves]=trainedVine(items.pergola,materials)
+    root.add(wood,leaves)
+    canopy=leaves.geometry
   }
-  return {root,rebuild}
+  function display(pergola,shelter,leafAmount,cutaway=false){
+    for(const part of root.children){
+      const {design,roof,vine}=part.userData
+      part.visible=(design==='pergola'?pergola:shelter)&&!(cutaway&&(roof||vine))
+    }
+    canopy.setDrawRange(0,36*Math.round(canopy.index.count/36*leafAmount))
+    if(masked!==shelter){
+      trimGrass(blades,shelter?cutouts:null)
+      masked=shelter
+    }
+  }
+  return {root,rebuild,display}
+}
+
+// Mesh batches use the garden's [x,z,height] frame, converted to Three Y-up.
+function trainedVine(pergola,materials){
+  const {stems,leaves}=vines(pergola)
+  const branches=[],foliage=[],colors=[],faces=[]
+  const palette=['36552a','507334','608239','759742','466c34','8dac46','314d28'].map(hex=>new T.Color('#'+hex))
+  const v=([x,z,h])=>new T.Vector3(x,h,z)
+  for(const [a,b,r] of stems){
+    const from=v(a),to=v(b),axis=to.clone().sub(from).normalize()
+    const first=branches.length/3
+    const u=new T.Vector3(1,0,0)
+    if(Math.abs(axis.x)>.9)u.set(0,0,1)
+    u.cross(axis).normalize().multiplyScalar(r)
+    const w=axis.clone().cross(u)
+    for(const p of [from,to]){
+      for(let i=0;i<6;i++){
+        const angle=i*Math.PI/3
+        branches.push(...p.clone().addScaledVector(u,Math.cos(angle)).addScaledVector(w,Math.sin(angle)).toArray())
+      }
+    }
+    for(let i=0;i<6;i++){
+      const j=first+i,k=first+(i+1)%6
+      faces.push(j,k,k+6,j,k+6,j+6)
+    }
+  }
+  const wood=new T.BufferGeometry()
+  wood.setAttribute('position',new T.Float32BufferAttribute(branches,3))
+  wood.setIndex(faces)
+  wood.computeVertexNormals()
+  const canopy=new T.BufferGeometry(),indices=[]
+  // Random growth order lets us draw part of the same canopy in spring/autumn.
+  for(const [tone,,points] of leaves.sort((a,b)=>a[1]-b[1])){
+    const start=foliage.length/3
+    for(const [x,z,y] of points){
+      foliage.push(x,y,z)
+      colors.push(...palette[tone].toArray())
+    }
+    for(let i=0;i<12;i++)indices.push(start,start+i+1,start+(i+1)%12+1)
+  }
+  canopy.setAttribute('position',new T.Float32BufferAttribute(foliage,3))
+  canopy.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  canopy.setIndex(indices)
+  canopy.computeVertexNormals()
+  const meshes=[new T.Mesh(wood,materials.Tak),new T.Mesh(canopy,materials.Loof)]
+  for(const mesh of meshes){
+    mesh.castShadow=mesh.receiveShadow=true
+    mesh.userData.design='pergola'
+    mesh.userData.vine=true
+  }
+  return meshes
+}
+
+// Restore the untouched lawn when switching back to the existing situation.
+// Only blade triangles are omitted. No change to the original GLB or measurements.
+function trimGrass(blades,cutouts){
+  for(const {geometry,original} of blades){
+    const p=geometry.getAttribute('position'),index=geometry.index
+    if(!cutouts){
+      index.array.set(original)
+      geometry.setDrawRange(0,original.length)
+    }else{
+      let end=0
+      for(let i=0;i<original.length;i+=3){
+        const x=p.getX(original[i]),z=p.getZ(original[i])
+        if(cutouts.some(([a,b,c,d])=>x>a-.016&&x<b+.016&&z>c-.016&&z<d+.016))continue
+        for(let j=0;j<3;j++)index.array[end++]=original[i+j]
+      }
+      geometry.setDrawRange(0,end)
+    }
+    index.needsUpdate=true
+  }
 }

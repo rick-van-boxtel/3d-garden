@@ -15,12 +15,14 @@ Open het losse bestand **Tuin-33.html** in een recente desktopbrowser. Dit besta
 
 Open **Ontwerp** of gebruik de link met `/#ontwerp`. Het ontwerp gebruikt dezelfde tuingeometrie als de bestaande situatie. Zet beide bouwwerken afzonderlijk aan of uit, bekijk de maatlabels in de plattegrond of kies **Bekijk schaduw**. Met **Bekijken** ga je terug naar de bestaande situatie. Inmeten gebeurt in de bestaande situatie.
 
-- De pergola volgt de verlengde rand van het pad en het uiteinde van het lichte terras aan de schuttingzijde. Met de oorspronkelijke maten is dat 5,78 × 3,08 m vanaf de gevel, inclusief de grindstrook. De voetplaten staan op de tegels vóór de goot. De vrije hoogte is voorlopig 2,58 m.
-- De overkapping staat in de hoek van het gazon bij de achter- en zijschutting. Het dak meet 3 × 3 m aan de buitenkant en de vrije hoogte is 2,30 m. Bij de basismaten ligt de dakrand ongeveer 10 cm van de binnenkant van beide schuttingen. Dan blijft er circa 2,21 m tussen de daken. De viewer verbergt een bouwwerk als het buiten de aangepaste maten valt.
-- Schakelaars en de zonnestand werken op het interactieve model. De drie ontwerpbeelden tonen de oorspronkelijke maten met beide bouwwerken. Exporteer het beeld als PNG. De GLB en JSON blijven respectievelijk de bestaande tuin en de metingen bevatten.
+- De pergola volgt het pad en de zijrand van het terras. Met de oorspronkelijke maten is dat 5,78 × 3,50 m vanaf de gevel. De hartlijn van de twee voorste staanders ligt 20 cm in het gras, vrij van tegels, goot en opsluitrand. De vrije hoogte is voorlopig 2,58 m.
+- In de 3D-weergave wissel je met **Zomer** en **Winter** tussen een volgroeid bladerdek en kale ranken bij dezelfde belichting. In **Zon** volgt de bladdichtheid de datum, met een geleidelijke overgang in het voor- en najaar. Dit is een illustratie van een bladverliezende klimplant. Soort, leeftijd en snoei zijn nog niet gekozen.
+- De overkapping heeft twee gesloten houten wanden langs de schuttingen. Dak en tegelvloer meten elk 3 × 3 m. De vloer gebruikt 5 × 5 tegels van 60 × 60 cm. De vrije hoogte is 2,30 m. Bij de basismaten ligt de dakrand ongeveer 10 cm van de binnenkant van beide schuttingen. Dan blijft er circa 1,79 m tussen de daken.
+- Vanaf de grasrand is er circa 2,10 m tot de tegelvloer. Daar liggen drie staptegels van 60 × 40 cm in het verlengde van de tuindeur. De grasstroken zijn circa 22,5 cm breed. Aantal en ruimte volgen de ingevoerde maten. In de plattegrond zijn de daken weggelaten en de buitenranden gestippeld. In de zonstudie blijven ze schaduw werpen.
+- De vier ontwerpbeelden tonen de oorspronkelijke maten met beide bouwwerken. Exporteer het beeld als PNG. De GLB en JSON blijven respectievelijk de bestaande tuin en de metingen bevatten.
 - De overspanningen, profielen, gevelbevestiging, fundering en afwatering zijn schematisch. Voor uitvoering is technische uitwerking nodig.
 
-`design.mjs` levert de geometrie voor Three.js en Blender. Render de ontwerpbeelden met Node.js op het zoekpad via `blender -b -P model/build.py -- 1480 16 schets pergola overkapping concept dense render` en voer daarna `python model/finish.py schets pergola overkapping` uit. Met `woning concept dense render save saveonly` na de twee getallen maak je een apart Blender-bestand.
+`design.mjs` en `vines.mjs` leveren de geometrie voor Three.js en Blender. Render de ontwerpbeelden met Node.js op het zoekpad via `blender -b -P model/build.py -- 1480 16 schets pergola winter overkapping concept dense render` en voer daarna `python model/finish.py schets pergola winter overkapping` uit. Met `woning concept dense render save saveonly` na de twee getallen maak je een apart Blender-bestand.
 
 ## Zonstudie · v2.4
 

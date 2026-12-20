@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {createElement, ChevronLeft, ChevronRight, RotateCw, Orbit, Images, Undo2, Check, Pencil, ArrowRight, Upload, ClipboardList, RotateCcw, Box, Grid3x3, Ruler, RulerDimensionLine, PanelsTopLeft, Sun, Layers, Download, ChevronDown, Plus, Minus, Scan, Maximize2, CircleHelp, X, Image as ImageIcon, FileBox, FileDown} from 'lucide'
 import {daylight,direction,timeText} from './solar.mjs'
 import {hiddenHouse,surroundings} from './sun-shadows.mjs'
+import {leafFraction} from './vines.mjs'
 import {design} from './design.mjs'
 import {designLayer} from './design-layer.mjs'
 import base from './layout.json'
@@ -84,6 +85,7 @@ const groups={
   boundary:['Erfgrenzen','boven']
 }
 let group='',previousView='overzicht'
+let summer=true
 let sketch=design(L), structures, choice={pergola:false,shelter:false}
 const included=id=>choice[id]&&sketch[id].valid
 const hasDesign=()=>Object.keys(sketch).some(included)
@@ -159,9 +161,9 @@ async function loadModel(){
   })
   model=root
   structures=designLayer(root)
+  if(edited())reshape()
   structures.rebuild(sketch)
   scene.add(structures.root)
-  if(edited())reshape()
   houseShadow=hiddenHouse(root)
   scene.add(root,houseShadow)
   updateLayers()
@@ -187,7 +189,7 @@ function reshape(){
   })
 }
 function updateLayers(){
-  for(const part of structures?.root.children||[])part.visible=!group&&included(part.userData.design)
+  structures?.display(!group&&included('pergola'),!group&&included('shelter'),solar?leafFraction(date):Number(summer),plan&&!solar)
   if(houseShadow)houseShadow.visible=solar&&!enabled.Woning
   context.group.visible=solar&&neighbors
   context.moveFence(L.D)
@@ -205,7 +207,6 @@ function go(name,category=''){
   if(category||!['sun','design'].includes(openPanel))close()
   stopMeasure()
   group=category
-  sync()
   main.classList.toggle('grouped',!!group)
   $('groups').hidden=!group
   $('gallery').hidden=!!group
@@ -215,6 +216,7 @@ function go(name,category=''){
   }
   view=name
   plan=name==='boven'
+  sync()
   $('turnLeft').hidden=$('turnRight').hidden=plan||!!group
   ortho=plan||group==='facade'||name==='overzicht'||name==='woning'
   if(!plan&&!group)lastView=name
@@ -310,7 +312,7 @@ function paint(){
   }
   const sketchRender= !group&&view==='overzicht'&&included('pergola')&&included('shelter')
   const dynamicDesign=!group&&hasDesign()&&!sketchRender
-  const imageName=sketchRender?'schets':view
+  const imageName=sketchRender?(summer?'schets':'winter'):view
   if(still.getAttribute('src')!==renderURL(imageName))still.src=renderURL(imageName)
   still.alt=sketchRender?'Tuin met open pergola en overkapping':names[view]|| (plan?'Plattegrond':'Achtergevel')
   live=!!model&&(dynamicDesign||edited()||(!group&&((changed&&!aligned)||solar||custom)))&&!modelError
@@ -385,12 +387,15 @@ function overlay(){
     if(plan&&!solar&&dimensions){
       for(const [id,{x,z,width,depth}] of Object.entries(sketch)){
         if(!included(id))continue
+        const [u,v]=xy(x,z),[r,b]=xy(x+width,z+depth)
+        html+=`<rect x="${u}" y="${v}" width="${r-u}" height="${b-v}" stroke="#184c39" fill="none" stroke-dasharray="5 3" stroke-width="1.5"/>`
         const title=fmt(width)+' × '+fmt(depth)+' m'
         dim(xy(x,z+depth/2),xy(x+width,z+depth/2),title,true)
       }
       if(included('shelter')){
         const {x,z}=sketch.shelter
-        dim(xy(x+1.5,L.tz1),xy(x+1.5,z),'≈ '+metres(z-L.tz1))
+        const start=included('pergola')?sketch.pergola.depth:L.gz
+        if(z-start>.7)dim(xy(x+2.25,start),xy(x+2.25,z),'≈ '+metres(z-start))
       }
     }
   }else if(!solar&&ortho&&dimensions&&!measuring&&view!=='woning'){
@@ -668,7 +673,21 @@ function sync(){
   $('sizes').classList.toggle('selected',!!measuringMode)
   $('photos').classList.toggle('selected',openPanel==='photos')
   $('design').classList.toggle('selected',!solar&&!measuringMode&&openPanel!=='photos'&&(openPanel==='design'||hasDesign()))
-  if(openPanel==='design'&&$('compare'))$('compare').textContent=hasDesign()?'Toon bestaand':'Toon ontwerp'
+  if(openPanel==='design'&&$('compare')){
+    $('compare').textContent=hasDesign()?'Toon bestaand':'Toon ontwerp'
+    const {gap,steps,joint,z}=sketch.shelter
+    $('spacing').textContent=included('shelter')&&included('pergola')?
+      `≈ ${metres(z-sketch.pergola.depth)} tussen de dakranden · ≈ ${metres(gap)} gras`:''
+    $('stones').textContent=steps.length?
+      `${steps.length} ${steps.length===1?'staptegel':'staptegels'} van 60 × 40 cm. Tussenruimte ≈ ${fmt(100*joint,1)} cm gras.`:
+      'Te weinig gras voor een losse staptegel.'
+    $('growth').hidden=plan
+    for(const button of $('growth').children){
+      button.disabled=!included('pergola')
+      button.setAttribute('aria-pressed',String((button.id==='summer')===summer))
+    }
+  }
+  if($('foliage'))$('foliage').hidden=!included('pergola')
   $('undo').disabled=!history.length
   $('status').textContent=hasDesign()&&!group?'Schetsontwerp':edited()?'Eigen maten':'Bestaande situatie'
   $('status').title=local?'Metingen op dit apparaat':'Lokale opslag niet beschikbaar'
@@ -722,7 +741,7 @@ $('import').onchange=async e=>{
 }
 on('undo',()=>{if(history.length)commit(history.pop(),false)})
 on('browse',()=>{clearDesign();exitSun();if(group)leaveGroup();else{close();stopMeasure()}})
-const conceptImages={schets:'Samen',pergola:'Pergola',overkapping:'Overkapping'}
+const conceptImages={schets:'Zomer',winter:'Winter',pergola:'Pergola',overkapping:'Overkapping'}
 function switches(){
   return Object.entries(sketch).map(([id,item])=>{
     const title=id==='shelter'?'Overkapping':'Pergola'
@@ -756,17 +775,22 @@ function showDesign(){
   if(!plan&&view!=='overzicht')go('overzicht')
   panel('design','Tuinontwerp',`
     <div class="structures">${switches()}</div>
+    <div id="growth" role="group" aria-label="Klimplanten">
+      <button id="summer">Zomer · vol blad</button><button id="winter">Winter · kale ranken</button>
+    </div>
+    <div id="spacing"></div>
     <div class="designActions">
       <button id="compare">Bestaand</button>
       <button id="shade"><i data-icon="Sun"></i>Bekijk schaduw</button>
     </div>
     <h3>Ontwerpbeelden</h3>
     <div class="stills concepts">${miniatures(conceptImages)}</div>
-    <p>Deze drie renders tonen beide bouwwerken met de oorspronkelijke tuinmaten.</p>
-    <h3>Open pergola</h3>
-    <p>Vanaf de achterpui tot de buitenrand van de tegels, inclusief 8 cm grind. De staanders houden het pad en de goot vrij. Open houten liggers laten licht door.</p>
-    <h3>Overkapping van 9 m²</h3>
-    <p>Vrijstaand in de grashoek, met een dicht dak en houten latten langs de schuttingen. De vloer blijft gras. De buitenmaat van het dak is 3 × 3 m.</p>
+    <h3>Verbinding door het gras</h3>
+    <p id="stones"></p>
+    <p>Onder de overkapping liggen 25 tegels van 60 × 60 cm. De twee wanden aan de schuttingzijde zijn volledig gesloten.</p>
+    <h3>Bladverliezende klimplanten</h3>
+    <p>De staanders staan met hun hart 20 cm in het gras. Twee klimplanten groeien erlangs over de liggers. De beelden tonen een volgroeid voorbeeld bij gelijk licht. Kies Zon om de lichtinval per datum te bekijken.</p>
+    <p>Op de plattegrond zie je de vloer en de palen. De stippellijn markeert de dakrand. De vier renders gebruiken de oorspronkelijke tuinmaten.</p>
     <p class="sunInfo">Schetsontwerp. Hoogtes en afstanden tot de schutting zijn voorlopig. Bevestiging, draagkracht en afwatering zijn nog niet uitgewerkt.</p>`,true)
   bindSwitches()
   bindPhotos()
@@ -778,7 +802,13 @@ function showDesign(){
     sync()
     draw()
   })
-  on('shade',showSun)
+  for(const id of ['summer','winter'])on(id,()=>{
+    summer=id==='summer'
+    updateLayers()
+    sync()
+    draw()
+  })
+  on('shade',()=>showSun(date.slice(0,5)+(summer?'06-21':'12-21')))
   updateLayers()
   sync()
   draw()
@@ -985,6 +1015,8 @@ function changeDay(next){
     return [5*i,84-Math.max(0,day.position(t).altitude)*1.13]
   })
   $('sunArc').setAttribute('d','M'+points.join(' L'))
+  updateLayers()
+  $('foliage').textContent=leafFraction(date)===0?'Kale ranken':leafFraction(date)===1?'Vol blad':'Gedeeltelijk blad'
   updateSun()
 }
 function exitSun(){
@@ -1003,7 +1035,7 @@ function exitSun(){
   sync()
   draw()
 }
-function showSun(){
+function showSun(startDate=date){
   if(group)leaveGroup()
   stopMeasure()
   if(!solar)go(view==='overzicht'?'boven':view)
@@ -1024,12 +1056,13 @@ function showSun(){
     <div class="dayEnds"><span>Op <b id="rise"></b></span><span id="alt"></span><span>Onder <b id="set"></b></span></div>
     <label class="row">Schaduw van buren <small>geschat</small><input type="checkbox" id="neighbors" ${neighbors?'checked':''}></label>
     <div class="structures">${switches()}</div>
+    <p id="foliage"></p>
     <details id="settings"><summary>Tuinrichting <b id="orientation"></b></summary>
       <p>Ga bij de achterpui staan. Richt je telefoon recht de tuin in, parallel aan het pad. Lees de kompasrichting af, liefst op afstand van metaal.</p>
       <label class="row">Graden vanaf noord <input id="bearing" type="number" inputmode="numeric" min="0" max="359" step="1" value="${bearing}"></label>
       <button id="estimateBearing">Herstel schatting van ${estimatedBearing}°</button>
     </details>
-    <p class="sunInfo">Nederlandse tijd · helder weer. De woning en schuttingen tellen ook in de plattegrond mee. De tuinrichting is afgeleid uit fotoschaduwen. De berging en omliggende huizen zijn benaderingen. Bomen buiten de tuin ontbreken.</p>
+    <p class="sunInfo">De bladgroei is een seizoensindicatie. Nederlandse tijd · helder weer. De woning en schuttingen tellen ook in de plattegrond mee. De tuinrichting is afgeleid uit fotoschaduwen. De berging en omliggende huizen zijn benaderingen. Bomen buiten de tuin ontbreken.</p>
     <button class="primary" id="resetLight">Terug naar renderlicht</button>`,true))return
   solar=true
   bindSwitches()
@@ -1060,10 +1093,10 @@ function showSun(){
   }
   on('estimateBearing',()=>setBearing(null))
   on('resetLight',()=>{exitSun();go(view)})
-  changeDay(date)
+  changeDay(startDate)
 }
-on('sun',showSun)
-on('clock',showSun)
+on('sun',()=>showSun())
+on('clock',()=>showSun())
 on('compass',()=>{
   if(openPanel!=='sun')showSun()
   $('settings').open=true

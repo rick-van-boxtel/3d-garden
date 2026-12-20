@@ -4,20 +4,22 @@ import {readFileSync} from 'node:fs'
 import {design} from './design.mjs'
 import {layout} from './measurements.mjs'
 import {designLayer} from './design-layer.mjs'
-import {Group,Box3} from 'three'
+import {Group,Box3,Mesh,BufferGeometry,Float32BufferAttribute,MeshBasicMaterial} from 'three'
+import {leafFraction} from './vines.mjs'
 
 const base=JSON.parse(readFileSync('layout.json'))
 const near=(a,b)=>assert.ok(Math.abs(a-b)<.00001)
-test('Pergola volgt pui en tegelrand en laat pad, goot en regenpijp vrij',()=>{
+test('Pergola staat in het gras en laat pad, goot en regenpijp vrij',()=>{
   const {pergola:p}=design(base)
   assert.ok(p.valid)
   near(p.width,5.78)
-  near(p.depth,3.08)
+  near(p.depth,3.50)
+  for(const [,z] of p.posts)near(z-base.gz,.20)
   near(p.x,base.px1)
   near(p.x+p.width,base.tx1)
   for(const [,x,x1,z,z1,y,y1] of p.parts){
-    assert.ok(x>=base.px1&&x1<=base.tx1&&z1<=base.tz1)
-    if(y<base.doorTop)assert.ok(z>base.tz1-.25&&z1<base.tz1)
+    assert.ok(x>=base.px1&&x1<=base.tx1&&z1<=p.depth)
+    if(y<base.doorTop)assert.ok(z>base.gz&&z1<base.gz+.3)
     if(z<.105)assert.ok(x1<base.pipe-.045||x>base.pipe+.045)
     assert.ok(y1<base.H)
   }
@@ -42,7 +44,7 @@ test('De interactieve geometrie volgt de buitenmaten na opnieuw opbouwen',()=>{
     layer.rebuild(sketch)
     for(const [id,item] of Object.entries(sketch)){
       const bounds=new Box3()
-      for(const child of layer.root.children.filter(o=>o.userData.design===id)){
+      for(const child of layer.root.children.filter(o=>o.userData.design===id&&!o.userData.vine&&!o.userData.stone)){
         assert.ok(child.castShadow&&child.receiveShadow)
         bounds.expandByObject(child)
       }
@@ -53,4 +55,79 @@ test('De interactieve geometrie volgt de buitenmaten na opnieuw opbouwen',()=>{
       near(bounds.max.y,item.height+.05)
     }
   }
+})
+
+test('De twee dichte schuttingwanden sluiten aan op de tegelvloer en de ligger',()=>{
+  const {shelter:s}=design(base)
+  const walls=s.parts.filter(([name,,,,,y,top])=>name==='Voet'&&y===.05&&top===s.clear+.05)
+  assert.equal(walls.length,2)
+  near(walls[0][2]-walls[0][1],2.62)
+  near(walls[1][4]-walls[1][3],2.62)
+  assert.equal(s.paving.length,26)
+  near(s.paving[0][2]-s.paving[0][1],3)
+  near(s.paving[0][4]-s.paving[0][3],3)
+  for(const [name,x,x1,z,z1,,y] of s.paving.slice(1)){
+    assert.ok(name.startsWith('Keramiek'))
+    near(x1-x,.594)
+    near(z1-z,.594)
+    near(y,.05)
+  }
+})
+test('De staptegels sluiten aan op de deur en volgen de beschikbare ruimte',()=>{
+  for(const depth of [7.6,8.44,9.7]){
+    const L=layout(base,{depth}),{shelter:s,pergola:p}=design(L)
+    if(depth===8.44){
+      near(s.z-p.depth,1.79)
+      near(s.gap,2.1)
+      near(s.joint,.225)
+      assert.equal(s.steps.length,3)
+    }
+    let previous=L.gz
+    for(const [,x,x1,z,z1] of s.steps){
+      near(z-previous,s.joint)
+      near(x1-x,.6)
+      near((x+x1)/2,(L.fixed+L.middle)/2)
+      near(z1-z,.4)
+      assert.ok(x>s.x+.19&&x1<s.x+2.81&&z>L.gz&&z1<s.z)
+      previous=z1
+    }
+    near(s.z-previous,s.joint)
+  }
+})
+test('In de plattegrond blijven de tegels zichtbaar, in de winter alleen kale ranken',()=>{
+  const layer=designLayer(new Group())
+  layer.rebuild(design(base))
+  const meshes=layer.root.children, leaves=meshes.find(o=>o.material.vertexColors)
+  layer.display(true,true,1,true)
+  assert.ok(meshes.every(o=>o.visible===!(o.userData.roof||o.userData.vine)))
+  layer.display(true,true,1)
+  assert.ok(meshes.every(o=>o.visible))
+  assert.equal(leaves.geometry.drawRange.count,leaves.geometry.index.count)
+  layer.display(true,true,0)
+  assert.equal(leaves.geometry.drawRange.count,0)
+  assert.ok(meshes.some(o=>o.userData.vine&&o.visible&&o!==leaves))
+})
+
+test('Volle zomer, kale winter en geleidelijke bladwissel',()=>{
+  for(const date of ['2026-01-01','2026-12-21'])near(leafFraction(date),0)
+  for(const date of ['2026-06-21','2026-09-25'])near(leafFraction(date),1)
+  for(const date of ['2026-05-01','2026-10-25']){
+    assert.ok(leafFraction(date)>0&&leafFraction(date)<1)
+  }
+})
+test('Gras onder de staptegels en vloer verdwijnt en kan weer terug',()=>{
+  const scene=new Group(),g=new BufferGeometry(),s=design(base).shelter
+  const blade=(x,z)=>[x,.046,z,x+.003,.046,z,x,.075,z]
+  g.setAttribute('position',new Float32BufferAttribute([
+    ...blade(s.pathX,s.steps[0][3]+.15),...blade(4,4),...blade(s.x+1,s.z+1)
+  ],3))
+  g.setIndex([0,1,2,3,4,5,6,7,8])
+  scene.add(new Mesh(g,new MeshBasicMaterial({name:'Spriet0'})))
+  const layer=designLayer(scene)
+  layer.rebuild(design(base))
+  layer.display(true,true,1)
+  assert.equal(g.drawRange.count,3)
+  assert.deepEqual([...g.index.array.slice(0,3)],[3,4,5])
+  layer.display(true,false,1)
+  assert.deepEqual([...g.index.array],[0,1,2,3,4,5,6,7,8])
 })

@@ -442,9 +442,14 @@ for i in range(24):
                     [(0,1,6),(1,2,3,6),(3,4,5,6),(5,0,6)],uv=False)
             x,z,h0=x1,z1,h
 flush()
+args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+if 'concept' in args:
+    exec((root/'model/concept.py').read_text())
 def turf(count):
     for i in range(count):
         x,z=r(px1,gx1),r(gz,gz1)
+        if 'concept' in args and any(a-.016<x<b+.016 and c-.016<z<d+.016 for a,b,c,d in concept['shelter']['cutouts']):
+            continue
         a=r(0,pi*2)
         drift=sin(x*4+z*.8)+cos(z*2.7-x)
         h=r(.014,.036)+.003*drift
@@ -454,7 +459,6 @@ def turf(count):
     flush()
 layer='Gazon'
 turf(15500)
-args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 if 'export' in args:
     bpy.ops.export_scene.gltf(filepath=str(root/'garden.glb'),export_apply=True,export_yup=True,export_extras=True)
     exec((root/'model/materials.py').read_text())
