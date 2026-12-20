@@ -1,3 +1,4 @@
+import {finishes,styledParts,diningSet,loungeSet,accents} from './furniture.mjs'
 import {vines} from './vines.mjs'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -18,6 +19,7 @@ export function designLayer(model){
   })
   const materials={
     ...tileMaterials,
+    ...Object.fromEntries(Object.entries(finishes).map(([k,hex])=>[k,new T.MeshStandardMaterial({color:'#'+hex,roughness:.72})])),
     Naad:new T.MeshStandardMaterial({color:0x514940,roughness:.94}),
     Tak:new T.MeshStandardMaterial({color:0x59402a,roughness:.89}),
     Loof:new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.84}),
@@ -29,13 +31,32 @@ export function designLayer(model){
     const color=new T.Color(1.1,.81,.52).multiplyScalar(value)
     materials['Eik'+i]=new T.MeshStandardMaterial({map,color,roughness:.78})
   })
-  function rebuild(items,species){
+  // Wait until a furnished area is actually visible before constructing its meshes.
+  let pending={}
+  function addMesh({material,geometry},attributes){
+    const mesh=new T.Mesh(geometry,materials[material])
+    mesh.castShadow=mesh.receiveShadow=true
+    mesh.userData=attributes
+    root.add(mesh)
+  }
+  function moveSeats(dining){
+    for(const mesh of [...root.children]){
+      if(mesh.userData.design!=='pergola'||!mesh.userData.furniture)continue
+      root.remove(mesh)
+      mesh.geometry.dispose()
+    }
+    pending.pergola=dining
+  }
+  function rebuild(items,species,furnishing){
+    pending={pergola:furnishing?.dining,shelter:furnishing?.lounge}
     root.traverse(o=>o.geometry?.dispose())
     root.clear()
     if(masked)trimGrass(blades,null)
     masked=false
     cutouts=items.shelter.cutouts
-    for(const [key,{parts,paving=[],joints=[],steps=[]}] of Object.entries(items)){
+    for(const [key,{paving=[],joints=[],steps=[]}] of Object.entries(items)){
+      const style=furnishing?.styles[key]||'zwart'
+      const parts=styledParts(items[key],key,style)
       const batches=new Map()
       for(const [finish,x,x1,z,z1,y,y1,cut] of [...parts,...paving,...joints,...steps]){
         const g=cut?cutMesh(cut,(x+x1)/2,(y+y1)/2,(z+z1)/2):new T.BoxGeometry(x1-x,y1-y,z1-z)
@@ -59,6 +80,7 @@ export function designLayer(model){
         mesh.userData.stone=finish.startsWith("Keramiek")||finish==="Voeg"||finish==="Naad"
         root.add(mesh)
       }
+      for(const detail of accents(items[key],key,style))addMesh(detail,{design:key,roof:style==='hout'})
     }
     const vine=trainedVine(items.pergola,materials,species)
     root.add(...vine)
@@ -67,10 +89,16 @@ export function designLayer(model){
     canopy=leaves.geometry
     bunches=fruit.geometry
   }
-  function display(pergola,shelter,leafAmount,cutaway=false,bare=false,clusterAmount=0,budAmount=0){
+  function display(pergola,shelter,leafAmount,cutaway=false,bare=false,clusterAmount=0,budAmount=0,showFurniture={}){
+    for(const [key,layout] of Object.entries(pending)){
+      if(!(key==='pergola'?pergola:shelter)||showFurniture[key]===false)continue
+      const makeSet=key==='pergola'?diningSet:loungeSet
+      if(layout?.fits)for(const piece of makeSet(layout))addMesh(piece,{design:key,furniture:true})
+      delete pending[key]
+    }
     for(const part of root.children){
       const {design,roof,vine}=part.userData
-      part.visible=(design==='pergola'?pergola:shelter)&&!(cutaway&&roof)&&!((cutaway||bare)&&vine)
+      part.visible=(design==='pergola'?pergola:shelter)&&!(part.userData.furniture&&showFurniture[design]===false)&&!(cutaway&&roof)&&!((cutaway||bare)&&vine)
     }
     for(const [mesh,fraction] of [[canopy,leafAmount],[bunches,clusterAmount],[buds,budAmount]]){
       if(!mesh)continue
@@ -84,7 +112,7 @@ export function designLayer(model){
       masked=shelter
     }
   }
-  return {root,rebuild,display}
+  return {root,rebuild,display,moveSeats}
 }
 
 // Keep separate vertices per face for flat normals along the cut edges.
