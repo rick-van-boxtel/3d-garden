@@ -13,6 +13,12 @@ material('Frame','303433',rough=.38,metal=.38)
 material('Voet','1c2122',rough=.42,metal=.48)
 material('Dakvlak',[.105,.12,.125],'steen',scale=1.6,bump=.012)
 variants('Eik','hout',[1.1,.81,.52],[.82,.92,1,1.07,1.16],1.7,.008)
+if 'inrichting' in args:
+    style=next(k for k in ('zwart','hout','zand') if k in args)
+    furnished=json.loads(subprocess.check_output(['node','model/furnished.mjs',style],cwd=root))
+    concept=furnished['plan']
+    for name,tone in furnished['finishes'].items():
+        material(name,tone,rough=.72)
 for layer,item in concept.items():
     for part in item['parts']+item.get('paving',[])+item.get('joints',[])+item.get('steps',[]):
         m,x,x1,z,z1,y,y1=part[:7]
@@ -22,6 +28,8 @@ for layer,item in concept.items():
         else:
             box(m,x,x1,z,z1,y,y1,.0005 if m=='Voeg' else .002)
     flush()
+if 'inrichting' in args:
+    exec((root/'model/furnished.py').read_text())
 layer='Ranken'
 for a,b,radius in climber['stems']:
     rod('Tak',a,b,radius,6)

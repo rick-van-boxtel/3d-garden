@@ -7,6 +7,8 @@ import {hiddenHouse,surroundings} from './sun-shadows.mjs'
 import {stage,sampleDates} from './vines.mjs'
 import {openStudy,plants} from './study.mjs'
 import {design,steppingStones} from './design.mjs'
+import {placement,styles} from './furniture.mjs'
+import {openInterior} from './interior.mjs'
 import {designLayer} from './design-layer.mjs'
 import {cornerDetail} from './corner.mjs'
 import {footingPlan} from './footing.mjs'
@@ -97,6 +99,11 @@ function measuredDesign(){
   return design(L,0,compact)
 }
 let sketch=measuredDesign(), structures, choice={pergola:false,shelter:false}
+const furnished={pergola:true,shelter:true}
+let finishes={pergola:'zwart',shelter:'zwart'},pulled=false
+function rebuildDesign(){
+  structures?.rebuild(sketch,species,{...placement(L,sketch,pulled),styles:finishes})
+}
 const included=id=>choice[id]&&sketch[id].valid
 const hasDesign=()=>Object.keys(sketch).some(included)
 function clearDesign(){
@@ -172,7 +179,7 @@ async function loadModel(){
   model=root
   structures=designLayer(root)
   if(edited())reshape()
-  structures.rebuild(sketch,species)
+  rebuildDesign()
   scene.add(structures.root)
   houseShadow=hiddenHouse(root)
   scene.add(root,houseShadow)
@@ -200,7 +207,7 @@ function reshape(){
 }
 function updateLayers(){
   const current=stage(solar?date:'2026-'+(sampleDates[phases.indexOf(growth)]||'12-21'),species)
-  structures?.display(!group&&included('pergola'),!group&&included('shelter'),current.leaves,plan&&!solar,!solar&&growth==='bare',current.clusters,current.buds)
+  structures?.display(!group&&included('pergola'),!group&&included('shelter'),current.leaves,plan&&!solar,!solar&&growth==='bare',current.clusters,current.buds,furnished)
   if(houseShadow)houseShadow.visible=solar&&!enabled.Woning
   context.group.visible=solar&&neighbors
   context.moveFence(L.D)
@@ -213,7 +220,12 @@ function studioLight(name){
   const direction={terras:[5,-3,5],hoek:[-5,-4,6],gevel:[-5,6,5],boven:[1,1,10],overzicht:[-5.3,4,7]}[name]||[-5,6,7]
   sun.position.copy(sun.target.position).add(vector(direction).multiplyScalar(3))
 }
-function go(name,category=''){
+function furnitureCamera(zone){
+  const {dining:d,lounge:s}=placement(L,sketch,pulled)
+  if(zone==='shelter'&&s.fits)return [[s.wall-2.32,Math.max(.5,s.rear-6.85),1.87],[s.wall-1.32,s.rear-1.32,1.26],34]
+  if(zone==='pergola'&&d.fits)return [[d.x+.06,Math.min(L.D-.65,d.z+6),2.2],[d.x+.53,d.z,1.28],29]
+}
+function go(name,category='',focus=''){
   if(category)exitSun()
   if(category||!['sun','design'].includes(openPanel))close()
   stopMeasure()
@@ -231,10 +243,12 @@ function go(name,category=''){
   $('turnLeft').hidden=$('turnRight').hidden=plan||!!group
   ortho=plan||group==='facade'||name==='overzicht'||name==='woning'
   if(!plan&&!group)lastView=name
-  const [eye,target]=views[name]
+  const detail=focus&&furnitureCamera(focus)
+  const [eye,target]=detail||views[name]
   const centre=vector(target)
   controls?.dispose()
   camera=ortho?new T.OrthographicCamera(-1,1,1,-1,.05,110):new T.PerspectiveCamera(54,1,.025,100)
+  if(detail)camera.userData.focus=focus
   camera.position.copy(vector(eye))
   if(plan)camera.position.z+=.0001
   controls=new OrbitControls(camera,viewport)
@@ -279,7 +293,8 @@ function resize(){
   const reserve=compact?75:short?72:mobile?182:Math.min(171,118+w*.034)
   cy=ortho?(h-(short?38:mobile?80:reserve-36))/2:h/2
   if(compact&&ortho)cy=(h+48)/2
-  const size=views[view][2]
+  const focus=camera.userData.focus
+  const size=(focus&&furnitureCamera(focus)||views[view])[2]
   if(ortho){
     const target=vector(views[view][1])
     if(edited()&&plan)target.set((L.left+L.X)/2,0,(L.cut+L.D)/2)
@@ -299,7 +314,7 @@ function resize(){
     Object.assign(camera,{left:-w/2/scale,right:w/2/scale,top:cy/scale,bottom:(cy-h)/scale})
 
   }else{
-    const width=Math.max(w,h*1.6)
+    const width=focus?Math.max(w,h*1.03):Math.max(w,h*1.6)
     camera.aspect=w/h
     camera.fov=2*Math.atan((18/size)*h/width)/rad
     Object.assign(still.style,{left:'50%',width:width+'px',height:width/1.6+'px',top:'50%'})
@@ -321,7 +336,8 @@ function paint(){
     const side=scale*views[view][2]*camera.zoom
     Object.assign(still.style,{left:cx+'px',top:centerY+'px',width:side+'px',height:'auto'})
   }
-  const sketchRender=compact&&species==='druif'&&['winter','summer'].includes(growth)&&!group&&view==='overzicht'&&included('pergola')&&included('shelter')&&sketch.shelter.steps.length===3
+  const plain=!furnished.pergola&&!furnished.shelter&&finishes.pergola==='zwart'&&finishes.shelter==='zwart'
+  const sketchRender=plain&&compact&&species==='druif'&&['winter','summer'].includes(growth)&&!group&&view==='overzicht'&&included('pergola')&&included('shelter')&&sketch.shelter.steps.length===3
   const dynamicDesign=!group&&hasDesign()&&!sketchRender
   const imageName=sketchRender?(growth==='summer'?'schets':'winter'):view
   if(still.getAttribute('src')!==renderURL(imageName))still.src=renderURL(imageName)
@@ -396,19 +412,25 @@ function overlay(){
     html+=labels
   }else if(hasDesign()&&!measuring){
     if(plan&&!solar&&dimensions){
+      if(included('pergola')&&furnished.pergola&&placement(L,sketch,pulled).dining.fits){
+        const radius=L.middle-L.fixed
+        const arc=Array.from({length:25},(_,i)=>xy(L.middle-radius*Math.cos(i*Math.PI/48),radius*Math.sin(i*Math.PI/48)))
+        html+=`<path id="doorSwing" d="M${xy(L.middle,0)} L${arc.join(' L')} Z" stroke="#ad5d12" stroke-dasharray="4 2" stroke-width="1.6" fill="#ffb44855"><title>Geschatte draai van de tuindeur</title></path>`
+      }
       for(const [id,{x,z,width,depth}] of Object.entries(sketch)){
         if(!included(id))continue
         const [u,v]=xy(x,z),[r,b]=xy(x+width,z+depth)
         html+=`<rect x="${u}" y="${v}" width="${r-u}" height="${b-v}" stroke="#184c39" fill="none" stroke-dasharray="5 3" stroke-width="1.5"/>`
         const title=fmt(width)+' × '+fmt(depth)+' m'
-        dim(xy(x,z+depth/2),xy(x+width,z+depth/2),title,true)
+        const axis=furnished[id]?(id==='pergola'?z+depth-.21:z+depth+.10):z+depth/2
+        dim(xy(x,axis),xy(x+width,axis),title,true)
       }
       if(included('shelter')){
         const {x,z,pathX,centres,pitch}=sketch.shelter
         const start=included('pergola')?sketch.pergola.depth:L.gz
         if(z-start>.7)dim(xy(x+2.25,start),xy(x+2.25,z),'≈ '+metres(z-start))
         if(centres.length>=2){
-          const x0=pathX-1.1
+          const x0=pathX-(furnished.pergola&&included('pergola')?2.85:1.1)
           const [a,b]=centres.map(d=>L.gz+d)
           for(const d of [a,b]){
             const [u,v]=xy(pathX,d)
@@ -553,7 +575,7 @@ on('turnLeft',()=>turn(-1))
 on('turnRight',()=>turn(1))
 on('plus',()=>zoom(1.23))
 on('minus',()=>zoom(1/1.23))
-on('fit',()=>go(view,group))
+on('fit',()=>go(view,group,camera.userData.focus))
 on('full',async()=>{
   if(document.fullscreenElement)await document.exitFullscreen()
   else try{await document.documentElement.requestFullscreen()}catch{panel('full','Volledig scherm','<p>Deze browser ondersteunt geen volledig scherm. Open het bestand in een apart browservenster.</p>')}
@@ -706,6 +728,7 @@ function sync(){
       `Overal ≈ ${cm(joint)} gras, ook aan de uiteinden.`:
       `${steps.length>1?'≈ '+cm(joint)+' gras ertussen, ':''}≈ ${cm(margin)} aan beide uiteinden.`
     $('stones').textContent=steps.length?'60 × 40 cm per tegel. '+spacing:'Te weinig gras voor een losse staptegel.'
+    syncFurniture()
     $('frameOptions').hidden=!included('pergola')
     $('plantControls').hidden=plan
     for(const button of $('species').children)button.setAttribute('aria-pressed',String(button.dataset.kind===species&&growth!=='bare'))
@@ -732,7 +755,7 @@ function commit(next,remember=true){
   edits=next
   L=shape
   sketch=measuredDesign()
-  structures?.rebuild(sketch,species)
+  rebuildDesign()
   if(['sun','design'].includes(openPanel)){
     document.querySelector('#content .structures').innerHTML=switches()
     bindSwitches()
@@ -805,7 +828,7 @@ function designDetails(){
   for(const button of $('stepChoice').children)button.onclick=()=>{
     if(sketch.shelter.steps.length!==+button.dataset.steps){
       sketch=design(L,+button.dataset.steps,compact)
-      structures?.rebuild(sketch,species)
+      rebuildDesign()
     }
     if(!plan)go('boven')
     updateLayers()
@@ -837,6 +860,53 @@ function miniatures(items){
 function bindPhotos(){
   $('content').querySelectorAll('[data-photo]').forEach(btn=>btn.onclick=()=>showPhoto(btn.dataset.photo))
 }
+function focusFurniture(zone){
+  if(included(zone))go(zone==='pergola'?'gevel':'hoek','',zone)
+}
+function syncFurniture(){
+  const {dining,lounge}=placement(L,sketch,pulled)
+  $('furnishings').hidden=!hasDesign()
+  for(const [id,key] of [['table','pergola'],['sofa','shelter']]){
+    $(id).closest('label').hidden=!included(key)
+    $(id).checked=furnished[key]
+  }
+  $('atTable').hidden=!included('pergola')||!furnished.pergola||!dining.fits
+  $('atSofa').hidden=!included('shelter')||!furnished.shelter||!lounge.fits
+  $('moveSeats').closest('label').hidden=!included('pergola')||!furnished.pergola
+  $('moveSeats').checked=pulled
+  $('fitDining').hidden=$('moveSeats').closest('label').hidden
+  $('fitDining').textContent=dining.fits?
+    `≈ ${Math.round(dining.wallGap*100)} cm tot de gevel en ≈ ${Math.round(dining.grassGap*100)} cm tot de goot achter de stoelen. `+
+    (pulled?'Te krap om achterlangs te lopen. ':'')+(plan&&dimensions?'Oranje toont de geschatte draai van de tuindeur.':''):
+    'De eethoek past zo niet op het terras en is verborgen.'
+  $('fitLounge').hidden=!included('shelter')||!furnished.shelter
+  $('fitLounge').textContent=lounge.fits?'Bank van 243 × 243 cm met ronde tafel van Ø 75 cm.':'De loungeset past niet en is verborgen.'
+  $('finishLabel').textContent=finishes.pergola===finishes.shelter?styles[finishes.pergola].title:
+    styles[finishes.pergola].title+' / '+styles[finishes.shelter].title
+  $('furniturePlan').textContent=plan?'Naar 3D':'Plattegrond'
+}
+function interior(initial){
+  if($('interior')||$('plantStudy'))return
+  openInterior({initial,selected:finishes,renderURL,apply(next,top,zone){
+    if(['#inrichting','#lounge'].includes(location.hash))location.hash=next?'ontwerp':''
+    if(next){
+      if(openPanel)close()
+      if(group)leaveGroup()
+      exitSun()
+      finishes=next
+      furnished.pergola=furnished.shelter=true
+      choice={pergola:true,shelter:true}
+      if(top)dimensions=true
+      rebuildDesign()
+      go(top?'boven':'overzicht')
+      showDesign()
+      if(!top)focusFurniture(zone)
+      $('furnishings').open=true
+      $('furnishings').scrollIntoView({block:'nearest'})
+    }
+    ensureModel()
+  }})
+}
 function study(mode){
   if($('plantStudy'))return
   const i=phases.indexOf(growth)
@@ -861,7 +931,7 @@ function study(mode){
 function setPlant(next,phase){
   if(species!==next){
     species=next
-    structures?.rebuild(sketch,species)
+    rebuildDesign()
   }
   growth=phase
   updateLayers()
@@ -877,6 +947,20 @@ function showDesign(){
   if(!plan&&view!=='overzicht')go('overzicht')
   panel('design','Tuinontwerp',`
     <div class="structures">${switches()}</div>
+    <div class="designActions">
+      <button id="styles">Meubels en stijlen</button><button id="furniturePlan"></button>
+    </div>
+    <details id="furnishings">
+      <summary>Inrichting · <span id="finishLabel"></span></summary>
+      ${check('table','Eettafel met 8 stoelen',furnished.pergola)}
+      ${check('moveSeats','Stoelen 30 cm uitschuiven',pulled)}
+      <p id="fitDining" aria-live="polite"></p>
+      ${check('sofa','Soulac-loungeset',furnished.shelter)}
+      <p id="fitLounge"></p>
+      <div class="designActions">
+        <button id="atTable">Bij de tafel</button><button id="atSofa">Bij de bank</button>
+      </div>
+    </details>
     <div class="designActions explore">
       <button id="plantsStudy">Vergelijk planten</button><button id="seatStudy">Zon op je zitplek</button>
     </div>
@@ -945,10 +1029,30 @@ function showDesign(){
     if(compact===(button.id==='compact'))return
     compact=button.id==='compact'
     sketch=design(L,sketch.shelter.steps.length,compact)
-    structures?.rebuild(sketch,species)
+    rebuildDesign()
     document.querySelector('#content .structures').innerHTML=switches()
     bindSwitches()
     designDetails()
+    updateLayers()
+    sync()
+    draw()
+  }
+  on('styles',()=>interior(!included('pergola')&&included('shelter')?'shelter':'pergola'))
+  on('atTable',()=>focusFurniture('pergola'))
+  on('atSofa',()=>focusFurniture('shelter'))
+  on('furniturePlan',()=>{
+    if(!plan)dimensions=true
+    go(plan?'overzicht':'boven')
+  })
+  for(const [id,key] of [['table','pergola'],['sofa','shelter']])$(id).onchange=e=>{
+    furnished[key]=e.target.checked
+    updateLayers()
+    sync()
+    draw()
+  }
+  $('moveSeats').onchange=e=>{
+    pulled=e.target.checked
+    structures?.moveSeats(placement(L,sketch,pulled).dining)
     updateLayers()
     sync()
     draw()
@@ -1336,6 +1440,10 @@ function ensureModel(){
   return file??=loadModel().catch(e=>{console.error(e);modelError=true;draw()})
 }
 function linkedStudy(){
+  if(['#inrichting','#lounge'].includes(location.hash)){
+    interior(location.hash==='#lounge'?'shelter':'pergola')
+    return true
+  }
   if(!['#zitplek','#planten'].includes(location.hash))return false
   study(location.hash.slice(1))
   return true

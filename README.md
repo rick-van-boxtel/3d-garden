@@ -39,6 +39,21 @@ python model/finish.py frame buisbreed smal buissmal schets winter pergola overk
 
 Met `woning compact concept dense render save saveonly` na de twee getallen maak je een apart Blender-bestand. Laat `compact` weg voor de brede versie.
 
+## Inrichting en stijlen
+
+Open `/#inrichting` voor de eettafel of `/#lounge` voor de hoekbank. Kies zwart met eiken, warm hout met schoren of zand met houten ribben. Schakel **Dezelfde stijl voor beide** uit om per plek te kiezen. De zes vaste beelden gebruiken de smalle pergola en de oorspronkelijke tuinmaten. De keuze wordt voor deze sessie toegepast in 3D en op de plattegrond.
+
+- De Soulac-hoekbank is 243 × 243 cm inclusief de plateaus. De module is 71,5 cm diep en de bank is 81 cm hoog. De ronde tafel is 31,5 cm hoog met een diameter van 75 cm. De vorm van de kussens, de poten en de plateaus is naar de productfoto geschat.
+- De eettafel van 240 × 95 cm en de acht stoelen zijn een ontwerpvoorstel. In **Ontwerp → Inrichting** kun je meubels verbergen, een camerastand kiezen en beide stoelrijen 30 cm uitschuiven. De vrije ruimte loopt van de achterste rand van een stoelleuning tot de gevel of de goot. De oranje boog op de plattegrond gebruikt de volle deurbreedte met de scharnieren rechts, gezien vanuit de tuin. De werkelijke draai moet nog worden gecontroleerd.
+- `furniture.mjs` levert dezelfde geometrie aan Three.js en Blender. Voor het bewerkbare bestand `Tuin-33-inrichting.blend` gebruik je `woning zwart inrichting compact concept dense render save saveonly` na de twee getallen.
+
+```sh
+for stijl in zwart hout zand; do
+  blender -b --python-exit-code 1 -P model/build.py -- 1408 10 "lounge-$stijl" "tafel-$stijl" "$stijl" inrichting compact concept dense render
+  python model/finish.py "lounge-$stijl" "tafel-$stijl"
+done
+```
+
 ## Planten vergelijken en zon op je zitplek
 
 Open `/#planten` of `/#zitplek`. Deze twee onderdelen laden zonder WebGL en zonder het grote tuinmodel. De vergelijking gebruikt acht vaste renders van de smalle pergola op 15 april, 15 mei, 21 juni en 15 augustus. De camera en belichting blijven gelijk. Kies **Bekijk in 3D** om de gekozen plant en maand in het draaibare model te bekijken met de eigen tuinmaten. De ranken, bloemen en vruchten zijn illustraties van volwassen planten. Bloei, hoeveelheid blad en datum van uitlopen kunnen per ras, snoei en jaar afwijken.
