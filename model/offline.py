@@ -1,12 +1,16 @@
 """Pack the viewer, model, font and camera renders into a single local HTML file."""
-import base64,gzip,json
+import base64,gzip,json,subprocess
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 def encode(data):return base64.b64encode(data).decode('ascii')
 images={f.stem:'data:image/webp;base64,'+encode(f.read_bytes()) for f in (root/'renders').glob('*.webp')}
 font='data:font/woff2;base64,'+encode((root/'manrope.woff2').read_bytes())
 css=(root/'viewer.css').read_text().replace('manrope.woff2',font)
-js=(root/'viewer.min.js').read_text().replace('</script','<\\/script')
+# Bundle the light study alongside the viewer so its links also work offline.
+study=subprocess.check_output(['node','--input-type=module','-e',
+    "import {lightPage} from './model/light/page.mjs'; process.stdout.write(await lightPage(true))"],cwd=root)
+(root.parent/'Tuin-33-bladerdak.html').write_bytes(study)
+js=(root/'viewer.min.js').read_text().replace('licht.html','Tuin-33-bladerdak.html').replace('</script','<\\/script')
 html=(root/'index.html').read_text().replace('<link rel="stylesheet" href="viewer.css">','<style>'+css+'</style>')
 html=html.replace('src="renders/overzicht.webp"','src="'+images['overzicht']+'"')
 model=encode(gzip.compress((root/'garden.glb').read_bytes(),compresslevel=3,mtime=0))

@@ -444,3 +444,4 @@ progress::-webkit-progress-value{background:var(--green)}
   #interior .studyHead .studySwitch button{padding-inline:7px}
   #interior .studyHead b{font-size:14px}
 }
+#content .lightLink{display:block;text-align:center;background:var(--leaf);color:var(--green);font-size:13px;font-weight:800;padding:11px 6px;border-radius:12px;text-decoration:none;margin-top:8px}

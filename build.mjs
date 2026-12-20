@@ -1,3 +1,4 @@
+import {lightPage} from './model/light/page.mjs'
 import { build } from 'esbuild'
 import { gzipSync } from 'node:zlib'
 import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
@@ -12,3 +13,4 @@ await Promise.all(assets.map(name=>copyFile(name,'dist/'+name)))
 // Serve compressed bytes even on hosts that skip compression for binary assets.
 const glb=await readFile('garden.glb')
 await writeFile('dist/garden.glb.gz',gzipSync(glb,{level:6}))
+await writeFile('dist/licht.html',await lightPage())

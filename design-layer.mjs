@@ -20,6 +20,7 @@ export function designLayer(model){
   const materials={
     ...tileMaterials,
     ...Object.fromEntries(Object.entries(finishes).map(([k,hex])=>[k,new T.MeshStandardMaterial({color:'#'+hex,roughness:.72})])),
+    Metaal:new T.MeshStandardMaterial({color:0x9ca5a5,metalness:.5,roughness:.5}),
     Naad:new T.MeshStandardMaterial({color:0x514940,roughness:.94}),
     Tak:new T.MeshStandardMaterial({color:0x59402a,roughness:.89}),
     Loof:new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.84}),

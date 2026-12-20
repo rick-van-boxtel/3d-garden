@@ -57,6 +57,10 @@ if 'planten' in args:
     plant_views={species+month:str(i) for i,month in enumerate(['04','05','06','08'])}
     for key in plant_views:
         views[key]=([3.35,8.35,3.54],[6.06,1.68,1.72],29)
+if 'lichtstudie' in args:
+    plant_views={'blad-winter':'-', 'blad-april':'0', 'blad-mei':'1', 'blad-zomer':'2'}
+    for key in plant_views:
+        views[key]=([4.76,5.74,1.42],[6.02,1.55,1.63],22)
 for name in args:
     if name not in views: continue
     eye,target,size=views[name]
@@ -84,6 +88,10 @@ for name in args:
     direction={'paal':(5,3,-8),'winter':(4.5,-4,-7),'schets':(4.5,-4,-7),'pergola':(4.4,-5.7,-6),'overkapping':(7,3,-4),'achterhek':(-2,6,-5),'overzicht':(5.3,-4,-7),'boven':(-1,-1,-10),'terras':(-5,3,-5),'hoek':(5,4,-6),'gevel':(5,-6,-5)}.get(name,(5,-6,-7))
     if name.startswith('lounge-'): direction=(3,5,-4.2)
     if name.startswith('tafel-'): direction=(4,-6,-5)
+    if name.startswith('blad-'):
+        # Illustrative views around early afternoon. Numerical results use the separate ray study.
+        direction={'blad-winter':(.17,-.95,-.26),'blad-april':(.13,-.66,-.74),
+                   'blad-mei':(.15,-.54,-.84),'blad-zomer':(.16,-.45,-.88)}[name]
     light.rotation_euler=Vector(point(*direction)).to_track_quat('-Z','Y').to_euler()
     scene.render.resolution_x=int(args[0])
     scene.render.resolution_y=int(args[0]) if studio and name not in ('aanzicht','achterhek') else round(int(args[0])*(.36 if name=='aanzicht' else .625))

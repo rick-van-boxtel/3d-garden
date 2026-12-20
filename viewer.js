@@ -91,12 +91,13 @@ const groups={
 }
 let group='',previousView='overzicht'
 const phases=['april','mei','summer','augustus']
-let species='druif',growth='bare',compact=location.hash!=='#ontwerp-breed'
+let wires=location.hash==='#bladerdak'
+let species='druif',growth=wires?'summer':'bare',compact=location.hash!=='#ontwerp-breed'
 const cm=n=>fmt(n*100,1).replace(/,0$/,'')+' cm'
 // A wider path or a changed garage door can rule out the full-width frame.
 function measuredDesign(){
   if(!compact&&L.px1<L.greyEnd)compact=true
-  return design(L,0,compact)
+  return design(L,0,compact,wires)
 }
 let sketch=measuredDesign(), structures, choice={pergola:false,shelter:false}
 const furnished={pergola:true,shelter:true}
@@ -336,7 +337,7 @@ function paint(){
     const side=scale*views[view][2]*camera.zoom
     Object.assign(still.style,{left:cx+'px',top:centerY+'px',width:side+'px',height:'auto'})
   }
-  const plain=!furnished.pergola&&!furnished.shelter&&finishes.pergola==='zwart'&&finishes.shelter==='zwart'
+  const plain=!wires&&!furnished.pergola&&!furnished.shelter&&finishes.pergola==='zwart'&&finishes.shelter==='zwart'
   const sketchRender=plain&&compact&&species==='druif'&&['winter','summer'].includes(growth)&&!group&&view==='overzicht'&&included('pergola')&&included('shelter')&&sketch.shelter.steps.length===3
   const dynamicDesign=!group&&hasDesign()&&!sketchRender
   const imageName=sketchRender?(growth==='summer'?'schets':'winter'):view
@@ -805,7 +806,8 @@ function designDetails(){
   }
   const mounting=p.wallGap?'De balk staat op afstandhouders, '+cm(p.wallGap)+' van de gevel.':'De balk ligt direct tegen de bakstenen.'
   const clearance=p.besidePipe?'naast de pijpbeugel':'vóór de regenpijp'
-  $('pipeInfo').textContent=mounting+' Er blijft ≈ '+cm(p.pipeClearance)+' vrij '+clearance+'. Vier randbalken en '+p.slatCount+' smalle latten.'
+  $('pipeInfo').textContent=mounting+' Er blijft ≈ '+cm(p.pipeClearance)+' vrij '+clearance+'. Vier randbalken en '+p.slatCount+' latten'+(wires?' met '+p.wireCount+' geleidekabels.':'.')
+  $('wires').checked=wires
   $('poerShift').closest('label').hidden=compact
   $('cornerPlan').innerHTML=cornerDetail(sketch.shelter,L.post,cm)
   const drawFooting=()=>{
@@ -827,7 +829,7 @@ function designDetails(){
   }).join('')
   for(const button of $('stepChoice').children)button.onclick=()=>{
     if(sketch.shelter.steps.length!==+button.dataset.steps){
-      sketch=design(L,+button.dataset.steps,compact)
+      sketch=design(L,+button.dataset.steps,compact,wires)
       rebuildDesign()
     }
     if(!plan)go('boven')
@@ -961,11 +963,13 @@ function showDesign(){
         <button id="atTable">Bij de tafel</button><button id="atSofa">Bij de bank</button>
       </div>
     </details>
+    <a class="lightLink" href="licht.html">Zon in huis en op het terras →</a>
     <div class="designActions explore">
       <button id="plantsStudy">Vergelijk planten</button><button id="seatStudy">Zon op je zitplek</button>
     </div>
     <div id="frameOptions">
       <div id="frameWidth" role="group" aria-label="Breedte pergola"><button id="compact"></button><button id="wide"></button></div>
+      ${check('wires','Om en om hout en kabels',wires)}
       <p id="pipeInfo" aria-live="polite"></p>
       <div class="designActions">
         <button id="framePhoto"><i data-icon="Maximize2"></i>Bekijk frame</button>
@@ -998,7 +1002,7 @@ function showDesign(){
       <p>Deze vergelijking verandert alleen de tekening hierboven. De vrije ruimte is gemeten tot de zichtbare banden. De fundering eronder, graafruimte en draagkracht zijn nog onbekend.</p>
     </details>
     <h3>Ontwerpbeelden</h3>
-    <p>Vaste beelden met de oorspronkelijke tuinmaten. De zomer- en winterbeelden tonen de smallere pergola.</p>
+    <p>Vaste beelden met de oorspronkelijke tuinmaten en houten latten. De zomer- en winterbeelden tonen de smallere pergola.</p>
     <div class="stills concepts">${miniatures(conceptImages)}</div>
     <section id="cornerInfo">
       <h3>Rechterachterhoek bij de schutting</h3>
@@ -1028,7 +1032,7 @@ function showDesign(){
   for(const button of $('frameWidth').children)button.onclick=()=>{
     if(compact===(button.id==='compact'))return
     compact=button.id==='compact'
-    sketch=design(L,sketch.shelter.steps.length,compact)
+    sketch=design(L,sketch.shelter.steps.length,compact,wires)
     rebuildDesign()
     document.querySelector('#content .structures').innerHTML=switches()
     bindSwitches()
@@ -1053,6 +1057,15 @@ function showDesign(){
   $('moveSeats').onchange=e=>{
     pulled=e.target.checked
     structures?.moveSeats(placement(L,sketch,pulled).dining)
+    updateLayers()
+    sync()
+    draw()
+  }
+  $('wires').onchange=e=>{
+    wires=e.target.checked
+    sketch=design(L,sketch.shelter.steps.length,compact,wires)
+    rebuildDesign()
+    designDetails()
     updateLayers()
     sync()
     draw()
@@ -1303,6 +1316,7 @@ function showSun(startDate=date){
   if(!solar)go(view==='overzicht'?'boven':view)
   if(!panel('sun','Zon en schaduw',`
     <div id="seasons" role="group" aria-label="Seizoen">${seasons.map(([label,d])=>`<button data-date="${d}">${label}</button>`).join('')}</div>
+    <a class="lightLink" href="licht.html">Zon in huis en op het terras →</a>
     <button class="seatLink" id="seatFromSun">Zon op je zitplek →</button>
     <div class="sunDate"><output id="timeLabel" for="time"></output>
       <input type="date" id="date" aria-label="Datum" value="${date}" min="2000-01-01" max="2099-12-31"></div>
@@ -1434,7 +1448,10 @@ on('save',()=>{
 })
 go('overzicht')
 if(location.hash==='#zon')showSun()
-if(['#ontwerp','#ontwerp-breed'].includes(location.hash))showDesign()
+if(['#ontwerp','#ontwerp-breed','#bladerdak'].includes(location.hash)){
+  showDesign()
+  if(wires)focusFurniture('pergola')
+}
 let file
 function ensureModel(){
   return file??=loadModel().catch(e=>{console.error(e);modelError=true;draw()})
