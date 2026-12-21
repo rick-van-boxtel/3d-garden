@@ -1,3 +1,4 @@
+import {rainSet} from './rain.mjs'
 import {finishes,styledParts,diningSet,loungeSet,accents} from './furniture.mjs'
 import {vines} from './vines.mjs'
 import * as T from 'three'
@@ -82,6 +83,7 @@ export function designLayer(model){
         root.add(mesh)
       }
       for(const detail of accents(items[key],key,style))addMesh(detail,{design:key,roof:style==='hout'})
+      if(items[key].rain)for(const detail of rainSet(items[key]))addMesh(detail,{design:key,roof:detail.roof})
     }
     const vine=trainedVine(items.pergola,materials,species)
     root.add(...vine)

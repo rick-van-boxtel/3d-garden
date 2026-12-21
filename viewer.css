@@ -445,3 +445,18 @@ progress::-webkit-progress-value{background:var(--green)}
   #interior .studyHead b{font-size:14px}
 }
 #content .lightLink{display:block;text-align:center;background:var(--leaf);color:var(--green);font-size:13px;font-weight:800;padding:11px 6px;border-radius:12px;text-decoration:none;margin-top:8px}
+#rainInfo{margin-top:10px;scroll-margin-top:60px}
+#rainInfo summary{cursor:pointer;font-size:13px;font-weight:800;padding:8px 0;color:var(--green)}
+#rainInfo p{font-size:12px}
+#rainInfo .designActions{margin-top:6px}
+.rainCalc{background:#edf4f3;border-radius:12px;padding:13px;font-size:13px}
+.rainCalc label{display:flex;align-items:center;justify-content:space-between}
+.rainCalc input{margin:5px 0 10px}
+.rainCalc select{padding:5px 8px;border:1px solid #c7d7d3;background:white;color:var(--green);font:inherit;border-radius:8px}
+.rainCalc output{display:block;line-height:1.55}
+#rainBar{height:9px;display:flex;margin:14px 0 8px;background:#d3e2e0;overflow:hidden;border-radius:6px}
+#rainBar i{background:#246376}
+#rainBar i+i{background:#409f9f}
+#rainInfo .concepts{grid-template-columns:repeat(3,minmax(0,1fr))}
+#rainInfo .concepts img{height:60px}
+@media(max-width:660px){#rainInfo{scroll-margin-top:41px}}

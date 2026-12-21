@@ -5,7 +5,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 export const finishes={
   Zand:'d7c8b0',Kussen:'c3b19f',Rug:'cdbcae',Bies:'aa9987',Zitting:'eee5d3',
-  Koord:'73705a',Stel:'363e36',Rubber:'393632',Ivoor:'e2d5be'
+  Messing:'b18a51',Koord:'73705a',Stel:'363e36',Rubber:'393632',Ivoor:'e2d5be'
 }
 export const styles={
   zwart:{title:'Zwart & eiken',note:'Donkere staanders met eiken latten en verticale planken.'},
@@ -39,17 +39,17 @@ export function placement(L,plan,pulled=false){
 // Material changes leave all bearing lines and the clearances to the fence intact.
 export function styledParts(item,key,style){
   return item.parts.map(part=>{
-    let [m,x,x1,z,z1,y,y1]=part
+    let [m]=part
     if(m==='Frame'&&style==='hout')m='Eik3'
     if(style==='zand'&&(m==='Frame'||(key==='pergola'&&m.startsWith('Eik'))))m='Ivoor'
-    return [m,x,x1,z,z1,y,y1]
+    return [m,...part.slice(1)]
   })
 }
 
 const V=(...xyz)=>new T.Vector3(...xyz)
 const vertical=V(0,1,0)
 const timber=i=>'Eik'+[2,3,1,3,2,4][i%6]
-function batch(){
+export function batch(){
   const groups=new Map()
   function add(name,g){
     if(!groups.has(name))groups.set(name,[])
