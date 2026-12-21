@@ -1,0 +1,7 @@
+[
+ {"id":"zomer","date":"06-21","name":"21 juni"},
+ {"id":"september","date":"09-01","name":"1 september"},
+ {"id":"herfst","date":"10-21","name":"21 oktober"},
+ {"id":"november","date":"11-21","name":"21 november"},
+ {"id":"winter","date":"12-21","name":"21 december"}
+]

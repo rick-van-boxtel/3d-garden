@@ -1,3 +1,4 @@
+import {interiorPage} from './model/interior/page.mjs'
 import {roomPage} from './model/light/room-page.mjs'
 import {lightPage} from './model/light/page.mjs'
 import { build } from 'esbuild'
@@ -16,3 +17,4 @@ const glb=await readFile('garden.glb')
 await writeFile('dist/garden.glb.gz',gzipSync(glb,{level:6}))
 await writeFile('dist/licht.html',await lightPage())
 await writeFile('dist/woonkamer.html',await roomPage())
+await writeFile('dist/daglicht.html',await interiorPage())

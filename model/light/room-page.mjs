@@ -135,6 +135,7 @@ export async function roomPage(offline=false){
 ${offline?'Lichtstudie':'<a href="./#bladerdak">Terug naar de tuin</a>'}</header>
 <small>Kaatsheuvel &nbsp; / &nbsp; Vier seizoenen</small>
 <h1>Daglicht in de woonkamer</h1>
+${offline?'':'<p style="margin:-6px 0 18px"><a href="daglicht.html">Naar de ingerichte kamer en lichtmetingen in het model →</a></p>'}
 ${seasonSelector()}
 <div class="layout">
 <section>
