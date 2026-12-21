@@ -9,7 +9,7 @@ west,east=centre-2.70,centre+2.70
 ceiling=P+2.62
 layer='Kamer'
 for ob in scene.objects:
-    if ob.name.startswith(('Woning_', 'Gevel_Baksteen','Gevel_Verweerd','Gevel_Voeg','Loof_')):
+    if ob.name.startswith(('Woning_', 'Gevel_Baksteen','Gevel_Verweerd','Gevel_Voeg')):
         ob.hide_render=True
     if ob.name.startswith('Gevel_Glas'):
         pane=bpy.data.materials.new('Vensterglas')
@@ -113,16 +113,39 @@ bg=nodes['Background']
 link(gradient.outputs[0],bg.inputs[1])
 for edge in list(bg.inputs[0].links): scene.world.node_tree.links.remove(edge)
 bg.inputs[0].default_value=(.85,.92,1,1)
-sun=bpy.data.lights.new('Winterzon','SUN')
+sun=bpy.data.lights.new('Zon','SUN')
 sun.color=(1,.79,.53)
 sun.angle=radians(.53)
-light=bpy.data.objects.new('Winterzon',sun)
+light=bpy.data.objects.new('Zon',sun)
 scene.collection.objects.link(light)
+# Same dates and local time as the daylight study. Each layer groups leaves
+# that emerge and drop together, preserving the underlying vine geometry.
+seasons=json.loads((root/'model/light/seasons.json').read_text())
 directionJS="""import {daylight,direction} from './solar.mjs'
-let [x,y,z]=direction(daylight('2026-12-21').position(780),185)
-console.log(JSON.stringify([-x,-z,-y]))"""
-vec=json.loads(subprocess.check_output(['node','--input-type=module','-e',directionJS],cwd=root))
-light.rotation_euler=Vector(point(*vec)).to_track_quat('-Z','Y').to_euler()
+console.log(JSON.stringify(process.argv.slice(1).map(date=>{
+ const [x,y,z]=direction(daylight('2026-'+date).position(780),185)
+ return [-x,-z,-y]
+})))"""
+vectors=json.loads(subprocess.check_output(['node','--input-type=module','-e',directionJS,
+                                            *[s['date'] for s in seasons]],cwd=root))
+leaf_tones={
+ 'mei':['61953a','82b341','97bc41','9fc449','679535','abcb55','50792d'],
+ 'zomer':['36552a','507334','608239','759742','466c34','8dac46','314d28'],
+ 'herfst':['99672c','c88a29','9e9836','b4502e','808331','dba83e','92442e']}
+leaves=[]
+for ob in scene.objects:
+    if ob.name.startswith('Loof'):
+        leaves.append(ob)
+        mat=ob.data.materials[0].copy()
+        ob.data.materials[0]=mat
+        nt=mat.node_tree
+        mix=nt.nodes.new('ShaderNodeMixShader')
+        mix.inputs[0].default_value=.22
+        translucent=nt.nodes.new('ShaderNodeBsdfTranslucent')
+        nt.links.new(nt.nodes['Principled BSDF'].outputs[0],mix.inputs[1])
+        nt.links.new(translucent.outputs[0],mix.inputs[2])
+        nt.links.new(mix.outputs[0],nt.nodes['Material Output'].inputs[0])
+scene.render.use_persistent_data=True
 scene.render.resolution_x=int(args[0])
 scene.render.resolution_y=round(int(args[0])*.52)
 scene.render.resolution_percentage=100
@@ -130,7 +153,19 @@ views={'kamer':((6.635,-4.37,1.67),(6.635,.2,1.30),17.6),
        'bank':((5.06,-2.64,1.24),(6.55,.1,1.34),18.5)}
 for name in args:
     if not name.startswith(('kamer-','bank-')):continue
-    view,weather,variant=name.split('-')
+    view,weather,variant,*suffix=name.split('-')
+    season=suffix[0] if suffix else 'winter'
+    idx=next(i for i,s in enumerate(seasons) if s['id']==season)
+    light.rotation_euler=Vector(point(*vectors[idx])).to_track_quat('-Z','Y').to_euler()
+    for ob in leaves:
+        group,material_name=ob.name.split('_')
+        ob.hide_render=variant=='nu' or str(idx) not in group
+        if not ob.hide_render:
+            tone=leaf_tones[season][int(material_name[-1])]
+            rgba=tuple((c/255)**2.2 for c in bytes.fromhex(tone))+(1,)
+            shaders=ob.data.materials[0].node_tree.nodes
+            shaders['Principled BSDF'].inputs['Base Color'].default_value=rgba
+            shaders.get('Translucent BSDF').inputs['Color'].default_value=rgba
     eye,aim,camera.lens=views[view]
     cam.location=point(*eye)
     cam.rotation_euler=(Vector(point(*aim))-cam.location).to_track_quat('-Z','Y').to_euler()

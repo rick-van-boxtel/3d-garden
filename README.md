@@ -169,13 +169,13 @@ python3 model/finish.py blad-zomer blad-winter blad-april blad-mei
 
 Het stralenmodel gebruikt de glasopeningen en tafelpositie van deze versie van de woning. Controleer die vaste waarden in `rays.cpp` bij wijzigingen aan de basisgeometrie. De varianten delen één geometrische zoekboom. Elk bit van het masker in `scene.mjs` vertegenwoordigt een variant.
 
-## Winterlicht vanuit de woonkamer
+## Daglicht vanuit de woonkamer door de seizoenen
 
-Open `/woonkamer.html` om dezelfde lege kamer te zien met de huidige tuin, met alleen de pergola of met beide bouwwerken. Kies een bewolkte hemel of de zon van 21 december 2026 om 13.00 uur in Kaatsheuvel. Beide standpunten gebruiken een vaste lens en belichting per vergelijking. De schuiflijn gebruikt JavaScript. Volledige beelden zijn ook zonder JavaScript te selecteren. Voor de zelfstandige versie voer je na de build `python3 model/offline.py` uit.
+Open `/woonkamer.html` om dezelfde lege kamer te zien met de huidige tuin, met alleen de pergola of met beide bouwwerken. De pagina opent op het zonnige zomerbeeld vanaf de bank met beide bouwwerken. Kies 21 december, 21 maart, 15 mei, 21 juni of 21 oktober in 2026. Directe links werken met de fragmenten `#winter`, `#maart`, `#mei`, `#zomer` en `#herfst`. De zon staat op 13.00 uur lokale tijd in Kaatsheuvel. De bewolkte hemel is gelijk voor alle seizoenen, waardoor gelijke beelden kunnen worden gedeeld. Er zijn 48 renders voor 60 combinaties. Beide standpunten gebruiken een vaste lens en belichting per vergelijking. De schuiflijn gebruikt JavaScript. Volledige beelden zijn ook zonder JavaScript te selecteren. Voor de zelfstandige versie voer je na de build `python3 model/offline.py` uit.
 
-De beelden gebruiken Cycles met indirecte belichting. De aparte berekening in `model/light/room.json` beschrijft alleen rechtstreeks hemellicht en directe zon door de achterpui. De ingevoerde gevelrichting, materialen, snoei, omgeving en camerastandpunten zijn benaderingen. De vloerkaarten tellen per vak van 5 cm de zonnige intervallen van tien minuten op een heldere dag. Het gemiddelde telt ook vakken zonder zon mee. De tuinmeubels, binnenmeubels en regenton ontbreken in alle varianten. De kabelvariant en de variant zonder ranken zijn alleen doorgerekend.
+De beelden gebruiken Cycles met indirecte belichting. De aparte berekening in `model/light/room.json` beschrijft alleen rechtstreeks hemellicht en directe zon door de achterpui. De ingevoerde gevelrichting, materialen, snoei, omgeving en camerastandpunten zijn benaderingen. De vloerkaarten tellen per vak van 5 cm de zonnige intervallen van tien minuten op een heldere dag. Het gemiddelde telt ook vakken zonder zon mee. De tuinmeubels, binnenmeubels en regenton ontbreken in alle varianten. Het model gebruikt dezelfde groeicurve in `vines.mjs` en datums in `model/light/seasons.json` voor de bladgeometrie en de berekening. De kleur van het blad is illustratief. De kabelvariant, de variant zonder ranken en de scenario’s met 40% minder blad zijn alleen doorgerekend.
 
-Herbereken vanuit de projectmap met de afhankelijkheden van de jaarstudie. De parameter `--room` schakelt over naar de ongemeubileerde wintersituatie. De vaste afmetingen van de glasvakken in `rays.cpp` en de binnenmaten in `model/room.py` horen bij dit huis.
+Herbereken vanuit de projectmap met de afhankelijkheden van de jaarstudie. De parameter `--room` schakelt over naar de vijf ongemeubileerde seizoenssituaties. De vaste afmetingen van de glasvakken in `rays.cpp` en de binnenmaten in `model/room.py` horen bij dit huis.
 
 ```bash
 root="$PWD"
@@ -189,5 +189,6 @@ root="$PWD"
 views=( {kamer,bank}-{grijs,zon}-{nu,pergola,beide} )
 blender -b --python-exit-code 1 -P model/build.py -- 1120 12 "${views[@]}" compact concept woonkamer
 python3 model/finish.py "${views[@]}"
+bash model/light/room-renders.sh
 npm run build
 ```

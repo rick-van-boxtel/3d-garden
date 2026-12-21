@@ -80,3 +80,43 @@ details p{margin-top:12px}
 .legend i{width:60%;height:10px;border-radius:10px;background:linear-gradient(90deg,#243951,#396982,#9bbdc0,#f6df92,#ffb142,#d76b29)}
 @media(max-width:780px){.floor{grid-template-columns:1fr;gap:16px}}
 @media(scripting:none){.scene input,.hint,.line:after{display:none}}
+.season{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:20px;padding:5px;border-radius:17px}
+.season label span{display:grid;grid-template-columns:auto auto;align-items:center;justify-content:center;text-align:left;gap:2px 12px;line-height:1.35;padding:10px 0}
+.season em{font-size:12px;font-style:normal;opacity:.87}
+.season b{font-size:15px;font-weight:800}
+.season svg{grid-row:span 2;width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.season label:nth-child(1) svg{color:#4b6a84}
+.season label:nth-child(2) svg{color:#467455}
+.season label:nth-child(3) svg{color:#906078}
+.season label:nth-child(4) svg{color:#b26616}
+.season label:nth-child(5) svg{color:#a44925}
+.season label input:checked+span svg{color:#e0f6b2}
+main:has(#before:checked) .growth{display:none}
+.annual{display:grid;grid-template-columns:1.2fr 1fr;align-items:center;gap:6%;border-top:1px solid #c9d4c9;margin-top:24px;padding-top:24px}
+.annual p{font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed;text-align:left}
+th,td{padding:9px 6px;border-bottom:1px solid #dfe5dc}
+th:first-child{width:29%}
+thead th{font-size:12px}
+td,thead th:not(:first-child){text-align:right}
+td div{float:left;height:9px;width:calc(100% - 44px);margin-top:6px;border-radius:8px;background:#d6ded4}
+td i{display:block;height:100%;background:#df9a43;border-radius:8px}
+td:last-child i{background:#5b9275}
+@media(max-width:980px){
+ .season label span{gap:1px 6px}
+ .season svg{width:19px;height:19px}
+ .season b{font-size:13px}
+}
+@media(max-width:780px){
+ .annual{grid-template-columns:1fr;gap:16px}
+ .season{margin:0 0 12px;gap:1px;padding:3px}
+ .season label span{display:flex;flex-direction:column;text-align:center;gap:3px;padding:8px 0}
+ .season b{font-size:12px;white-space:normal;line-height:1.1;min-height:2.2em;display:flex;align-items:center}
+ .season em{font-size:11px}
+ .season svg{width:22px;height:22px}
+ table{font-size:13px}
+ th,td{padding:8px 3px}
+ th:first-child{width:31%}
+ header{margin-bottom:14px}
+}
+@media(max-width:380px){.season b{font-size:11px}thead th{font-size:11px}table{font-size:12px}.tag{font-size:10px}}

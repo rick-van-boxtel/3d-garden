@@ -76,7 +76,7 @@ export async function lightPage(standalone=false){
    const url='renders/blad-'+key+'.webp'
    return image(key,standalone?'data:image/webp;base64,'+(await readFile(url)).toString('base64'):url)
  }))
- let html=template.replace('ROOM',standalone?'':'<p style="margin:22px 0 28px"><a href="woonkamer.html">Winterlicht vanuit de woonkamer →</a></p>').replace('LINK',standalone?'Lichtstudie':'<a href="./#bladerdak">Bekijk in 3D</a>').replace('IMAGES',()=>images.join(''))
+ let html=template.replace('ROOM',standalone?'':'<p style="margin:22px 0 28px"><a href="woonkamer.html">Daglicht in de woonkamer · Vier seizoenen →</a></p>').replace('LINK',standalone?'Lichtstudie':'<a href="./#bladerdak">Bekijk in 3D</a>').replace('IMAGES',()=>images.join(''))
  if(standalone)html=html.replace('manrope.woff2','data:font/woff2;base64,'+(await readFile('manrope.woff2')).toString('base64'))
  return html
 }

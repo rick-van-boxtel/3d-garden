@@ -1,0 +1,7 @@
+[
+  {"id":"winter","date":"12-21","name":"Winter","label":"21 december","foliage":"Kale druivenranken"},
+  {"id":"maart","date":"03-21","name":"Vroege lente","label":"21 maart","foliage":"De ranken zijn nog kaal"},
+  {"id":"mei","date":"05-15","name":"Late lente","label":"15 mei","foliage":"Jong blad tussen de latten"},
+  {"id":"zomer","date":"06-21","name":"Zomer","label":"21 juni","foliage":"Een volgroeid groen bladerdak"},
+  {"id":"herfst","date":"10-21","name":"Herfst","label":"21 oktober","foliage":"Het blad verkleurt en valt deels af"}
+]
