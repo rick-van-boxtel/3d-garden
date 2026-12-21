@@ -56,6 +56,7 @@ const template=`<!doctype html>
 <header><div class="brand"><svg viewBox="0 0 42 42" width="38" height="38" aria-hidden="true"><rect width="42" height="42" rx="12" fill="#194e3c"/><path fill="#dcef9d" d="M10 31Q3 10 32 9Q31 34 13 32L26 16Z"/></svg>Tuin 33</div>LINK</header>
 <h1>Een groen dak tot aan de gevel</h1>
 <p class="intro">Zeven houten latten met daartussen zes fijne kabels. In de zomer vormt het blad één geheel, in de winter zie je de houten lijnen terug.</p>
+ROOM
 ${radios}<nav aria-label="Kies een dag">${labels}</nav>
 <div class="panels">IMAGES${days.map(panel).join('')}</div>
 <section class="year">
@@ -75,7 +76,7 @@ export async function lightPage(standalone=false){
    const url='renders/blad-'+key+'.webp'
    return image(key,standalone?'data:image/webp;base64,'+(await readFile(url)).toString('base64'):url)
  }))
- let html=template.replace('LINK',standalone?'Lichtstudie':'<a href="./#bladerdak">Bekijk in 3D</a>').replace('IMAGES',()=>images.join(''))
+ let html=template.replace('ROOM',standalone?'':'<p style="margin:22px 0 28px"><a href="woonkamer.html">Winterlicht vanuit de woonkamer →</a></p>').replace('LINK',standalone?'Lichtstudie':'<a href="./#bladerdak">Bekijk in 3D</a>').replace('IMAGES',()=>images.join(''))
  if(standalone)html=html.replace('manrope.woff2','data:font/woff2;base64,'+(await readFile('manrope.woff2')).toString('base64'))
  return html
 }

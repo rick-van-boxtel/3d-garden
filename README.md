@@ -168,3 +168,26 @@ python3 model/finish.py blad-zomer blad-winter blad-april blad-mei
 ```
 
 Het stralenmodel gebruikt de glasopeningen en tafelpositie van deze versie van de woning. Controleer die vaste waarden in `rays.cpp` bij wijzigingen aan de basisgeometrie. De varianten delen één geometrische zoekboom. Elk bit van het masker in `scene.mjs` vertegenwoordigt een variant.
+
+## Winterlicht vanuit de woonkamer
+
+Open `/woonkamer.html` om dezelfde lege kamer te zien met de huidige tuin, met alleen de pergola of met beide bouwwerken. Kies een bewolkte hemel of de zon van 21 december 2026 om 13.00 uur in Kaatsheuvel. Beide standpunten gebruiken een vaste lens en belichting per vergelijking. De schuiflijn gebruikt JavaScript. Volledige beelden zijn ook zonder JavaScript te selecteren. Voor de zelfstandige versie voer je na de build `python3 model/offline.py` uit.
+
+De beelden gebruiken Cycles met indirecte belichting. De aparte berekening in `model/light/room.json` beschrijft alleen rechtstreeks hemellicht en directe zon door de achterpui. De ingevoerde gevelrichting, materialen, snoei, omgeving en camerastandpunten zijn benaderingen. De vloerkaarten tellen per vak van 5 cm de zonnige intervallen van tien minuten op een heldere dag. Het gemiddelde telt ook vakken zonder zon mee. De tuinmeubels, binnenmeubels en regenton ontbreken in alle varianten. De kabelvariant en de variant zonder ranken zijn alleen doorgerekend.
+
+Herbereken vanuit de projectmap met de afhankelijkheden van de jaarstudie. De parameter `--room` schakelt over naar de ongemeubileerde wintersituatie. De vaste afmetingen van de glasvakken in `rays.cpp` en de binnenmaten in `model/room.py` horen bij dit huis.
+
+```bash
+root="$PWD"
+(
+  cd "$(mktemp -d)" || exit 1
+  node "$root/model/light/scene.mjs" --room &&
+  g++ -O3 -std=c++17 -fopenmp "$root/model/light/rays.cpp" -o rays &&
+  ./rays 12000 &&
+  python3 "$root/model/light/room-summary.py"
+)
+views=( {kamer,bank}-{grijs,zon}-{nu,pergola,beide} )
+blender -b --python-exit-code 1 -P model/build.py -- 1120 12 "${views[@]}" compact concept woonkamer
+python3 model/finish.py "${views[@]}"
+npm run build
+```
