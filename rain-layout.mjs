@@ -8,49 +8,50 @@ export function rainBalance(mm,stored=0,area=9){
 }
 
 export function collectionPoint(L,s){
-  const rear=s.z+s.depth
-  const x=s.x-.58,z=rear-.50
-  const pad=[x-.30,x+.30,z-.9,z+.3]
-  const fits=s.valid&&pad[0]>=Math.max(L.gx,L.gateX+L.gate+.10)&&pad[2]>=L.gz
-  return {x,z,pad,fits,pipeX:s.x-.095,pipeZ:rear-.112,scupperZ:rear-1.68}
+  const right=s.x+s.width,front=s.z
+  const x=right-.40,z=front-.41
+  // Leave the fence free. The narrow end of the screen abuts the front post.
+  const cabinet=[x-.36,x+.36,z-.39,z+.39]
+  const bed=[x-.55,x+.36,z-1.01,z-.39]
+  const pipeX=right-.11,pipeZ=front-.15
+  const reach=Math.hypot(Math.max(0,pipeX-L.tx1,L.px1-pipeX),pipeZ-L.tz1-L.drain)
+  // Space for the planting, side tap and a watering can, even after editing dimensions.
+  const fits=s.valid&&bed[2]>=L.gz+.50&&cabinet[0]-.48>s.pathX+.30&&bed[0]>s.pathX+.30
+  return {x,z,cabinet,bed,fits,pipeX,pipeZ,scupperZ:front+.68,reach}
 }
 
-// Shape the waterproof surface above the level ceiling. The low edge falls
-// towards the collector on the open side. Keep the two fence faces intact.
+// Keep the ceiling level. Form two planes meeting at the outlet by the front post.
 export function addDrainage(L,s){
   const r=collectionPoint(L,s)
   if(!r.fits)return s
   s.rain=r
-  const {pad:[a,b,c,d],pipeZ,scupperZ}=r
-  s.cutouts.push(r.pad)
-  for(const z of [c,c+.60])s.paving.push(['Keramiek1',a+.002,b-.002,z+.002,z+.598,.027,.055])
+  const {pipeX,scupperZ}=r
+  s.cutouts.push(r.cabinet,r.bed)
   const low=s.parts.find(part=>part[0]==='Dakvlak')[6]
   const rim=low+.154
-  const h=(x,z)=>low+.016*(x-s.x-.038)+.007*Math.abs(z-pipeZ)
+  const h=(x,z)=>low+.016*(z-s.z-.038)+.007*Math.abs(x-pipeX)
   r.low=low
-  r.high=h(s.x+s.width-.038,s.z+.038)
-  r.emergency=low+.052
+  r.high=h(s.x+.038,s.z+s.depth-.038)
+  r.emergency=low+.066
   const parts=[]
   for(const p of s.parts){
     const [m,x,x1,z,z1,y,y1]=p
     if(m==='Dakvlak'){
-      for(const [u,v] of [[z,pipeZ],[pipeZ,z1]]){
-        const base=[[x,v],[x1,v],[x1,u],[x,u]]
+      for(const [u,v] of [[x,pipeX],[pipeX,x1]]){
+        const base=[[u,z1],[v,z1],[v,z],[u,z]]
         const vertices=base.map(([a,b])=>[a,b,y]).concat(base.map(([a,b])=>[a,b,h(a,b)]))
         const faces=[[3,2,1,0],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]]
-        parts.push([m,x,x1,u,v,y,r.high,{vertices,faces}])
+        parts.push([m,u,v,z,z1,y,r.high,{vertices,faces}])
       }
     }else if(m==='Frame'&&y>=low){
       parts.push([m,x,x1,z,z1,rim,rim+y1-y])
     }else if(m==='Frame'&&y<low&&y1>low){
-      if(x===s.x&&x1-x<.04){
-        let start=z
-        for(const [centre,half,bottom,top] of [[scupperZ,.10,r.emergency,low+.115],[pipeZ,.055,low,low+.08]]){
-          const u=centre-half,v=centre+half
-          parts.push([m,x,x1,start,u,y,rim],[m,x,x1,u,v,y,bottom],[m,x,x1,u,v,top,rim])
-          start=v
-        }
-        parts.push([m,x,x1,start,z1,y,rim])
+      if(z===s.z&&z1-z<.04){
+        const u=pipeX-.055,v=pipeX+.055
+        parts.push([m,x,u,z,z1,y,rim],[m,u,v,z,z1,y,low],[m,u,v,z,z1,low+.08,rim],[m,v,x1,z,z1,y,rim])
+      }else if(x===s.x&&x1-x<.04){
+        const u=scupperZ-.10,v=scupperZ+.10
+        parts.push([m,x,x1,z,u,y,rim],[m,x,x1,u,v,y,r.emergency],[m,x,x1,u,v,low+.129,rim],[m,x,x1,v,z1,y,rim])
       }else parts.push([m,x,x1,z,z1,y,rim])
     }else parts.push(p)
   }

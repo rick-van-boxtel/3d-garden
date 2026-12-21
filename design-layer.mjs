@@ -36,6 +36,7 @@ export function designLayer(model){
   // Wait until a furnished area is actually visible before constructing its meshes.
   let pending={}
   function addMesh({material,geometry},attributes){
+    if(attributes.border&&/^(Blad|Bloei)/.test(material))materials[material].side=T.DoubleSide
     const mesh=new T.Mesh(geometry,materials[material])
     mesh.castShadow=mesh.receiveShadow=true
     mesh.userData=attributes
@@ -83,7 +84,7 @@ export function designLayer(model){
         root.add(mesh)
       }
       for(const detail of accents(items[key],key,style))addMesh(detail,{design:key,roof:style==='hout'})
-      if(items[key].rain)for(const detail of rainSet(items[key]))addMesh(detail,{design:key,roof:detail.roof})
+      if(items[key].rain)for(const detail of rainSet(items[key]))addMesh(detail,{design:key,roof:detail.roof,cover:detail.cover,border:detail.border})
     }
     const vine=trainedVine(items.pergola,materials,species)
     root.add(...vine)
@@ -92,7 +93,7 @@ export function designLayer(model){
     canopy=leaves.geometry
     bunches=fruit.geometry
   }
-  function display(pergola,shelter,leafAmount,cutaway=false,bare=false,clusterAmount=0,budAmount=0,showFurniture={}){
+  function display(pergola,shelter,leafAmount,cutaway=false,bare=false,clusterAmount=0,budAmount=0,showFurniture={},rainOptions={}){
     for(const [key,layout] of Object.entries(pending)){
       if(!(key==='pergola'?pergola:shelter)||showFurniture[key]===false)continue
       const makeSet=key==='pergola'?diningSet:loungeSet
@@ -100,8 +101,9 @@ export function designLayer(model){
       delete pending[key]
     }
     for(const part of root.children){
-      const {design,roof,vine}=part.userData
+      const {design,roof,vine,cover,border}=part.userData
       part.visible=(design==='pergola'?pergola:shelter)&&!(part.userData.furniture&&showFurniture[design]===false)&&!(cutaway&&roof)&&!((cutaway||bare)&&vine)
+        &&!(cover&&rainOptions.cover===false)&&!(border&&rainOptions.border===false)
     }
     for(const [mesh,fraction] of [[canopy,leafAmount],[bunches,clusterAmount],[buds,budAmount]]){
       if(!mesh)continue

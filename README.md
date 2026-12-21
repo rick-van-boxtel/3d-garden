@@ -23,7 +23,7 @@ Open **Ontwerp** of gebruik de link met `/#ontwerp` voor de smalle versie of `/#
 - Kies onder **Ontwerp** voor druif of blauwe regen en een maand. Met **Kaal frame** zie je alleen de constructie. **Winter** laat de kale ranken zien. De zonstudie volgt de gekozen plant en de ingestelde datum.
 - De overkapping heeft twee gesloten houten wanden langs de schuttingen. Dak en vloer meten elk 3 × 3 m. De vloer gebruikt 5 × 5 tegels van 60 × 60 cm. De vrije hoogte is 2,30 m. Bij de basismaten ligt de buitenkant van de staanders circa 5 cm van de binnenkant van de betonnen schuttingpalen. De dakrand en wanden liggen op dezelfde buitenlijn. Er blijft circa 1,84 m tussen de daken.
 - Alle zes staanders lopen door tot onder het maaiveld. De vier hoektegels hebben een open L-vorm met een staander van 12 × 12 cm in de hoek en een schematische voeg van 8 mm langs de twee binnenzijden. Er loopt geen tegelstrook buiten de palen of wanden door. Het detail onder **Ontwerp** toont de rechterachterhoek zonder dak en wanden. De maatlabels volgen het model. Grotere tussenruimtes zijn schematisch weergegeven.
-- Open **Ontwerp → Afwatering en regenton** of ga naar `/#regenwater`. De optie voegt aan de poortzijde twee tegels, een ton van 100 liter en een regenpijp met vulautomaat toe. De dakrand komt in de schets circa 7 cm hoger voor afschot en opstand. Een aparte nooduitloop wijst naar het gras.
+- Open **Ontwerp → Afwatering en regenton** of ga naar `/#regenwater`. Aan de voorste paal bij de schutting staat de ton van 100 liter in een houten ombouw met een afneembaar deksel en zijpaneel. De kraan wijst naar het gazon. Bekijk de hoek vanaf het terras, vanaf de bank en van boven. In 3D kun je de ombouw en de bloemenborder afzonderlijk verbergen. De renders tonen een zomervoorbeeld op basis van de oorspronkelijke maten. De dakrand komt in de schets circa 7 cm hoger voor afschot en opstand. Een aparte nooduitloop wijst naar het gras.
 - De regenmodule rekent per bui met 9 m² horizontaal dak, 80% geschatte opbrengst en 10 liter per week. De uitkomst bij een volle ton is een indicatie van het volume dat doorstroomt. Voor de dimensionering tellen de piekintensiteit en de hele dakoppervlakte. Laat ook de draagkracht bij waterophoping en het afschot na doorbuiging controleren.
 - De mogelijke infiltratieblokken liggen bij de terrasgoot. Type, capaciteit, grondwaterstand en de hoogte van een eventuele aansluiting zijn onbekend. Er is geen ondergrondse verbinding gemodelleerd. Houd de staanderfundering vrij en plaats de volle ton op een stabiele, vlakke ondergrond.
 - De 5 cm ruimte is een ontwerpkeuze. Controleer de hele schuttinglijn op uitspringende palen en scheefstand. Houd rekening met de montagevolgorde van de gesloten wanden, onderhoud en de afvoer van regenwater op eigen terrein. De strook is te smal om erachter te werken.
@@ -38,8 +38,8 @@ Open **Ontwerp** of gebruik de link met `/#ontwerp` voor de smalle versie of `/#
 blender -b -P model/build.py -- 1440 10 frame buisbreed concept dense render
 blender -b -P model/build.py -- 1440 10 smal buissmal schets winter pergola overkapping paal compact concept dense render
 python model/finish.py frame buisbreed smal buissmal schets winter pergola overkapping paal
-blender -b --python-exit-code 1 -P model/build.py -- 1296 8 regenton regendak vulpunt zwart inrichting compact concept regenwater dense render
-python model/finish.py regenton regendak vulpunt
+blender -b --python-exit-code 1 -P model/build.py -- 1200 5 regenton regendak vulpunt vanafbank zwart inrichting compact concept regenwater dense render
+python model/finish.py regenton regendak vulpunt vanafbank
 ```
 
 Met `woning compact concept dense render save saveonly` na de twee getallen maak je een apart Blender-bestand. Laat `compact` weg voor de brede versie.
