@@ -15,7 +15,7 @@ material('Dakvlak',[.105,.12,.125],'steen',scale=1.6,bump=.012)
 variants('Eik','hout',[1.1,.81,.52],[.82,.92,1,1.07,1.16],1.7,.008)
 if 'inrichting' in args:
     style=next(k for k in ('zwart','hout','zand') if k in args)
-    furnished=json.loads(subprocess.check_output(['node','model/furnished.mjs',style,'lichtstudie' if 'lichtstudie' in args else 'standaard','regenwater' if 'regenwater' in args else ''],cwd=root))
+    furnished=json.loads(subprocess.check_output(['node','model/furnished.mjs',style,'lichtstudie' if 'lichtstudie' in args else 'standaard',next((v for v in ('regenwater','regenwater-voor') if v in args),'')],cwd=root))
     concept=furnished['plan']
     for name,tone in furnished['finishes'].items():
         material(name,tone,rough=.72)

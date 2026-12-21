@@ -5,7 +5,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 export const finishes={
   Zand:'d7c8b0',Kussen:'c3b19f',Rug:'cdbcae',Bies:'aa9987',Zitting:'eee5d3',
-  Aarde:'493b32',Blad0:'33532b',Blad1:'547334',Blad2:'819544',Blad3:'aaba55',
+  Kiezel:'888077',Aarde:'493b32',Blad0:'33532b',Blad1:'547334',Blad2:'819544',Blad3:'aaba55',
   Pluim:'e0c397',Bloei0:'f6f2d5',Bloei1:'d6df9e',Bloei2:'f3efeb',
   Messing:'b18a51',Koord:'73705a',Stel:'363e36',Rubber:'393632',Ivoor:'e2d5be'
 }

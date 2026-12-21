@@ -4,7 +4,8 @@ import {design} from '../design.mjs'
 import {styledParts,placement,finishes,diningSet,loungeSet,accents} from '../furniture.mjs'
 
 const L=JSON.parse(readFileSync(new URL('../layout.json',import.meta.url)))
-const plan=design(L,0,true,process.argv.includes("lichtstudie"),process.argv.includes("regenwater")),style=process.argv[2]
+const rain=process.argv.includes("regenwater-voor")?"front":process.argv.includes("regenwater")
+const plan=design(L,0,true,process.argv.includes("lichtstudie"),rain),style=process.argv[2]
 const furniture=placement(L,plan)
 const batches=[]
 for(const [key,item] of Object.entries(plan)){

@@ -1,11 +1,21 @@
-import {Vector3} from 'three'
+import {Vector3,IcosahedronGeometry} from 'three'
 import {planting} from './rain-planting.mjs'
 import {batch} from './furniture.mjs'
 
-const V=(...xyz)=>new Vector3(...xyz)
+// Local X runs towards the fence and local Z towards the shelter.
+// Swap coordinates before building the meshes to preserve face winding and timber UVs.
 export function rainSet(s){
-  const {x,z,pipeX:px,pipeZ:pz,low,emergency,scupperZ,cabinet:[a,b]}=s.rain
-  const tank=batch(),roof=batch(),cover=batch()
+  const {rear,low,emergency,scupper,stones}=s.rain
+  const {x,z,pipeX:px,pipeZ:pz,cabinet:[a,b]}=rear?
+    {x:s.rain.z,z:s.rain.x,pipeX:s.rain.pipeZ,pipeZ:s.rain.pipeX,cabinet:s.rain.cabinet.slice(2)}:s.rain
+  const V=(x,y,z)=>rear?new Vector3(z,y,x):new Vector3(x,y,z)
+  function localBatch(){
+    const group=batch()
+    const block=group.block
+    if(rear)group.block=(m,x,y,z,w,h,d,r)=>block(m,z,y,x,d,h,w,r)
+    return group
+  }
+  const tank=localBatch(),roof=localBatch(),cover=localBatch()
   const {rod,block}=tank
   const drum=(m,a,b,r)=>rod(m,V(x,a,z),V(x,b,z),r,64)
   // Opaque barrel, raised for the watering can. ~100 L below the fill line.
@@ -78,7 +88,7 @@ export function rainSet(s){
   rod('Rubber',along(.085),along(.55),.021,16)
   for(const t of [.135,.425])rod('Stel',along(t),along(t+.07),.029,16)
 
-  const wall=s.z
+  const wall=rear?s.x:s.z
   roof.block('Frame',px,low-.065,pz+.028,.184,.104,.246)
   for(const side of [-1,1])
     roof.block('Frame',px+side*.088,low+.031,pz+.028,.009,.09,.246)
@@ -87,13 +97,40 @@ export function rainSet(s){
   roof.block('Frame',px,low-.003,wall-.025,.11,.006,.165)
   for(let i=-4;i<=4;i++)roof.block('Stel',px+i*.012,low+.032,wall+.045,.004,.064,.008,.001)
   roof.block('Stel',px,low+.065,wall+.045,.114,.007,.009)
-  // Independent gravity spill clear of the stepping stones, tap and planting.
-  roof.block('Frame',s.x-.125,emergency-.005,scupperZ,.33,.01,.212)
+  // The secondary outlet stays open to the air, independent of the tank and pipe.
+  const tip=rear?scupper.z:scupper.x,edge=rear?s.z:s.x
+  const span=edge+.04-tip,mid=tip+span/2,axis=rear?scupper.x:scupper.z
+  roof.block('Frame',mid,emergency-.005,axis,span,.01,.212)
   for(const sign of [-1,1])
-    roof.block('Frame',s.x-.125,emergency+.025,scupperZ+sign*.104,.33,.056,.008)
+    roof.block('Frame',mid,emergency+.025,axis+sign*.104,span,.056,.008)
+  const splash=batch()
+  if(stones)stoneBed(splash,stones)
   const garden=batch()
   planting(garden,s.rain.bed)
-  return [...tank.finish(),...garden.finish().map(piece=>({...piece,border:true})),
+  return [...tank.finish(),...splash.finish(),...garden.finish().map(piece=>({...piece,border:true})),
     ...cover.finish().map(piece=>({...piece,cover:true})),
     ...roof.finish().map(piece=>({...piece,roof:true}))]
+}
+
+// A visible splash surface only. No assumed underground connection or storage volume.
+function stoneBed({block,add},[a,b,c,d]){
+  block('Aarde',(a+b)/2,.041,(c+d)/2,b-a,.024,d-c,.001)
+  for(const x of [a,b])block('Frame',x,.046,(c+d)/2,.005,.032,d-c,.001)
+  let seed=127
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  // Place large stones first. Fill the gaps with smaller river gravel.
+  const tones=['Kiezel','Koord','Kussen','Zand','Rubber','Kiezel']
+  const placed=[]
+  for(const [size,count] of [[.055,250],[.034,450],[.018,1400]]){
+    for(let i=0;i<count;i++){
+      const r=size*(.72+random()*.46)
+      const x=a+r+random()*(b-a-2*r),z=c+r+random()*(d-c-2*r)
+      if(placed.some(([u,v,s])=>(x-u)**2+(z-v)**2<(.81*(s+r))**2))continue
+      placed.push([x,z,r])
+      const stone=new IcosahedronGeometry(1,r>.024?1:0)
+      stone.scale(r,r*(.38+random()*.28),r*(.64+.29*random()))
+      stone.rotateY(random()*Math.PI).rotateZ(random()*.4-.2).translate(x,.056+r*.21,z)
+      add(tones[Math.floor(random()*tones.length)],stone)
+    }
+  }
 }

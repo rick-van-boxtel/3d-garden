@@ -114,7 +114,8 @@ export function design(L,stepChoice=0,compact=false,wires=false,rain=false){
     shelter:{sideGap:sideFence-right,rearGap:rearFence-back,parts:shelter,posts:corners,paving,joints,steps,cutouts,...route,gap,pathX,x:left,z:front,width:3,depth:3,height:h+.275,clear:h-.05,
       valid:left>=L.gx&&front>=L.gz}
   }
-  if(rain)addDrainage(L,plan.shelter)
+  // The enabled default is the rear fence. 'front' restores the terrace comparison.
+  if(rain)addDrainage(L,plan.shelter,rain!=='front')
   return plan
 }
 

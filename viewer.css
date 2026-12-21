@@ -463,6 +463,7 @@ progress::-webkit-progress-value{background:var(--green)}
 #rainInfo .rainOptions label{font-size:12px;border:0}
 #rainInfo .rainOptions input{order:-1}
 #rainInfo .designActions button{width:auto;flex:1}
-#rainInfo .designActions #atRoof{flex:.57}
+#rainInfo .designActions :is(#atRoof,#atTank){flex:.52}
+#rainInfo #rainPosition button[aria-pressed=true]{background:var(--green);color:white}
 #rainInfo .concepts img{height:60px}
 @media(max-width:660px){#rainInfo{scroll-margin-top:41px}}

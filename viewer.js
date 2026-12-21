@@ -1,4 +1,4 @@
-import {rainPanel,bindRain,rainImages} from './rain-panel.mjs'
+import {rainPanel,bindRain,rainImages,frontImages,syncRain} from './rain-panel.mjs'
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -92,7 +92,7 @@ const groups={
 }
 let group='',previousView='overzicht'
 const phases=['april','mei','summer','augustus']
-const rainOptions={cover:true,border:true}
+const rainOptions={cover:true,border:true,position:'rear'}
 let rain=location.hash==='#regenwater'
 let wires=location.hash==='#bladerdak'
 let species='druif',growth=wires?'summer':'bare',compact=location.hash!=='#ontwerp-breed'
@@ -100,7 +100,7 @@ const cm=n=>fmt(n*100,1).replace(/,0$/,'')+' cm'
 // A wider path or a changed garage door can rule out the full-width frame.
 function measuredDesign(){
   if(!compact&&L.px1<L.greyEnd)compact=true
-  return design(L,0,compact,wires,rain)
+  return design(L,0,compact,wires,rain&&rainOptions.position)
 }
 let sketch=measuredDesign(), structures, choice={pergola:false,shelter:false}
 const furnished={pergola:true,shelter:true}
@@ -226,10 +226,15 @@ function studioLight(name){
 }
 function furnitureCamera(zone){
   if(sketch.shelter.rain){
-    const {x,z}=sketch.shelter.rain
-    if(zone==='rain')return [[x-3.03,z-2.50,1.50],[x-.58,z+.16,.99],34]
-    if(zone==='bench')return [[x-1.24,z+2.84,1.19],[x-.33,z-.08,1.12],29]
-    if(zone==='roof')return [[x-3.40,z-2,6.32],[x-1.09,z+1.44,1.94],31]
+    const {x,z,rear}=sketch.shelter.rain
+    const {x:left,z:front}=sketch.shelter
+    // Keep the overview and roof cameras fixed while comparing the two positions.
+    if(zone==='rain')return [[left-4.04,front-1.47,2.14],[left+.50,front+1.03,1.20],24.5]
+    if(zone==='roof')return [[left-1.85,front-2.57,6.32],[left+1.24,front+1.02,1.83],32]
+    if(zone==='bench')return rear?[[x+2.85,z-1.07,1.18],[x,z-.33,1.05],30]:
+      [[x-1.24,z+2.84,1.19],[x-.33,z-.08,1.12],29]
+    if(zone==='tank')return rear?[[x-1.83,z-2.35,1.36],[x+.22,z-.1,.94],38]:
+      [[x-2.30,z-1.39,1.19],[x-.18,z-.15,.69],34]
   }
   const {dining:d,lounge:s}=placement(L,sketch,pulled)
   if(zone==='shelter'&&s.fits)return [[s.wall-2.32,Math.max(.5,s.rear-6.85),1.87],[s.wall-1.32,s.rear-1.32,1.26],34]
@@ -740,9 +745,7 @@ function sync(){
     $('stones').textContent=steps.length?'60 × 40 cm per tegel. '+spacing:'Te weinig gras voor een losse staptegel.'
     syncFurniture()
     $('rainInfo').hidden=!included('shelter')
-    $('rainDetails').hidden=!sketch.shelter.rain
-    $('rainFit').hidden=!rain||!!sketch.shelter.rain
-    if(sketch.shelter.rain)$('rainReach').textContent='≈ '+fmt(sketch.shelter.rain.reach,1)+' m'
+    syncRain($,rain,rainOptions,sketch.shelter.rain)
     $('frameOptions').hidden=!included('pergola')
     $('plantControls').hidden=plan
     for(const button of $('species').children)button.setAttribute('aria-pressed',String(button.dataset.kind===species&&growth!=='bare'))
@@ -842,7 +845,7 @@ function designDetails(){
   }).join('')
   for(const button of $('stepChoice').children)button.onclick=()=>{
     if(sketch.shelter.steps.length!==+button.dataset.steps){
-      sketch=design(L,+button.dataset.steps,compact,wires,rain)
+      sketch=design(L,+button.dataset.steps,compact,wires,rain&&rainOptions.position)
       rebuildDesign()
     }
     if(!plan)go('boven')
@@ -1046,7 +1049,7 @@ function showDesign(){
   for(const button of $('frameWidth').children)button.onclick=()=>{
     if(compact===(button.id==='compact'))return
     compact=button.id==='compact'
-    sketch=design(L,sketch.shelter.steps.length,compact,wires,rain)
+    sketch=design(L,sketch.shelter.steps.length,compact,wires,rain&&rainOptions.position)
     rebuildDesign()
     document.querySelector('#content .structures').innerHTML=switches()
     bindSwitches()
@@ -1075,12 +1078,16 @@ function showDesign(){
     sync()
     draw()
   }
-  bindRain($,active=>{
+  bindRain($,(active,position)=>{
     rain=active
-    sketch=design(L,sketch.shelter.steps.length,compact,wires,rain)
+    if(position)rainOptions.position=position
+    sketch=design(L,sketch.shelter.steps.length,compact,wires,rain&&rainOptions.position)
     rebuildDesign()
-    if(sketch.shelter.rain)go('hoek','','rain')
-    else if(['rain','bench','roof'].includes(camera.userData.focus))go('hoek')
+    const focus=camera.userData.focus
+    const rainView=['rain','bench','roof','tank'].includes(focus)
+    if(sketch.shelter.rain){
+      if(!position||!plan)go('hoek','',position&&rainView?focus:'rain')
+    }else if(rainView)go('hoek')
     updateLayers()
     sync()
     draw()
@@ -1091,7 +1098,7 @@ function showDesign(){
   })
   $('wires').onchange=e=>{
     wires=e.target.checked
-    sketch=design(L,sketch.shelter.steps.length,compact,wires,rain)
+    sketch=design(L,sketch.shelter.steps.length,compact,wires,rain&&rainOptions.position)
     rebuildDesign()
     designDetails()
     updateLayers()
@@ -1108,10 +1115,10 @@ function showDesign(){
   draw()
 }
 on('design',showDesign)
-const photos={...rainImages,...conceptImages,...names,boven:'Plattegrond',aanzicht:'Gevelaanzicht'}
+const photos={...rainImages,...frontImages,...conceptImages,...names,boven:'Plattegrond',aanzicht:'Gevelaanzicht'}
 const previewBox=$('lightbox')
 function showPhoto(id){
-  const series=name=>name in rainImages?rainImages:name in conceptImages?conceptImages:names
+  const series=name=>name in rainImages?rainImages:name in frontImages?frontImages:name in conceptImages?conceptImages:names
   const ids=Object.keys(photos).filter(key=>series(key)===series(id))
   let index=ids.indexOf(id)
   const update=offset=>{
