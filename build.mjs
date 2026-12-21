@@ -1,3 +1,4 @@
+import {roomPage} from './model/light/room-page.mjs'
 import {lightPage} from './model/light/page.mjs'
 import { build } from 'esbuild'
 import { gzipSync } from 'node:zlib'
@@ -14,3 +15,4 @@ await Promise.all(assets.map(name=>copyFile(name,'dist/'+name)))
 const glb=await readFile('garden.glb')
 await writeFile('dist/garden.glb.gz',gzipSync(glb,{level:6}))
 await writeFile('dist/licht.html',await lightPage())
+await writeFile('dist/woonkamer.html',await roomPage())

@@ -52,6 +52,16 @@ if 'concept' in args:
 if 'inrichting' in args:
     views['tafel-'+style]=([5.31,7.62,2.20],[6.24,1.80,1.39],29)
     views['lounge-'+style]=([6.97,1.32,1.87],[7.98,6.85,1.26],37)
+if 'regenwater-voor' in args:
+    views['regenton']=([4.90,1.57,1.60],[8.02,5.79,1.24],29)
+    views['regendak']=([5.67,2.93,6.32],[7.98,6.37,1.94],31)
+    views['vulpunt']=([6.76,3.54,1.19],[8.89,4.78,.69],34)
+    views['vanafbank']=([7.83,7.77,1.19],[8.74,4.85,1.12],29)
+if 'regenwater' in args:
+    views['ton-achter']=([2.43,3.87,2.14],[6.96,6.37,1.20],24.5)
+    views['ton-dak']=([4.62,2.77,6.6],[7.71,6.36,1.83],32)
+    views['ton-bank']=([8.90,6.87,1.18],[6.06,7.61,1.05],30)
+    views['ton-border']=([5.12,4.14,1.90],[8.98,4.88,1.35],29)
 plant_views={}
 if 'planten' in args:
     plant_views={species+month:str(i) for i,month in enumerate(['04','05','06','08'])}
@@ -87,6 +97,8 @@ for name in args:
     # Studio key light for the axonometric view. Use distinct photo angles for each still.
     direction={'paal':(5,3,-8),'winter':(4.5,-4,-7),'schets':(4.5,-4,-7),'pergola':(4.4,-5.7,-6),'overkapping':(7,3,-4),'achterhek':(-2,6,-5),'overzicht':(5.3,-4,-7),'boven':(-1,-1,-10),'terras':(-5,3,-5),'hoek':(5,4,-6),'gevel':(5,-6,-5)}.get(name,(5,-6,-7))
     if name.startswith('lounge-'): direction=(3,5,-4.2)
+    if name in ('regenton','regendak','vulpunt','vanafbank'): direction=(5,.88,-6.2)
+    if name.startswith('ton-'): direction=(4.8,1.5,-6.0)
     if name.startswith('tafel-'): direction=(4,-6,-5)
     if name.startswith('blad-'):
         # Illustrative views around early afternoon. Numerical results use the separate ray study.

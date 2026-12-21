@@ -473,3 +473,5 @@ if 'export' in args:
 if 'dense' in args: turf(270000)
 if 'render' in args:
     exec((root/'model/render.py').read_text())
+if 'woonkamer' in args:
+    exec((root/'model/room.py').read_text())

@@ -22,6 +22,7 @@ for name in sys.argv[1:]:
     assert not od.GetDeviceError(device)
     od.ReleaseFilter(f)
     od.ReleaseDevice(device)
-    arr[:,:,:3]=result*.91+rgb*.09
+    grain=.02 if name.startswith(('kamer-', 'bank-')) else .09
+    arr[:,:,:3]=result*(1-grain)+rgb*grain
     output=Image.fromarray(np.uint8(np.clip(arr*255,0,255)))
     output.save(path/(name+'.webp'),quality=94,method=5)

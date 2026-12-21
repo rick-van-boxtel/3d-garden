@@ -1,6 +1,6 @@
 #include<bits/stdc++.h>
 using namespace std;
-constexpr int K=12, DAYS=9, ALL=(1<<K)-1;
+constexpr int K=12, ALL=(1<<K)-1;
 struct V{
  float x,y,z;
  float& operator[](int i){return i==0?x:i==1?y:z;}
@@ -60,9 +60,10 @@ int main(int argc,char**argv){
  build(0,ts.size());for(auto&t:ts){t.b=t.b-t.a;t.c=t.c-t.a;}
  vector<Sun> sun;Sun s;ifstream file("sun.txt");while(file>>s.b>>s.i>>s.t>>s.leaf>>s.d.x>>s.d.y>>s.d.z)sun.push_back(s);
  if(sun.empty())return 1;
+ int days=0;for(auto&r:sun)days=max(days,r.i+1);
  const int W=108,H=106;int N=argc>1?atoi(argv[1]):3000;
  vector<array<double,K>> through(sun.size()),table(sun.size()),floorArea(sun.size());
- vector<int> maps(DAYS*K*W*H,0);
+ vector<int> maps(days*K*W*H,0);
  #pragma omp parallel for schedule(dynamic)
  for(int i=0;i<sun.size();i++){
  auto [b,md,t,l,d]=sun[i];int count=0;
@@ -106,9 +107,9 @@ int main(int argc,char**argv){
  ofstream out("maps",ios::binary);out.write((char*)maps.data(),maps.size()*sizeof(int));
  ofstream dif("sky.csv");
  // Uniform sky solid angles, CIE overcast luminance proportional to 1+2 sin(altitude).
- vector<array<double,K>> sky(DAYS*5);
+ vector<array<double,K>> sky(days*5);
  #pragma omp parallel for schedule(dynamic)
- for(int idx=0;idx<DAYS*5;idx++){
+ for(int idx=0;idx<days*5;idx++){
  int md=idx/5,zone=idx%5;
  float l=0;for(auto&r:sun)if(r.i==md){l=r.leaf;break;}
  mt19937 gen(33+zone);uniform_real_distribution<float> rnd(0,1);
@@ -129,5 +130,5 @@ int main(int argc,char**argv){
  for(int k=0;k<K;k++)if(m>>k&1)sky[idx][k]+=weight;
  }
  }
- for(int j=0;j<DAYS*5;j++)for(int k=0;k<K;k++)dif<<j/5<<','<<j%5<<','<<k<<','<<sky[j][k]<<'\n';
+ for(int j=0;j<days*5;j++)for(int k=0;k<K;k++)dif<<j/5<<','<<j%5<<','<<k<<','<<sky[j][k]<<'\n';
 }

@@ -23,6 +23,11 @@ Open **Ontwerp** of gebruik de link met `/#ontwerp` voor de smalle versie of `/#
 - Kies onder **Ontwerp** voor druif of blauwe regen en een maand. Met **Kaal frame** zie je alleen de constructie. **Winter** laat de kale ranken zien. De zonstudie volgt de gekozen plant en de ingestelde datum.
 - De overkapping heeft twee gesloten houten wanden langs de schuttingen. Dak en vloer meten elk 3 × 3 m. De vloer gebruikt 5 × 5 tegels van 60 × 60 cm. De vrije hoogte is 2,30 m. Bij de basismaten ligt de buitenkant van de staanders circa 5 cm van de binnenkant van de betonnen schuttingpalen. De dakrand en wanden liggen op dezelfde buitenlijn. Er blijft circa 1,84 m tussen de daken.
 - Alle zes staanders lopen door tot onder het maaiveld. De vier hoektegels hebben een open L-vorm met een staander van 12 × 12 cm in de hoek en een schematische voeg van 8 mm langs de twee binnenzijden. Er loopt geen tegelstrook buiten de palen of wanden door. Het detail onder **Ontwerp** toont de rechterachterhoek zonder dak en wanden. De maatlabels volgen het model. Grotere tussenruimtes zijn schematisch weergegeven.
+- Open **Ontwerp → Afwatering en regenton** of ga naar `/#regenwater`. De optie **Achterschutting** zet de ton van 100 liter bij de achterste staander aan de poortkant. Het dak helt naar de regenpijp bij de ton. De aparte nooduitloop wijst naar de keien achter de bestaande bloemen aan de terraskant. Controleer waar het water uit deze strook veilig kan wegstromen.
+- Met **Bij terras** vergelijk je de vorige positie bij de bloemen, met de nooduitloop boven het gras. **Overzicht** en **Dak** houden bij het wisselen hetzelfde camerastandpunt. **Ton** en **Vanaf bank** volgen de gekozen hoek. De 3D-ombouw en de bloemen zijn onafhankelijk te verbergen. De renders tonen een zomervoorbeeld op basis van de oorspronkelijke maten.
+- Bij de oorspronkelijke maten is de afstand van de regenpijp tot de terrasgoot in een rechte lijn circa 5,1 m aan de achterschutting en circa 2,1 m bij het terras. Dit zijn geen leidinglengtes. Een volle ton laat het water via de vulautomaat door de regenpijp stromen. De nooduitloop is uitsluitend bedoeld voor een te hoog waterpeil op het dak.
+- De regenmodule rekent per bui met 9 m² horizontaal dak, 80% geschatte opbrengst en 10 liter per week. De uitkomst bij een volle ton is een indicatie van het volume dat doorstroomt. Voor de dimensionering tellen de piekintensiteit en de hele dakoppervlakte. Laat ook de draagkracht bij waterophoping en het afschot na doorbuiging controleren.
+- De mogelijke infiltratieblokken liggen bij de terrasgoot. Type, capaciteit, grondwaterstand en de hoogte van een eventuele aansluiting zijn onbekend. Er is geen ondergrondse verbinding gemodelleerd. Houd de staanderfundering vrij en plaats de volle ton op een stabiele, vlakke ondergrond.
 - De 5 cm ruimte is een ontwerpkeuze. Controleer de hele schuttinglijn op uitspringende palen en scheefstand. Houd rekening met de montagevolgorde van de gesloten wanden, onderhoud en de afvoer van regenwater op eigen terrein. De strook is te smal om erachter te werken.
 - Tussen de tegelvloeren ligt circa 2,26 m, waarvan 11 cm goot en rand en 2,15 m gras. Bij drie staptegels van 60 × 40 cm liggen de middelpunten op 42,5, 107,5 en 172,5 cm vanaf de grasrand. Dat geeft 25 cm gras tussen de tegels en 22,5 cm aan de uiteinden. Met twee tegels en gelijke grasstroken liggen de middelpunten circa 85 cm uit elkaar.
 - Wissel tussen **2 tegels** en **3 tegels** om de plattegronden te vergelijken. De maatlijn loopt tussen de eerste twee middelpunten. De [rekenhulp voor staptegels](https://github.com/homo-techno/fullcalculator/blob/ffefa98b7216fb5fdb711780e4fba80d09170df1/src/calculators/stepping-stone-calc.ts) noemt 22 tot 26 inch (circa 56 tot 66 cm) als vuistregel. Test je eigen staplengte met losse markeringen. Bij gewijzigde tuinmaten bepaalt de viewer het aantal opnieuw met 65 cm als streefafstand.
@@ -35,6 +40,10 @@ Open **Ontwerp** of gebruik de link met `/#ontwerp` voor de smalle versie of `/#
 blender -b -P model/build.py -- 1440 10 frame buisbreed concept dense render
 blender -b -P model/build.py -- 1440 10 smal buissmal schets winter pergola overkapping paal compact concept dense render
 python model/finish.py frame buisbreed smal buissmal schets winter pergola overkapping paal
+blender -b --python-exit-code 1 -P model/build.py -- 1200 5 ton-achter ton-border ton-dak ton-bank zwart inrichting compact concept regenwater dense render
+python model/finish.py ton-achter ton-border ton-dak ton-bank
+blender -b --python-exit-code 1 -P model/build.py -- 1200 5 regenton regendak vulpunt vanafbank zwart inrichting compact concept regenwater-voor dense render
+python model/finish.py regenton regendak vulpunt vanafbank
 ```
 
 Met `woning compact concept dense render save saveonly` na de twee getallen maak je een apart Blender-bestand. Laat `compact` weg voor de brede versie.
@@ -159,3 +168,27 @@ python3 model/finish.py blad-zomer blad-winter blad-april blad-mei
 ```
 
 Het stralenmodel gebruikt de glasopeningen en tafelpositie van deze versie van de woning. Controleer die vaste waarden in `rays.cpp` bij wijzigingen aan de basisgeometrie. De varianten delen één geometrische zoekboom. Elk bit van het masker in `scene.mjs` vertegenwoordigt een variant.
+
+## Daglicht vanuit de woonkamer door de seizoenen
+
+Open `/woonkamer.html` om dezelfde lege kamer te zien met de huidige tuin, met alleen de pergola of met beide bouwwerken. De pagina opent op het zonnige zomerbeeld vanaf de bank met beide bouwwerken. Kies 21 december, 21 maart, 15 mei, 21 juni of 21 oktober in 2026. Directe links werken met de fragmenten `#winter`, `#maart`, `#mei`, `#zomer` en `#herfst`. De zon staat op 13.00 uur lokale tijd in Kaatsheuvel. De bewolkte hemel is gelijk voor alle seizoenen, waardoor gelijke beelden kunnen worden gedeeld. Er zijn 48 renders voor 60 combinaties. Beide standpunten gebruiken een vaste lens en belichting per vergelijking. De schuiflijn gebruikt JavaScript. Volledige beelden zijn ook zonder JavaScript te selecteren. Voor de zelfstandige versie voer je na de build `python3 model/offline.py` uit.
+
+De beelden gebruiken Cycles met indirecte belichting. De aparte berekening in `model/light/room.json` beschrijft alleen rechtstreeks hemellicht en directe zon door de achterpui. De ingevoerde gevelrichting, materialen, snoei, omgeving en camerastandpunten zijn benaderingen. De vloerkaarten tellen per vak van 5 cm de zonnige intervallen van tien minuten op een heldere dag. Het gemiddelde telt ook vakken zonder zon mee. De tuinmeubels, binnenmeubels en regenton ontbreken in alle varianten. Het model gebruikt dezelfde groeicurve in `vines.mjs` en datums in `model/light/seasons.json` voor de bladgeometrie en de berekening. De kleur van het blad is illustratief. De kabelvariant, de variant zonder ranken en de scenario’s met 40% minder blad zijn alleen doorgerekend.
+
+Herbereken vanuit de projectmap met de afhankelijkheden van de jaarstudie. De parameter `--room` schakelt over naar de vijf ongemeubileerde seizoenssituaties. De vaste afmetingen van de glasvakken in `rays.cpp` en de binnenmaten in `model/room.py` horen bij dit huis.
+
+```bash
+root="$PWD"
+(
+  cd "$(mktemp -d)" || exit 1
+  node "$root/model/light/scene.mjs" --room &&
+  g++ -O3 -std=c++17 -fopenmp "$root/model/light/rays.cpp" -o rays &&
+  ./rays 12000 &&
+  python3 "$root/model/light/room-summary.py"
+)
+views=( {kamer,bank}-{grijs,zon}-{nu,pergola,beide} )
+blender -b --python-exit-code 1 -P model/build.py -- 1120 12 "${views[@]}" compact concept woonkamer
+python3 model/finish.py "${views[@]}"
+bash model/light/room-renders.sh
+npm run build
+```

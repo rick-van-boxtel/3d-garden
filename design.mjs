@@ -1,6 +1,7 @@
+import {addDrainage} from './rain-layout.mjs'
 // Sketch geometry shared by Three.js and Cycles, metres in the garden frame.
 // Dimensions are the outer edges of the roof, not the clear spans.
-export function design(L,stepChoice=0,compact=false,wires=false){
+export function design(L,stepChoice=0,compact=false,wires=false,rain=false){
   const pergola=[], shelter=[]
   // Allow for the widest clamp (radius 45 mm) as well as the pipe.
   const pipeEdge=L.pipe+.045, pipeFront=.057+.045
@@ -106,13 +107,16 @@ export function design(L,stepChoice=0,compact=false,wires=false){
     return ['Keramiek'+(i%3),pathX-.3,pathX+.3,z-.2,z+.2,.035,.05]
   })
   const cutouts=[[left,right,front,back],...steps.map(t=>t.slice(1,5))]
-  return {
+  const plan={
     pergola:{parts:pergola,posts,x:a,z:0,width:b-a,depth:d,height:head+.14,clear:head-.05,
       compact,slatCount:wires?Math.ceil(count/2):count,wireCount:wires?Math.floor(count/2):0,wallGap,besidePipe:a>pipeEdge,pipeClearance:a>pipeEdge?a-pipeEdge:wallGap-pipeFront,
       valid:head+.19<L.H&&a>=L.greyEnd&&a<=L.glass&&b>=L.end&&b<=L.gx1&&b<L.W-.255&&d<=L.gz1},
     shelter:{sideGap:sideFence-right,rearGap:rearFence-back,parts:shelter,posts:corners,paving,joints,steps,cutouts,...route,gap,pathX,x:left,z:front,width:3,depth:3,height:h+.275,clear:h-.05,
       valid:left>=L.gx&&front>=L.gz}
   }
+  // The enabled default is the rear fence. 'front' restores the terrace comparison.
+  if(rain)addDrainage(L,plan.shelter,rain!=='front')
+  return plan
 }
 
 // Extrude one L-shaped polygon. Split each cap from the inside corner

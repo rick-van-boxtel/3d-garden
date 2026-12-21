@@ -1,0 +1,194 @@
+import {readFile} from 'node:fs/promises'
+import {daylight} from '../../solar.mjs'
+import {stage} from '../../vines.mjs'
+
+const read=path=>readFile(new URL(path,import.meta.url),'utf8')
+const seasons=JSON.parse(await read('seasons.json'))
+const stats=JSON.parse(await read('room.json'))
+const styles=await read('room.css')
+const views={bank:'Vanaf de bank',kamer:'Midden in de kamer'}
+const skies={zon:'Zonnig',grijs:'Bewolkt'}
+const plans={beide:'Pergola + overkapping',pergola:'Alleen pergola'}
+const notes={
+ winter:'De lage winterzon schijnt onder de voorbalk door. De overkapping in de hoek kan een deel daarvan tegenhouden.',
+ maart:'De zon staat al hoger dan in december. De kale ranken laten nog veel licht tussen de balken door.',
+ mei:'Het jonge blad geeft de eerste schaduw. In een koud voorjaar kan de druif later uitlopen.',
+ zomer:'De zon staat hoog. Het blad boven het terras houdt een groot deel van de middagzon uit de kamer.',
+ herfst:'De zon staat lager en de druif verliest blad. Het moment van bladval verschilt per jaar.'
+}
+const bySeason=fn=>seasons.map(fn).join('')
+const byPlan=fn=>Object.keys(plans).map(fn).join('')
+const seasonCss=bySeason(({id})=>`
+ main:has(#${id}:checked) .seasonal:not(.${id}){display:none}
+ main:has(#${id}:checked) tr[data-season="${id}"]{background:#e5efde;font-weight:800}
+`)
+function options(group,label,choices,selected=Object.keys(choices)[0]){
+ return `<div class="choices ${group}" role="radiogroup" aria-label="${label}">`+
+  Object.entries(choices).map(([id,title])=>`<label><input type="radio" name="${group}" id="${id}" ${id===selected?'checked':''}><span>${title}</span></label>`).join('')+'</div>'
+}
+
+function seasonSelector(){
+ const icons={
+  winter:'M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l3-1-1-3M20 14l-3 1 1 3M4 14l3 1-1 3M20 10l-3-1 1-3',
+  maart:'M12 21v-6C12 8 7 8 2 8c0 6 4 9 10 8m0-3C11 6 15 3 22 3c0 6-4 10-10 10M6 21h12',
+  mei:'M12 21v-7m0 7c1-5 5-6 8-6-1 4-4 6-8 6Zm0-7C6 14 4 10 5 5l4 2 3-5 3 5 4-2c1 5-1 9-7 9Z',
+  zomer:'M12 7a5 5 0 1 0 .01 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+  herfst:'M5 17C1 7 12 6 20 3c0 9-2 17-11 16l-4-2Zm-2 5L15 10m-5 5v-4m0 4h5'
+ }
+ const choices=Object.fromEntries(seasons.map(({id,name,label})=>[id,
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[id]}"/></svg><b>${name}</b><em>${label.replace('maart','mrt').replace(/(\d+ )(.{3}).*/, '$1$2')}</em>`]))
+ return options('season','Seizoen',choices,'zomer')
+}
+
+function results({id,label},key){
+ const data=stats[id][key],values=[data.sun,data.east,data.west]
+ return `<article class="seasonal ${id} ${key}">
+ <small>${label} · ${plans[key]}</small>
+ <h2>Hoeveel licht blijft er over?</h2>
+ <div class="grijs">
+  <strong>≈ ${data.sky}%</strong>
+  <h3>Hemellicht door de hele pui</h3>
+  <p>Op een grijze dag komt er circa ${100-data.sky}% minder licht rechtstreeks uit de lucht door het glas.</p>
+  <h3>Verder de kamer in</h3>
+  ${[1,2,3,4].map(i=>`<div class="bar"><span>${i} m</span><div><i style="width:${data['m'+i]}%"></i></div><b>${data['m'+i]}%</b></div>`).join('')}
+  <p>Gemiddeld over de kamerbreedte op 80 cm hoogte. Op elke afstand is de huidige situatie 100%.</p>
+ </div>
+ <div class="zon">
+  <strong>≈ ${data.sun}%</strong>
+  <h3>Directe zon door de hele pui</h3>
+  <p>Over de hele dag komt er circa ${100-data.sun}% minder directe zon binnen bij een heldere hemel. De huidige situatie op dezelfde dag is 100%.</p>
+  <h3>Wat zie je om 13.00 uur?</h3>
+  <p>${notes[id]}</p>
+  <p>Bij drie geschatte gevelrichtingen varieert het dagtotaal van ${Math.min(...values)} tot ${Math.max(...values)}%.</p>
+ </div>
+ </article>`
+}
+
+function floorMap(day,key,label){
+ const {minutes,map}=day[key]
+ return `<figure class="${key}">
+ <b>${label}</b>
+ <img src="${map}" width="108" height="106" alt="Zonduur op de woonkamervloer · ${label}">
+ <figcaption>Gem. ${minutes} min</figcaption></figure>`
+}
+
+function floor({id,label}){
+ const day=stats[id]
+ return `<section class="floor seasonal ${id}">
+ <div><small>Heldere dag · ${label}</small>
+ <h2>Hoe lang krijgt de vloer zon?</h2>
+ <p>De pui ligt bovenaan de kaart. Warme kleuren laten zien waar de zon het langst op de vloer valt.</p>
+ <p>Een plek op de vloer krijgt nu gemiddeld circa <b>${day.nu.minutes} minuten</b> zon. <span class="pergola">Met alleen de pergola is dat <b>${day.pergola.minutes} minuten</b>.</span><span class="beide">Met beide bouwwerken is dat <b>${day.beide.minutes} minuten</b>.</span> Dit gemiddelde over de eerste 5,30 m beschrijft de zonduur op de vloer. Ook als die vrijwel gelijk blijft, kunnen muren en plafond minder licht krijgen.</p></div>
+ <div class="maps">
+ ${floorMap(day,'nu','Nu')}${floorMap(day,'pergola','Alleen pergola')}${floorMap(day,'beide','Beide')}
+ <div class="legend"><span>0 uur</span><i></i><span>5 uur of langer</span></div></div>
+ </section>`
+}
+
+function overview(key){
+ const day=stats.zomer
+ const sparse=day[key==='pergola'?'dunPergola':'dunBeide']
+ return `<section class="annual ${key}">
+ <div><small>${plans[key]}</small>
+ <h2>Van kale ranken tot een groen dak</h2>
+ <p>Elke rij vergelijkt het ontwerp met de huidige tuin op diezelfde dag. Een lager percentage betekent meer beschutting. De hoeveelheid zon buiten verschilt per seizoen.</p>
+ <p>De bladgroei is een schatting voor een volwassen druif. Met 40% minder bladeren zou op 21 juni circa <b>${sparse.sun}%</b> van de directe zon binnenkomen, tegenover <b>${day[key].sun}%</b> bij volle groei.</p></div>
+ <table><thead><tr><th>Dag</th><th>Directe zon</th><th>Hemellicht</th></tr></thead><tbody>
+ ${bySeason(({id,label})=>`<tr data-season="${id}"><th scope="row">${label}</th>${['sun','sky'].map(k=>`<td><div><i style="width:${stats[id][key][k]}%"></i></div>${stats[id][key][k]}%</td>`).join('')}</tr>`)}
+ </tbody></table></section>`
+}
+
+// Under the same CIE sky the bare March view matches December. The reference
+// garden has no vines, so one overcast reference serves all five dates.
+async function roomImages(offline){
+ const records=new Map()
+ for(const {id,date} of seasons){
+  for(const [view,location] of Object.entries(views)){
+   for(const [sky,weather] of Object.entries(skies)){
+    for(const [plan,name] of Object.entries({nu:'Huidige tuin',...plans})){
+     const bare=plan==='nu'||stage('2026-'+date).leaves===0
+     const original=id==='winter'||(sky==='grijs'&&bare)
+     const path='renders/'+[view,sky,plan,...(original?[]:[id])].join('-')+'.webp'
+     if(!records.has(path))records.set(path,{classes:[view,sky,plan,'seasonal'],alt:[location,weather,name],original})
+     records.get(path).classes.push(id)
+    }
+   }
+  }
+ }
+ return (await Promise.all([...records].map(async([path,{classes,alt,original}])=>{
+  const src=offline?'data:image/webp;base64,'+(await readFile(path)).toString('base64'):path
+  const priority=['bank','zon','beide','zomer'].every(s=>classes.includes(s))?'high':'low'
+  return `<img class="${classes.join(' ')}" src="${src}" fetchpriority="${priority}" width="${original?1120:1000}" height="${original?582:520}" alt="${alt.join(' · ')}">`
+ }))).join('')
+}
+
+export async function roomPage(offline=false){
+ let css=styles
+ if(offline)css=css.replace('manrope.woff2','data:font/woff2;base64,'+(await readFile('manrope.woff2')).toString('base64'))
+ const winter=stats.winter
+ return `<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vier seizoenen in de woonkamer · Tuin 33</title><link rel="icon" href="data:,">
+<style>${css}\n${seasonCss}</style></head>
+<body><main>
+<header><div class="brand"><svg width="36" height="36" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="12" fill="#194e3c"/><path fill="#dcef9d" d="M10 31Q3 10 32 9Q31 34 13 32L26 16Z"/></svg>Tuin 33</div>
+${offline?'Lichtstudie':'<a href="./#bladerdak">Terug naar de tuin</a>'}</header>
+<small>Kaatsheuvel &nbsp; / &nbsp; Vier seizoenen</small>
+<h1>Daglicht in de woonkamer</h1>
+${seasonSelector()}
+<div class="layout">
+<section>
+<div class="controls">
+${options('view','Kijkpositie',views)}
+${options('weather','Lucht',skies)}
+${options('plan','Ontwerp',plans)}
+</div>
+<figure>
+<div class="scene">
+${await roomImages(offline)}
+<div class="line" aria-hidden="true"></div>
+<input type="range" min="0" max="100" value="50" aria-label="Aandeel huidige tuin links in procenten">
+<span class="tag before">Nu</span>
+<span class="tag after"><span class="pergola">Pergola</span><span class="beide">Pergola + overkapping</span></span>
+</div>
+${options('mode','Beelden vergelijken',{before:'Nu',split:'Vergelijk',after:'Ontwerp'},'after')}
+<figcaption><span class="hint">Schuif de lijn om te vergelijken. </span>
+${bySeason(({id,label,foliage,date})=>`<span class="seasonal ${id}"><b>${label}</b><span class="zon"> · 13.00 uur · zonhoogte ${Math.round(daylight('2026-'+date).position(780).altitude)}°</span><span class="growth"> · ${foliage}</span></span>`)}
+<br><span class="kamer">Staand op circa 4 m van de pui.</span><span class="bank">Zittend op circa 2,3 m van de pui.</span> Vaste belichting per vergelijking.</figcaption>
+</figure>
+</section>
+<aside aria-live="polite">${bySeason(s=>byPlan(key=>results(s,key)))}
+<p class="note">De percentages gaan over één deel van het daglicht. De beelden tonen ook weerkaatsing via het terras en de kamer. Hoe licht de kamer aanvoelt, kun je niet rechtstreeks uit de percentages aflezen.</p></aside>
+</div>
+${byPlan(overview)}
+${bySeason(floor)}
+<section class="alternative">
+<small>Ontwerpkeuze</small>
+<h2>Meer winterlicht met minder latten</h2>
+<p>Met dezelfde buitenbalken en kale druivenranken laat een dak met 13 dunne kabels naar schatting <b>${winter.kabels.sky}%</b> van het huidige hemellicht door de pui, tegenover <b>${winter.pergola.sky}%</b> met 7 latten en 6 kabels. Op 2 m in de kamer is dat <b>${winter.kabels.m2}%</b> tegenover <b>${winter.pergola.m2}%</b>. Beide berekeningen zijn zonder overkapping. Je kunt de druif nog steeds tot de gevel leiden. Draagkracht en kabelspanning vragen apart onderzoek.</p>
+</section>
+<details><summary>Waar zijn de beelden en cijfers op gebaseerd?</summary>
+<p>De vier glasvakken, open gordijnen, wanden en vloer zijn gemodelleerd aan de hand van de foto's en de plattegrond. De kamer is circa 5,40 m breed, met een geschatte plafondhoogte van 2,62 m en 35 cm geveldikte. Ooghoogtes zijn circa 1,57 m en 1,14 m. Meubels, losse tuinspullen, regenton en kunstlicht zijn weggelaten.</p>
+<p>De pui is circa 3,71 m breed. De pergola van 5,33 × 3,50 m staat tegen de gevel. De zeven houten latten en zes kabels dragen een volwassen druif. De overkapping meet 3 × 3 m. Schuttingen, haag en omliggende bebouwing zijn vereenvoudigd.</p>
+<p>De beelden gebruiken een vaste camera per standpunt, circa 75% lichtdoorlaat van het glas en dezelfde belichting voor alle ontwerpen. Bij zon zie je steeds 13.00 uur lokale tijd, inclusief zomertijd. Bij bewolking blijft de hemel gelijk om het effect van het blad te isoleren. Daarom zien maart en december er bij bewolking hetzelfde uit. De haag en de omgeving blijven gelijk.</p>
+<p>De percentages komen uit een afzonderlijke stralenberekening met de oorspronkelijke tuinmaten. Voor bewolking is een standaard bewolkte hemel van de CIE gebruikt. Voor directe zon is de inval door de pui elke tien minuten gewogen naar de invalshoek op vijf dagen in 2026 bij constante zonsterkte. De gevelrichting is geschat op 185° en ook getest op 170° en 200°.</p>
+<p>Bladeren tellen in de berekening als ondoorzichtig. Weerkaatsing, glascoatings, andere ramen, gordijnen en het werkelijke weer zijn buiten beschouwing gelaten. De snoei, groeisnelheid, gevelrichting en hoogtes van de omliggende huizen zijn onzeker. De aparte terrasstudie gebruikt ook tuinmeubels, waardoor die cijfers afwijken.</p>
+</details>
+${offline?'':'<footer><a href="licht.html">Bekijk de zon op het terras door het jaar heen →</a></footer>'}
+</main>
+<script>
+const range=document.querySelector('[type=range]')
+function move(){
+ range.parentElement.style.setProperty('--pos',range.value+'%')
+ range.setAttribute('aria-valuetext',range.value+'% huidige tuin, '+(100-range.value)+'% ontwerp')
+}
+range.addEventListener('input',move)
+move()
+function openSeason(){
+ const season=document.getElementById(location.hash.slice(1))
+ if(season?.name==='season')season.checked=true
+}
+window.addEventListener('hashchange',openSeason)
+openSeason()
+</script></body></html>`
+}
