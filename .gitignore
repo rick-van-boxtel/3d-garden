@@ -4,3 +4,4 @@ __pycache__/
 *.blend1
 dist/
 viewer.min.js
+dist-aux/

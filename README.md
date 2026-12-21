@@ -192,3 +192,22 @@ python3 model/finish.py "${views[@]}"
 bash model/light/room-renders.sh
 npm run build
 ```
+
+## Daglicht in de ingerichte kamer
+
+Open `/daglicht.html` voor de camera vanaf de eettafel. De naam van de datum kan als fragment in de URL staan, bijvoorbeeld `#november`. De foto's zijn alleen als visuele referentie gebruikt. Bij de renders is de belichting vast per vergelijking. De stand van de zon is bepaald voor 13.00 uur in Kaatsheuvel. De groei van de druif is illustratief. De berekening onderscheidt twee grootheden.
+
+* Voor direct zonlicht vergelijkt `beam.py` de som van het direct beschenen glasoppervlak maal de cosinus van de invalshoek met de bestaande tuin. Het stralenmodel uit de seizoensstudie gebruikt per tijdstip 800 monsters van de glasrechthoek, elke tien minuten op alle 214 dagen van juni t/m december 2026. Het aandeel van de zomer gebruikt de sommen over juni, juli en augustus. Er zijn geen wolken, uurmetingen of warmtewinsten gemodelleerd. Door de andere bemonstering kunnen afgeronde dagwaarden circa één procentpunt afwijken van de eerdere lichtstudie.
+* Voor diffuus licht gebruikt `daylight.py` Radiance 6 met een CIE-bewolkte hemel. De normalisatie is gecontroleerd tegen een onbelemmerde horizontale sensor op 10.000 lux. De vier plekken zijn per plek vier punten op 80 cm hoogte, met vijf diffuse reflecties, 8192 ambient divisions en geen interpolatie. De kaarten gebruiken 18 × 25 cellen en 512 ambient divisions. De berekening gebruikt een vereenvoudigde geometrie met een geschat keukenraam aan de voorzijde en meubelvolumes. De reflecties, glaseigenschappen, omgeving, kamerafmetingen en inrichting zijn aannames. Het model is niet gekalibreerd aan metingen. De optionele invoer van een gemeten waarde werkt uitsluitend lokaal en vermenigvuldigt die waarde met de verhouding op de lange kant van de bank.
+
+Voor de productiebuild zijn alle data en beelden vast opgeslagen. Voor herberekening met Node, g++, OpenMP, NumPy en Radiance kunnen de Radiance-binaries en bibliotheken bijvoorbeeld uit `pyradiance==1.3.1` komen. Voeg de map `pyradiance/bin` toe aan `PATH` en neem de huidige map plus `pyradiance/lib` op in `RAYPATH`. De renderstap gebruikt Blender 4.3 en `oidn==0.2.1`. De hulpkanalen voor kleur en oppervlaktenormalen staan lokaal in `dist-aux/`.
+
+```bash
+bash model/interior/study.sh
+bash model/interior/render.sh
+npm run build
+npm test
+python3 model/offline.py
+```
+
+De losse versie heet `Tuin-33-daglicht.html` en staat naast de projectmap.

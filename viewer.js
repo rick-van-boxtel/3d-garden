@@ -980,7 +980,8 @@ function showDesign(){
         <button id="atTable">Bij de tafel</button><button id="atSofa">Bij de bank</button>
       </div>
     </details>
-    <a class="lightLink" href="woonkamer.html">Daglicht in de woonkamer · Vier seizoenen →</a>
+    <a class="lightLink" href="daglicht.html">Daglicht bij de bank en eettafel →</a>
+    <a class="lightLink" href="woonkamer.html">Vier seizoenen vanuit de lege kamer →</a>
     <a class="lightLink" href="licht.html">Zon in huis en op het terras →</a>
     <div class="designActions explore">
       <button id="plantsStudy">Vergelijk planten</button><button id="seatStudy">Zon op je zitplek</button>
@@ -1353,7 +1354,8 @@ function showSun(startDate=date){
   if(!solar)go(view==='overzicht'?'boven':view)
   if(!panel('sun','Zon en schaduw',`
     <div id="seasons" role="group" aria-label="Seizoen">${seasons.map(([label,d])=>`<button data-date="${d}">${label}</button>`).join('')}</div>
-    <a class="lightLink" href="woonkamer.html">Daglicht in de woonkamer · Vier seizoenen →</a>
+    <a class="lightLink" href="daglicht.html">Daglicht bij de bank en eettafel →</a>
+    <a class="lightLink" href="woonkamer.html">Vier seizoenen vanuit de lege kamer →</a>
     <a class="lightLink" href="licht.html">Zon in huis en op het terras →</a>
     <button class="seatLink" id="seatFromSun">Zon op je zitplek →</button>
     <div class="sunDate"><output id="timeLabel" for="time"></output>

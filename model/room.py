@@ -33,7 +33,7 @@ for a,b,h in [(west,glass,P),(glass,end,doorTop),(end,east,P)]:
     box('Muur',a,b,-.35,-.132,h,ceiling+.08)
 box('Muur',east,east+.18,-8,0,P,ceiling+.08)
 box('Behang',west-.18,west,-8,0,P,ceiling+.08)
-box('Muur',west,east,-8.12,-8,P,ceiling+.08)
+if 'interieur' not in args:box('Muur',west,east,-8.12,-8,P,ceiling+.08)
 box('Plafond',west,east,-8,-.25,ceiling,ceiling+.18)
 for z in [-1.22,-2.42,-3.62,-4.82,-6.02]:
     box('Naadje',west,east,z-.003,z+.003,ceiling-.002,ceiling)
@@ -81,6 +81,8 @@ for ob in scene.objects:
     if ob.name.startswith('Kamer_Gordijn'):
         for face in ob.data.polygons:face.use_smooth=True
 
+if 'interieur' in args:
+    exec((root/'model/interior/room.py').read_text())
 camera=bpy.data.cameras.new('Woonkamer')
 cam=bpy.data.objects.new('Ooghoogte',camera)
 scene.collection.objects.link(cam)
@@ -95,7 +97,7 @@ scene.cycles.sample_clamp_indirect=8
 scene.cycles.seed=17
 scene.view_settings.view_transform='AgX'
 scene.view_settings.look='AgX - Medium Low Contrast'
-scene.view_settings.exposure=1.85
+scene.view_settings.exposure=3.25 if 'interieur' in args else 1.85
 scene.world=bpy.data.worlds.new('Hemel')
 scene.world.use_nodes=True
 nodes=scene.world.node_tree.nodes
@@ -120,7 +122,7 @@ light=bpy.data.objects.new('Zon',sun)
 scene.collection.objects.link(light)
 # Same dates and local time as the daylight study. Each layer groups leaves
 # that emerge and drop together, preserving the underlying vine geometry.
-seasons=json.loads((root/'model/light/seasons.json').read_text())
+seasons=json.loads((root/('model/interior/dates.json' if 'interieur' in args else 'model/light/seasons.json')).read_text())
 directionJS="""import {daylight,direction} from './solar.mjs'
 console.log(JSON.stringify(process.argv.slice(1).map(date=>{
  const [x,y,z]=direction(daylight('2026-'+date).position(780),185)
@@ -132,6 +134,8 @@ leaf_tones={
  'mei':['61953a','82b341','97bc41','9fc449','679535','abcb55','50792d'],
  'zomer':['36552a','507334','608239','759742','466c34','8dac46','314d28'],
  'herfst':['99672c','c88a29','9e9836','b4502e','808331','dba83e','92442e']}
+leaf_tones['september']=leaf_tones['zomer']
+leaf_tones['november']=leaf_tones['herfst']
 leaves=[]
 for ob in scene.objects:
     if ob.name.startswith('Loof'):
@@ -151,8 +155,22 @@ scene.render.resolution_y=round(int(args[0])*.52)
 scene.render.resolution_percentage=100
 views={'kamer':((6.635,-4.37,1.67),(6.635,.2,1.30),17.6),
        'bank':((5.06,-2.64,1.24),(6.55,.1,1.34),18.5)}
+views['salon']=((6.81,-6.7,1.68),(6.56,-1.30,1.06),21)
+if 'interieur' in args:
+    scene.render.resolution_y=round(int(args[0])*.58)
+    scene.view_layers[0].cycles.denoising_store_passes=True
+    scene.use_nodes=True
+    tree=scene.node_tree
+    output=tree.nodes.new('CompositorNodeOutputFile')
+    output.format.file_format='OPEN_EXR'
+    output.format.color_depth='16'
+    output.base_path=str(root/'dist-aux')
+    output.file_slots[0].path='albedo'
+    output.file_slots.new('normal')
+    for i,typ in enumerate(['Albedo','Normal']):
+        tree.links.new(tree.nodes.get('Render Layers').outputs['Denoising '+typ],output.inputs[i])
 for name in args:
-    if not name.startswith(('kamer-','bank-')):continue
+    if not name.startswith(('kamer-','bank-','salon-')):continue
     view,weather,variant,*suffix=name.split('-')
     season=suffix[0] if suffix else 'winter'
     idx=next(i for i,s in enumerate(seasons) if s['id']==season)
@@ -179,3 +197,11 @@ for name in args:
         if ob.name.startswith('shelter_'): ob.hide_render=variant!='beide'
     scene.render.filepath=str(root/'renders'/(name+'.png'))
     bpy.ops.render.render(write_still=True)
+    if 'interieur' in args:
+        import numpy as np
+        for key in ['albedo','normal']:
+            im=bpy.data.images.load(str(root/'dist-aux'/(key+'0001.exr')),check_existing=False)
+            arr=np.empty(len(im.pixels),dtype='float32')
+            im.pixels.foreach_get(arr)
+            np.save(root/'dist-aux'/(name+'-'+key+'.npy'),arr.reshape(im.size[1],im.size[0],4)[::-1,:,:3])
+            bpy.data.images.remove(im)

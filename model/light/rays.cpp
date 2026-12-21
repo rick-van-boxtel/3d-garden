@@ -63,7 +63,8 @@ int main(int argc,char**argv){
  int days=0;for(auto&r:sun)days=max(days,r.i+1);
  const int W=108,H=106;int N=argc>1?atoi(argv[1]):3000;
  vector<array<double,K>> through(sun.size()),table(sun.size()),floorArea(sun.size());
- vector<int> maps(days*K*W*H,0);
+ const bool beamOnly=argc>2&&string(argv[2])=="--beam";
+ vector<int> maps(beamOnly?0:days*K*W*H,0);
  #pragma omp parallel for schedule(dynamic)
  for(int i=0;i<sun.size();i++){
  auto [b,md,t,l,d]=sun[i];int count=0;
@@ -75,7 +76,7 @@ int main(int argc,char**argv){
  for(int k=0;k<K;k++)through[i][k]+=(m>>k&1);
  }
  for(double&v:through[i])v/=count;
- if(b!=185)continue;
+ if(beamOnly||b!=185)continue;
  {
  // Sun on the horizontal tabletop, 12-16h statistics are computed downstream.
  for(int j=0;j<240;j++){
@@ -104,6 +105,7 @@ int main(int argc,char**argv){
  auto [b,md,t,l,d]=sun[i];
  for(int k=0;k<K;k++)result<<b<<','<<md<<','<<t<<','<<l<<','<<d.z<<','<<k<<','<<through[i][k]<<','<<table[i][k]<<','<<floorArea[i][k]<<'\n';
  }
+ if(beamOnly)return 0;
  ofstream out("maps",ios::binary);out.write((char*)maps.data(),maps.size()*sizeof(int));
  ofstream dif("sky.csv");
  // Uniform sky solid angles, CIE overcast luminance proportional to 1+2 sin(altitude).

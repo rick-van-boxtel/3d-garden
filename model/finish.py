@@ -17,12 +17,15 @@ for name in sys.argv[1:]:
     result=np.empty_like(rgb)
     for k,data in [('color',rgb),('output',result)]:
         od.SetSharedFilterImage(f,k,data,od.FORMAT_FLOAT3,*im.size)
+    if name.startswith('salon-'):
+        aux={k:np.ascontiguousarray(np.load(path.parent/'dist-aux'/(name+'-'+k+'.npy'))) for k in ('albedo','normal')}
+        for k,data in aux.items():od.SetSharedFilterImage(f,k,data,od.FORMAT_FLOAT3,*im.size)
     od.CommitFilter(f)
     od.ExecuteFilter(f)
     assert not od.GetDeviceError(device)
     od.ReleaseFilter(f)
     od.ReleaseDevice(device)
-    grain=.02 if name.startswith(('kamer-', 'bank-')) else .09
+    grain=.02 if name.startswith(('kamer-', 'bank-', 'salon-')) else .09
     arr[:,:,:3]=result*(1-grain)+rgb*grain
     output=Image.fromarray(np.uint8(np.clip(arr*255,0,255)))
     output.save(path/(name+'.webp'),quality=94,method=5)
