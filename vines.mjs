@@ -5,7 +5,10 @@ export function vines(p,species='druif'){
   let seed=873
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const between=(a,b)=>a+(b-a)*rand()
-  const {sin,cos,PI}=Math, stems=[],leaves=[]
+  const {sin,cos,PI}=Math, stems=[]
+  let leaves=[]
+  // Winter pruning removes this year's canes. The trunk and one arm in four stay.
+  let annual=false
   // One pinnate wisteria leaf. The leaflets along its central stalk open together.
   function compound([x,z,y],vertical){
     const a=between(0,2*PI),len=between(.23,.36),drop=vertical?between(.5,1.05):between(.12,.68)
@@ -15,11 +18,11 @@ export function vines(p,species='druif'){
       const coords=[[0,0],[.28,.052],[.56,.061],[.8,.042],[1,0],[.8,-.042],[.56,-.061],[.28,-.052]]
       const verts=[point(u+du*.48,v+dv*.48,.023)]
       for(const [t,b] of coords)verts.push(point(u+du*t-dv*b*3,v+dv*t+du*b*3,-.05*t*t))
-      leaves.push([tone,rank,verts])
+      leaves.push([tone,rank,verts,annual])
     }
     const stalk=[point(.45,0)]
     for(const [u,v] of [[0,0],[.3,.005],[.55,.005],[.82,0],[.55,-.005],[.3,-.005]])stalk.push(point(u,v))
-    leaves.push([tone,rank,stalk])
+    leaves.push([tone,rank,stalk,annual])
     for(let i=0;i<5;i++){
       const u=.13+.145*i
       for(const side of [-1,1])blade(u,0,.15+.019*i,side*(.29-.021*i))
@@ -38,13 +41,13 @@ export function vines(p,species='druif'){
       vertices.push([center[0]+t*cos(a)-v*size*sin(a),center[1]+t*sin(a)+v*size*cos(a),
         center[2]+size*(u*sin(tilt)-.24*Math.abs(v)+between(-.09,.09))])
     }
-    leaves.push([Math.floor(rand()*7),rand(),vertices])
+    leaves.push([Math.floor(rand()*7),rand(),vertices,annual])
   }
   function line(n,point,r,foliage=0,vertical=false){
     let prev=point(0)
     for(let i=1;i<=n;i++){
       const t=i/n,next=point(t)
-      stems.push([prev,next,r*(1-.63*t)])
+      stems.push([prev,next,r*(1-.63*t),annual])
       if(!wisteria||i%2)for(let j=0;j<foliage;j++)leaf(next,vertical)
       prev=next
     }
@@ -57,28 +60,40 @@ export function vines(p,species='druif'){
     const tip=wisteria
       ?line(86,t=>[x+.115*cos(22*t),z+.115*sin(22*t),.046+t*(h-.012)],.038,1,true)
       :line(36,t=>[base+s*.025*sin(16*t),z+.025*cos(21*t),.046+t*(h-.012)],.024,2,true)
+    annual=true
     for(let j=0;j<10;j++){
       const y=.42+j*.23
       const ax=wisteria?x+.115*cos(22*y/h):base+s*.025*sin(16*y/h)
       const az=wisteria?z+.115*sin(22*y/h):z
       line(6,t=>[ax+.09*sin(t*4+j)-.09*sin(j),az+.09*sin(t*5),y+t*.39],.006,2,true)
     }
+    annual=false
     const half=Math.abs(p.x+p.width/2-tip[0])
     line(30,t=>[tip[0]+s*t*half,tip[1]+.045*sin(t*22),tip[2]+.025*sin(t*18)],.021,3)
     const arms=Math.round(half/.117)
     for(let j=0;j<arms;j++){
+      annual=j%4!==0
       const start=tip[0]+s*half*j/arms
       const end=between(.24,.56),phase=between(0,6)
       const wave=t=>.09*sin(t*13+phase)+.055*cos(t*22+phase)
       line(31,t=>[start+wave(t)*t+s*t*between(-.08,.08),
         d-.11-t*(d-.11-end),h+.046+wave(t)*.43+between(-.02,.04)],.009,2)
       if(j%2===0){
+        annual=true
         const length=between(.22,.62)
         line(8,t=>[start+.055*sin(t*7+phase),d-.11+.18*Math.min(1,t*5)+.04*sin(8*t),
           h+.03-length*t*t],.006,2,true)
       }
     }
   }
+  annual=false
+  // The first leaves open on the wood that remains after pruning. Renumber the
+  // ranks so that a leaf fraction still equals the share of leaves on the plant.
+  // All parts of one wisteria leaf share a rank and stay together.
+  const order=([,rank,,cane])=>cane?firstCane+(1-firstCane)*rank:rank
+  const ranks=[...new Set(leaves.map(order))].sort((a,b)=>a-b)
+  const position=new Map(ranks.map((rank,i)=>[rank,(i+.5)/ranks.length]))
+  leaves=leaves.map(leaf=>[leaf[0],position.get(order(leaf)),leaf[2]])
   // Tapered hanging flower clusters or bunches of grapes on the trained arms.
   const clusters=[],buds=[]
   const slats=p.parts.filter(part=>part[0].startsWith('Eik'))
@@ -123,21 +138,41 @@ export function vines(p,species='druif'){
   return {stems,leaves,clusters,buds,colors:wisteria?['648038','8961be','b79adc','d5bef5','9873cd']:['71883e','4c385f','453454','776688','372547','a2b636','ddd980','98b55a']}
 }
 
+// Share of the leaves of a dense, hardly pruned plant (about 3 m² of leaf per m²
+// of roof). Tended overhead vines measure about 1.75, so 60% is the expected case.
+// A young plant needs about five years to get there.
+export const covers={jong:1/3,verwacht:.6,vol:1}
+// Days after an early, warm spring. Bud break differs by about two weeks per year.
+export const springs={vroeg:0,gemiddeld:7,laat:14}
+// Canes sprout from the pruned wood once the first leaves are out.
+const firstCane=.1
+
 // Illustrative canopy development, not a local phenology forecast.
-export function stage(date,species='druif'){
+// growth is the share of the season's own maximum, leaves that of a dense plant.
+export function stage(date,species='druif',cover='verwacht',spring='gemiddeld'){
   const w=species==='blauweregen'
+  const curve=(values,day)=>{
+    const month=day.getUTCMonth(),d=day.getUTCDate()
+    const length=month===5?20:new Date(Date.UTC(2026,month+1,0)).getUTCDate()
+    const t=Math.min(1,(d-1)/length)
+    return values[month]*(1-t)+values[month+1]*t
+  }
   const month=Number(date.slice(5,7)),day=Number(date.slice(8))
-  const t=Math.min(1,(day-1)/(month===6?20:new Date(Date.UTC(2026,month,0)).getUTCDate()))
-  const interpolate=values=>values[month-1]*(1-t)+values[month]*t
-  const leaves=interpolate(w?[0,0,0,0,.18,.88,1,1,1,1,.48,0,0]:[0,0,0,0,.09,.75,1,1,1,1,.42,0,0])
-  const clusters=interpolate([0,0,0,0,0,0,0,.6,1,0,0,0,0])
+  const today=new Date(Date.UTC(2026,month-1,day))
+  // A late spring delays leafing only. Leaf fall follows the calendar.
+  const shifted=month>=4&&month<=7?new Date(today-86400000*springs[spring]):today
+  const growth=curve(w?[0,0,0,0,.18,.88,1,1,1,1,.48,0,0]:[0,0,0,0,.09,.75,1,1,1,1,.42,0,0],shifted)
+  const leaves=growth*covers[cover]
+  // Pruned from mid-December until the new shoots grow.
+  const canes=month===12?day<15:month>4||growth>firstCane
+  const clusters=curve([0,0,0,0,0,0,0,.6,1,0,0,0,0],today)
   // Illustrative peak in mid-May, with some early and late flowers.
   if(w){
     const fromMay=month===4?day-31:month===5?day-1:month===6?day+30:90
-    return {leaves,buds:0,clusters:Math.max(0,Math.min(1,(fromMay+9)/19,(41-fromMay)/22))}
+    return {growth,leaves,canes,buds:0,clusters:Math.max(0,Math.min(1,(fromMay+9)/19,(41-fromMay)/22))}
   }
   const buds=month===6?Math.min(1,day/10,(31-day)/10):0
-  return {leaves,clusters,buds}
+  return {growth,leaves,canes,clusters,buds}
 }
 export const leafFraction=(date,species)=>stage(date,species).leaves
 export const sampleDates=['04-15','05-15','06-21','08-15']

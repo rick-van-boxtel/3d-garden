@@ -120,3 +120,6 @@ td:last-child i{background:#5b9275}
  header{margin-bottom:14px}
 }
 @media(max-width:380px){.season b{font-size:11px}thead th{font-size:11px}table{font-size:12px}.tag{font-size:10px}}
+tr.main{background:#e5efde;font-weight:800}
+.strips{display:grid;grid-template-columns:1fr 1fr;gap:0 5%;margin:6px 0 16px}
+@media(max-width:780px){.strips{grid-template-columns:1fr}}

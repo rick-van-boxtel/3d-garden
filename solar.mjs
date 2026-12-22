@@ -42,6 +42,9 @@ export function daylight(date){
 }
 
 // +Z looks from the house into the garden. +X is on the left looking out.
+// Outward normal of the rear façade in degrees from north. Measured on the
+// building outline in OpenStreetMap (181.6°), rounded.
+export const facadeBearing=182
 export function direction({azimuth,altitude},bearing){
   const angle=(azimuth-bearing)*rad, h=altitude*rad
   return [-Math.sin(angle)*Math.cos(h),Math.sin(h),Math.cos(angle)*Math.cos(h)]

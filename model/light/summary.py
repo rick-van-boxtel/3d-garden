@@ -20,14 +20,14 @@ for i, date in enumerate(dates):
     def direct(bearing):
         rays = day[day[:, 0, 0] == bearing]
         return percent((rays[:, :, 6] * rays[:, :, 4]).sum(axis=0))
-    central = day[day[:, 0, 0] == 185]
+    central = day[day[:, 0, 0] == 182]
     midday = central[(central[:, 0, 2] >= 720) & (central[:, 0, 2] < 960)]
     assert len(midday) == 24
     # Compare independently accumulated sunlit areas with the map integrals.
     assert np.allclose(floor[i].sum(axis=(1, 2)) * .05**2,
                        central[:, :, 8].sum(axis=0) * 10, atol=.02)
     assert (central[:, 6, 6] <= central[:, 2, 6] + .00001).all()
-    days.append(dict(date=date, direct=direct(185), east=direct(170), west=direct(200),
+    days.append(dict(date=date, direct=direct(182), east=direct(177), west=direct(187),
                      sky=percent(sky[i, 2]), diffuse=percent(sky[i, 0]),
                      shade=((1 - midday[:, :, 7].mean(axis=0)) * 100).round().astype(int).tolist(),
                      maps=[heatmap(floor[i, k]) for k in (0, 6)],

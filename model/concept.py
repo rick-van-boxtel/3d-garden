@@ -1,14 +1,14 @@
 """Concept renders use the same metre coordinates as the interactive sketch."""
 import subprocess
 script="""import {design} from './design.mjs'
-import {vines,stage,sampleDates} from './vines.mjs'
+import {vines,stage,sampleDates,covers} from './vines.mjs'
 import {readFileSync} from 'node:fs'
 const plan=design(JSON.parse(readFileSync('layout.json')),0,process.argv.includes('compact'),process.argv.includes('woonkamer'))
 const dates=process.argv.includes('woonkamer')?JSON.parse(readFileSync(process.argv.includes('interieur')?'model/interior/dates.json':'model/light/seasons.json')).map(s=>s.date):sampleDates
 const kind=process.argv.at(-1)
-console.log(JSON.stringify([plan,vines(plan.pergola,kind),dates.map(d=>stage('2026-'+d,kind))]))"""
+console.log(JSON.stringify([plan,vines(plan.pergola,kind),dates.map(d=>stage('2026-'+d,kind)),covers.verwacht]))"""
 species='blauweregen' if 'blauweregen' in args else 'druif'
-concept,climber,stages=json.loads(subprocess.check_output(['node','--input-type=module','-e',script,'compact' if 'compact' in args else 'wide','woonkamer' if 'woonkamer' in args else '','interieur' if 'interieur' in args else '',species],cwd=root))
+concept,climber,stages,summer=json.loads(subprocess.check_output(['node','--input-type=module','-e',script,'compact' if 'compact' in args else 'wide','woonkamer' if 'woonkamer' in args else '','interieur' if 'interieur' in args else '',species],cwd=root))
 material('Naad','514940',rough=.94)
 material('Frame','303433',rough=.38,metal=.38)
 material('Voet','1c2122',rough=.42,metal=.48)
@@ -34,17 +34,22 @@ for layer,item in concept.items():
 if 'inrichting' in args:
     exec((root/'model/furnished.py').read_text())
 layer='Ranken'
-for a,b,radius in climber['stems']:
-    rod('Tak',a,b,radius,6)
-flush()
+seasonal='planten' in args or 'woonkamer' in args
+for cane in (False,True):
+    # Canes grown this year are pruned in winter, so they appear with the leaves.
+    if cane:layer='Loof'+(''.join(str(i) for i,s in enumerate(stages) if s['canes']) if seasonal else '')
+    for a,b,radius,annual in climber['stems']:
+        if annual==cane:rod('Tak',a,b,radius,6)
+    flush()
 # Group faces by the months in which they appear. The wood stays fixed.
 palettes={'leaves':greens}
 if 'planten' in args:
     palettes['buds']=palettes['clusters']=[material('Tros'+str(i),c) for i,c in enumerate(climber['colors'])]
 for kind,tones in palettes.items():
     for tone,order,points in climber[kind]:
+        if not seasonal and order>=summer:continue
         visible=''.join(str(i) for i,stage in enumerate(stages) if order<stage[kind])
-        layer='Loof'+visible if 'planten' in args or 'woonkamer' in args else 'Loof'
+        layer='Loof'+visible if seasonal else 'Loof'
         n=len(points)-1
         geo(tones[tone],[point(*v) for v in points],[(0,1+i,1+(i+1)%n) for i in range(n)],uv=False)
     flush()

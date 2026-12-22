@@ -7,7 +7,7 @@ import {designLayer} from './design-layer.mjs'
 import {cornerDetail} from './corner.mjs'
 import {footingSpace,footingPlan} from './footing.mjs'
 import {Group,Box3,Mesh,BufferGeometry,Float32BufferAttribute,MeshBasicMaterial,Raycaster,Vector3} from 'three'
-import {leafFraction} from './vines.mjs'
+import {leafFraction,covers} from './vines.mjs'
 
 const base=JSON.parse(readFileSync('layout.json'))
 const near=(a,b)=>assert.ok(Math.abs(a-b)<.00001)
@@ -261,7 +261,7 @@ test('In de plattegrond blijven de tegels zichtbaar, in de winter alleen kale ra
 
 test('Volle zomer, kale winter en geleidelijke bladwissel',()=>{
   for(const date of ['2026-01-01','2026-12-21'])near(leafFraction(date),0)
-  for(const date of ['2026-06-21','2026-09-25'])near(leafFraction(date),1)
+  for(const date of ['2026-08-15','2026-09-25'])near(leafFraction(date),covers.verwacht)
   for(const date of ['2026-05-01','2026-10-25']){
     assert.ok(leafFraction(date)>0&&leafFraction(date)<1)
   }

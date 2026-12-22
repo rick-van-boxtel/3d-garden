@@ -65,7 +65,11 @@ box('Staal',1.8,8.6,10.4,13.4,0,2.40)
 box('Metaal',1.73,8.67,10.35,13.45,2.40,2.48)
 rod('Metaal',(3.1,10.9,2.45),(3.1,10.9,2.68),.054)
 rod('Metaal',(3.1,10.9,2.65),(3.1,10.9,2.71),.09)
-for x,z,span in [(9,28,3.8),(18,26,3.55)]:
+# Positions follow the building outlines in OpenStreetMap, as in sun-shadows.mjs.
+for x0,x1,z1 in [(1.33,4.88,24.7),(4.88,17,20.6),(17,24.11,24.7),(29.93,39.45,20.6)]:
+    box('Rood',x0,x1,18.2,z1,0,3.31)
+for x0,x1 in [(4.88,10.64),(10.64,17),(24.11,29.93),(29.93,36.27)]:
+    x,z,span=(x0+x1)/2,20.6,(x1-x0)/2
     # Street-facing bricks look towards the garden.
     for j in range(94):
         h=.062*j
@@ -73,11 +77,11 @@ for x,z,span in [(9,28,3.8),(18,26,3.55)]:
         while a<x+span-.10:
             box(pick(red),a,a+.212,z-.024,z+.023,h,h+.055)
             a+=.22
-    box('Rood',x-span,x+span,z+.02,z+10,0,5.8)
+    box('Rood',x-span,x+span,z+.02,z+10.8,0,5.8)
     geo('Rood',[point(a,z,h) for a,h in [(x-span,5.8),(x+span,5.8),(x,9.7)]],[(0,2,1)],uv=False)
     for dx in [-1,1]:
         a=x+dx*(span+.24)
-        geo('Pan',[point(t,u,h) for t,h in [(x,9.87),(a,5.76)] for u in [z-.28,z+10.2]],[(0,1,3,2)],uv=False)
+        geo('Pan',[point(t,u,h) for t,h in [(x,9.87),(a,5.76)] for u in [z-.28,z+11]],[(0,1,3,2)],uv=False)
         rod('Kader',(x,z-.28,9.83),(a,z-.28,5.72),.081)
         box('Kader',x+dx*1.35-.62,x+dx*1.35+.62,z-.08,z,3.72,5.30)
         box('Glas',x+dx*1.35-.56,x+dx*1.35+.56,z-.10,z-.08,3.79,5.23)

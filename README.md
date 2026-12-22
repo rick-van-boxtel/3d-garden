@@ -20,7 +20,7 @@ Open **Ontwerp** of gebruik de link met `/#ontwerp` voor de smalle versie of `/#
 - Beide varianten reiken 3,50 m vanaf de gevel. De hartlijn van de twee staanders ligt 20 cm in het gras voorbij de opsluitband bij de goot. De vrije hoogte is voorlopig 2,58 m. De balkmaten, het aantal latten en hun onderlinge afstand dienen als visueel voorbeeld.
 - Onder **Ontwerp → Betonpoer bij het pad** kun je vier voorbeeldmaten vergelijken. Reken met de breedste doorsnede van de poer, inclusief een eventuele verbrede voet. Een gecentreerde poer van 16 cm breed laat bij **Tegen gevel** circa 38 cm vrij tot de band langs het pad en bij **Tot pad** circa 2 cm. Bij de brede variant kun je de paal in de detailtekening 10 cm opschuiven. Die optie verandert alleen de tekening.
 - De vrije ruimte is geometrisch bepaald. De ondergrondse steun van de opsluitbanden, afvoerleidingen, extra beton, werkruimte en de benodigde verankering bij wind zijn onbekend. Laat de poer en aansluiting dimensioneren voor de grond en de pergola met volgroeide beplanting.
-- Kies onder **Ontwerp** voor druif of blauwe regen en een maand. Met **Kaal frame** zie je alleen de constructie. **Winter** laat de kale ranken zien. De zonstudie volgt de gekozen plant en de ingestelde datum.
+- Kies onder **Ontwerp** voor druif of blauwe regen en een maand. Met **Kaal frame** zie je alleen de constructie. **Winter** laat de gesnoeide plant zien. Met **Jonge plant**, **Verwacht** en **Heel dicht** wissel je de dichtheid van het blad. De zonstudie volgt de gekozen plant en de ingestelde datum.
 - De overkapping heeft twee gesloten houten wanden langs de schuttingen. Dak en vloer meten elk 3 × 3 m. De vloer gebruikt 5 × 5 tegels van 60 × 60 cm. De vrije hoogte is 2,30 m. Bij de basismaten ligt de buitenkant van de staanders circa 5 cm van de binnenkant van de betonnen schuttingpalen. De dakrand en wanden liggen op dezelfde buitenlijn. Er blijft circa 1,84 m tussen de daken.
 - Alle zes staanders lopen door tot onder het maaiveld. De vier hoektegels hebben een open L-vorm met een staander van 12 × 12 cm in de hoek en een schematische voeg van 8 mm langs de twee binnenzijden. Er loopt geen tegelstrook buiten de palen of wanden door. Het detail onder **Ontwerp** toont de rechterachterhoek zonder dak en wanden. De maatlabels volgen het model. Grotere tussenruimtes zijn schematisch weergegeven.
 - Open **Ontwerp → Afwatering en regenton** of ga naar `/#regenwater`. De optie **Achterschutting** zet de ton van 100 liter bij de achterste staander aan de poortkant. Het dak helt naar de regenpijp bij de ton. De aparte nooduitloop wijst naar de keien achter de bestaande bloemen aan de terraskant. Controleer waar het water uit deze strook veilig kan wegstromen.
@@ -80,9 +80,9 @@ done
 ## Zonstudie · v2.4
 
 - De zonnebaan volgt de NOAA-formules voor een afgeronde locatie in de regio. De klok volgt Europe/Amsterdam, inclusief zomertijd. De berekening gebruikt een vlakke horizon en een zonshoogte van −0,833° voor opkomst en ondergang. De belichting is een indicatie bij helder weer.
-- Het model opent op 25 september 2026 om 15.24 uur. Op de referentiefoto’s valt de schaduw van de achterste schutting naar schatting 2,6 m de tuin in. De richting vanaf de achterpui is voorlopig ≈ 185° vanaf het noorden, op basis van de schaduwlijnen op de zijschutting en de garagegevel. Deze richting is niet in het veld of op de kaart bevestigd.
+- Het model opent op 25 september 2026 om 15.24 uur. Op de referentiefoto’s valt de schaduw van de achterste schutting naar schatting 2,6 m de tuin in. De richting vanaf de achterpui is 182° vanaf het noorden, gemeten aan de gebouwomtrek in OpenStreetMap (181,6°). De eerdere schatting uit de schaduwlijnen op de foto’s was 185°.
 - Tik op het kompas, houd je telefoon horizontaal en richt de bovenkant vanaf de pui evenwijdig aan het pad de tuin in. Gebruik indien mogelijk het geografische noorden. De eigen richting wordt apart op dit apparaat bewaard en zit niet in het JSON-meetbestand.
-- De schaduw van het huis, inclusief de kap, blijft zichtbaar in de doorsnede. De optie **Schaduw van buren** voegt vereenvoudigde volumes van de rijwoningen, berging en twee huizen achter de tuin toe. Hoogtes en posities zijn geschat. Vooral bij een lage zonnestand kan dit veel verschil maken. Bomen buiten de tuin en bewolking ontbreken.
+- De schaduw van het huis, inclusief de kap, blijft zichtbaar in de doorsnede. De optie **Schaduw van buren** voegt vereenvoudigde volumes van de rijwoningen, bergingen en de huizen achter de tuin toe. De plattegronden volgen de gebouwomtrekken van © OpenStreetMap-bijdragers (ODbL), opgehaald via Overture Maps. De achtergevels staan circa 18 tot 21 m van de pui. De hoogtes zijn geschat. Vooral bij een lage zonnestand kan dit veel verschil maken. Bomen buiten de tuin en bewolking ontbreken.
 - **Exporteren → Huidige weergave** voegt bij een zonstudie de datum, tijd, richting en instelling voor buren toe aan de PNG. De vaste renders onder **Beelden** houden hun eigen belichting.
 
 ## Inmeten op locatie
@@ -149,7 +149,7 @@ python model/meetblad.py
 
 Open `/licht.html` voor negen dagen van winter tot nazomer. Deze pagina gebruikt native keuzerondjes en werkt zonder JavaScript, WebGL of het 3D-model. De 3D-link `/#bladerdak` toont zeven houten latten en zes geleidekabels. De eerdere variant met dertien latten blijft beschikbaar. De 3D-weergave reageert op eigen tuinmaten. De lichtstudie gebruikt de vaste maten van bouwnummer 17.
 
-De tabel vergelijkt drie varianten op dezelfde hoogte met dezelfde volwassen bladverliezende klimplant. De referentie is de tuin zonder nieuwe constructies of meubels. De berekening gebruikt een geschatte richting van 185° en controleert ook 170° en 200°. Per tien minuten wordt het beschenen glasoppervlak met de invalshoek gewogen. Bij de afzonderlijke berekening voor een bewolkte hemel varieert de helderheid met de hoogte aan de hemel volgens het bewolkte CIE-model. Dit is een relatieve studie zonder binnenreflecties of warmteberekening.
+De tabel vergelijkt drie varianten op dezelfde hoogte met dezelfde volwassen bladverliezende klimplant op de verwachte dichtheid. De referentie is de tuin zonder nieuwe constructies of meubels. De berekening gebruikt de kaartrichting van 182° en controleert ook 177° en 187°. Per tien minuten wordt het beschenen glasoppervlak met de invalshoek gewogen. Bij de afzonderlijke berekening voor een bewolkte hemel varieert de helderheid met de hoogte aan de hemel volgens het bewolkte CIE-model. Dit is een relatieve studie zonder binnenreflecties of warmteberekening.
 
 De gewone webbuild gebruikt de opgeslagen uitkomsten uit `model/light/days.json`. Voor een herberekening met Node, g++, OpenMP, NumPy en Pillow voer je vanuit de projectmap het volgende uit. De scratchbestanden blijven in een tijdelijke map.
 
@@ -168,33 +168,33 @@ python3 model/finish.py blad-zomer blad-winter blad-april blad-mei
 
 Het stralenmodel gebruikt de glasopeningen en tafelpositie van deze versie van de woning. Controleer die vaste waarden in `rays.cpp` bij wijzigingen aan de basisgeometrie. De varianten delen één geometrische zoekboom. Elk bit van het masker in `scene.mjs` vertegenwoordigt een variant.
 
+## Aannames over het blad
+
+`vines.mjs` bepaalt voor de viewer, de beelden en alle berekeningen hoeveel blad er is. De groei per datum en de dichtheid van de plant staan los van elkaar.
+
+- **Dichtheid.** Het volle bladerdak heeft circa 3 m² blad per m² dak en laat ongeveer 6% van de hemel vrij. Dat is een bovengrens voor een plant die nauwelijks wordt gesnoeid. Standaard rekent het model met 60% daarvan (`verwacht`). De eerste twee à drie jaar staan op een derde (`jong`).
+- **Voorjaar.** Het uitlopen schuift tussen een vroeg en een laat voorjaar twee weken (`vroeg`, `gemiddeld`, `laat`). De bladval volgt de kalender.
+- **Winter.** Vanaf half december zijn de ranken van dat jaar weggesnoeid. Alleen de stam en de vaste armen blijven staan tot de plant weer uitloopt.
+
+Dit zijn schattingen. Ras, bodem, snoei en weer kunnen er flink van afwijken.
+
 ## Daglicht vanuit de woonkamer door de seizoenen
 
-Open `/woonkamer.html` om dezelfde lege kamer te zien met de huidige tuin, met alleen de pergola of met beide bouwwerken. De pagina opent op het zonnige zomerbeeld vanaf de bank met beide bouwwerken. Kies 21 december, 21 maart, 15 mei, 21 juni of 21 oktober in 2026. Directe links werken met de fragmenten `#winter`, `#maart`, `#mei`, `#zomer` en `#herfst`. De zon staat op 13.00 uur lokale tijd in Kaatsheuvel. De bewolkte hemel is gelijk voor alle seizoenen, waardoor gelijke beelden kunnen worden gedeeld. Er zijn 48 renders voor 60 combinaties. Beide standpunten gebruiken een vaste lens en belichting per vergelijking. De schuiflijn gebruikt JavaScript. Volledige beelden zijn ook zonder JavaScript te selecteren. Voor de zelfstandige versie voer je na de build `python3 model/offline.py` uit.
+Open `/woonkamer.html` om dezelfde lege kamer te zien met de huidige tuin, met alleen de pergola of met beide bouwwerken. De pagina opent op het zonnige zomerbeeld vanaf de bank met beide bouwwerken. Kies 21 december, 21 maart, 15 mei, 21 juni of 21 oktober in 2026. Directe links werken met de fragmenten `#winter`, `#maart`, `#mei`, `#zomer` en `#herfst`. De zon staat op 13.00 uur lokale tijd in Kaatsheuvel. De sterkte van zon en hemel volgt per datum de zonhoogte volgens `model/light/sky.mjs`. Daarom heeft elke combinatie een eigen beeld, 60 in totaal. Beide standpunten gebruiken een vaste lens. De belichting is per weertype gelijk, zodat je ook seizoenen onderling kunt vergelijken. Zonnige en bewolkte beelden hebben elk een eigen belichting. De schuiflijn gebruikt JavaScript. Volledige beelden zijn ook zonder JavaScript te selecteren. Voor de zelfstandige versie voer je na de build `python3 model/offline.py` uit.
 
-De beelden gebruiken Cycles met indirecte belichting. De aparte berekening in `model/light/room.json` beschrijft alleen rechtstreeks hemellicht en directe zon door de achterpui. De ingevoerde gevelrichting, materialen, snoei, omgeving en camerastandpunten zijn benaderingen. De vloerkaarten tellen per vak van 5 cm de zonnige intervallen van tien minuten op een heldere dag. Het gemiddelde telt ook vakken zonder zon mee. De tuinmeubels, binnenmeubels en regenton ontbreken in alle varianten. Het model gebruikt dezelfde groeicurve in `vines.mjs` en datums in `model/light/seasons.json` voor de bladgeometrie en de berekening. De kleur van het blad is illustratief. De kabelvariant, de variant zonder ranken en de scenario’s met 40% minder blad zijn alleen doorgerekend.
+De beelden gebruiken Cycles met indirecte belichting. De aparte berekening in `model/light/room.json` beschrijft alleen rechtstreeks hemellicht en directe zon door de achterpui. De materialen, snoei, omgeving en camerastandpunten zijn benaderingen. De vloerkaarten tellen per vak van 5 cm de zonnige intervallen van tien minuten op een heldere dag. Het gemiddelde telt ook vakken zonder zon mee. De tuinmeubels, binnenmeubels en regenton ontbreken in alle varianten. Het model gebruikt dezelfde groeicurve in `vines.mjs` en datums in `model/light/seasons.json` voor de bladgeometrie en de berekening. De kleur van het blad is illustratief. De kabelvariant, de variant zonder ranken, de jonge en heel dichte plant, het vroege en late voorjaar, de blauwe regen en de stroken langs de gevel zijn alleen doorgerekend.
 
-Herbereken vanuit de projectmap met de afhankelijkheden van de jaarstudie. De parameter `--room` schakelt over naar de vijf ongemeubileerde seizoenssituaties. De vaste afmetingen van de glasvakken in `rays.cpp` en de binnenmaten in `model/room.py` horen bij dit huis.
+Herbereken vanuit de projectmap met de afhankelijkheden van de jaarstudie. `room-study.sh` rekent de vijf ongemeubileerde seizoenssituaties door, met een gemiddeld, vroeg en laat voorjaar en met blauwe regen. De vaste afmetingen van de glasvakken in `rays.cpp` en de binnenmaten in `model/room.py` horen bij dit huis.
 
 ```bash
-root="$PWD"
-(
-  cd "$(mktemp -d)" || exit 1
-  node "$root/model/light/scene.mjs" --room &&
-  g++ -O3 -std=c++17 -fopenmp "$root/model/light/rays.cpp" -o rays &&
-  ./rays 12000 &&
-  python3 "$root/model/light/room-summary.py"
-)
-views=( {kamer,bank}-{grijs,zon}-{nu,pergola,beide} )
-blender -b --python-exit-code 1 -P model/build.py -- 1120 12 "${views[@]}" compact concept woonkamer
-python3 model/finish.py "${views[@]}"
+bash model/light/room-study.sh
 bash model/light/room-renders.sh
 npm run build
 ```
 
 ## Daglicht in de ingerichte kamer
 
-Open `/daglicht.html` voor de camera vanaf de eettafel. **Bekijk zithoek** vergroot de bank en salontafels in alle standen, ook als je de vergelijkingslijn verschuift. De stoffering en meubeldetails zijn een visuele benadering op basis van de foto’s. De naam van de datum kan als fragment in de URL staan, bijvoorbeeld `#november`. De foto's zijn alleen als visuele referentie gebruikt. Bij de renders is de belichting vast per vergelijking. De stand van de zon is bepaald voor 13.00 uur in Kaatsheuvel. De groei van de druif is illustratief. De berekening onderscheidt twee grootheden.
+Open `/daglicht.html` voor de camera vanaf de eettafel. **Bekijk zithoek** vergroot de bank en salontafels in alle standen, ook als je de vergelijkingslijn verschuift. De stoffering en meubeldetails zijn een visuele benadering op basis van de foto’s. De naam van de datum kan als fragment in de URL staan, bijvoorbeeld `#november`. De foto's zijn alleen als visuele referentie gebruikt. Bij de renders is de belichting per weertype gelijk en volgt de lichtsterkte de zonhoogte op die datum. De stand van de zon is bepaald voor 13.00 uur in Kaatsheuvel. De groei van de druif is illustratief. De berekening onderscheidt twee grootheden.
 
 * Voor direct zonlicht vergelijkt `beam.py` de som van het direct beschenen glasoppervlak maal de cosinus van de invalshoek met de bestaande tuin. Het stralenmodel uit de seizoensstudie gebruikt per tijdstip 800 monsters van de glasrechthoek, elke tien minuten op alle 214 dagen van juni t/m december 2026. Het aandeel van de zomer gebruikt de sommen over juni, juli en augustus. Er zijn geen wolken, uurmetingen of warmtewinsten gemodelleerd. Door de andere bemonstering kunnen afgeronde dagwaarden circa één procentpunt afwijken van de eerdere lichtstudie.
 * Voor diffuus licht gebruikt `daylight.py` Radiance 6 met een CIE-bewolkte hemel. De normalisatie is gecontroleerd tegen een onbelemmerde horizontale sensor op 10.000 lux. De vier plekken zijn per plek vier punten op 80 cm hoogte, met vijf diffuse reflecties, 8192 ambient divisions en geen interpolatie. De kaarten gebruiken 18 × 25 cellen en 512 ambient divisions. De berekening gebruikt een vereenvoudigde geometrie met een geschat keukenraam aan de voorzijde en meubelvolumes. De reflecties, glaseigenschappen, omgeving, kamerafmetingen en inrichting zijn aannames. Het model is niet gekalibreerd aan metingen. De optionele invoer van een gemeten waarde werkt uitsluitend lokaal en vermenigvuldigt die waarde met de verhouding op de lange kant van de bank.

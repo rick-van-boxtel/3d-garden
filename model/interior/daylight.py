@@ -8,12 +8,12 @@ import numpy as np
 
 here = Path(__file__).resolve().parent
 script = """import {design} from './design.mjs'
-import {stage,vines} from './vines.mjs'
+import {covers,stage,vines} from './vines.mjs'
 import {readFileSync} from 'node:fs'
 const L=JSON.parse(readFileSync('layout.json')),p=design(L,0,true,true)
-const dates=JSON.parse(readFileSync('model/interior/dates.json')).map(d=>stage('2026-'+d.date).leaves)
-console.log(JSON.stringify([p,vines(p.pergola),dates]))"""
-plan, vine, fractions = json.loads(subprocess.check_output(
+const dates=JSON.parse(readFileSync('model/interior/dates.json')).map(d=>stage('2026-'+d.date))
+console.log(JSON.stringify([p,vines(p.pergola),dates,covers]))"""
+plan, vine, stages, covers = json.loads(subprocess.check_output(
     ['node','--input-type=module','-e',script],cwd=here.parents[1]))
 dates = json.loads((here/'dates.json').read_text())
 # Horizontal sensors, metres in the garden frame. Inside finished floor at 0.10.
@@ -119,12 +119,16 @@ box('fence',9.515,9.595,0,8.44,0,1.95)
 box('fence',-.23,9.515,8.39,8.47,0,1.95)
 box('grass',-.25,-.16,0,8.39,0,1.15)
 box('steel',1.73,8.67,10.35,13.45,0,2.48)
-for x,z,w in [(9,28,3.8),(18,26,3.55)]:
-    box('brick',x-w,x+w,z,z+10,0,5.8)
+for x0,x1,z1 in [(1.33,4.88,24.7),(4.88,17,20.6),(17,24.11,24.7),(29.93,39.45,20.6)]:
+    box('brick',x0,x1,18.2,z1,0,3.31)
+box('fence',11.66,18.24,5.51,8.09,0,2.48)
+for x0,x1 in [(4.88,10.64),(10.64,17),(24.11,29.93),(29.93,36.27)]:
+    x,z,w=(x0+x1)/2,20.6,(x1-x0)/2
+    box('brick',x-w,x+w,z,z+10.8,0,5.8)
     polygon('brick',(x-w,z,5.8),(x+w,z,5.8),(x,z,9.87))
     for side in (-1,1):
         a=x+side*w
-        polygon('steel',(a,z,5.8),(x,z,9.87),(x,z+10,9.87),(a,z+10,5.8))
+        polygon('steel',(a,z,5.8),(x,z,9.87),(x,z+10.8,9.87),(a,z+10.8,5.8))
 # Map the same horizontal plane every 30 cm, omitting occupied cells.
 occupied=[(8.30,9.34,5.75,8),(3.935,4.37,1.68,4.47),(9.08,9.18,1.85,3.43),
           (4.56,6.50,.94,1.32),(4.56,5.06,1.32,3.57),(6.61,7.33,4.16,4.34),
@@ -151,13 +155,13 @@ for structure in ['pergola','shelter']:
     for m,*bounds in plan[structure]['parts']:
         box('oak' if m.startswith('Eik') else 'steel',*bounds)
 box('paving',6.465,9.465,5.34,8.34,.051,.056)
-for a,b,radius in vine['stems']:
-    shape('stems','cylinder',a+b+[radius])
-wood=len(base)
-def canopy(coverage):
-    key=round(coverage,5)
+structure=len(base)
+def canopy(coverage, canes):
+    key=(round(coverage,5),canes)
     if key not in cache:
-        del base[wood:]
+        del base[structure:]
+        for a,b,radius,annual in vine['stems']:
+            if canes or not annual:shape('stems','cylinder',a+b+[radius])
         for _,rank,v in vine['leaves']:
             if rank>=coverage:continue
             for i in range(1,len(v)):polygon('leaf',v[0],v[i],v[i%(len(v)-1)+1])
@@ -165,7 +169,9 @@ def canopy(coverage):
         cache[key]=sensor_values(base)
     return cache[key]
 cache={}
-for s,frac in zip(dates,fractions):
-    stats[s['id']]={'design':canopy(frac),'thin':canopy(.6*frac)}
+# The expected plant, a dense one that is hardly pruned and one in its first years.
+for s,state in zip(dates,stages):
+    stats[s['id']]={name:canopy(state['growth']*covers[cover],state['canes'])
+                    for name,cover in [('design','verwacht'),('full','vol'),('young','jong')]}
 stats['fields']=grids
 (here/'lux.json').write_text(json.dumps(stats,separators=(',',':'))+'\n')
