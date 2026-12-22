@@ -12,7 +12,14 @@ for key,tone in furnished['finishes'].items():
         bs=nt.nodes.get('Principled BSDF')
         bs.inputs['Sheen Weight'].default_value=.24
         noise=nt.nodes.new('ShaderNodeTexNoise')
-        noise.inputs['Scale'].default_value=480
+        nt.links.new(nt.nodes.new('ShaderNodeTexCoord').outputs['Object'],noise.inputs[0])
+        noise.inputs['Scale'].default_value=225
+        weave=nt.nodes.new('ShaderNodeMixRGB')
+        color=bs.inputs['Base Color'].default_value[:3]
+        for i,k in enumerate([.48,1.52]):
+            weave.inputs[i+1].default_value=tuple(v*k for v in color)+(1,)
+        nt.links.new(noise.outputs[0],weave.inputs[0])
+        nt.links.new(weave.outputs[0],bs.inputs['Base Color'])
         bump=nt.nodes.new('ShaderNodeBump')
         bump.inputs['Strength'].default_value=.30
         bump.inputs['Distance'].default_value=.002

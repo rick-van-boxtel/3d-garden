@@ -76,3 +76,35 @@ test('Stijlen houden de balken op dezelfde plek en losse meubels volgen hun eige
   assert.ok(!visible('pergola')&&visible('shelter'))
   assert.equal(placement({...L,tz1:1.75},plan).dining.fits,false)
 })
+
+test('Het tafelblad loopt door, met een ronde rand van 75 cm bij de bank',()=>{
+  const {dining,lounge}=placement(L,plan)
+  for(const coffee of [false,true]){
+    const pieces=coffee?loungeSet(lounge):diningSet(dining)
+    const {position:p,normal:n,uv}=pieces.find(item=>item.material==='Meubelhout').geometry.attributes
+    const top=.05+(coffee?soulac.tableHeight:dining.height)
+    const x=coffee?lounge.coffeeX:dining.x,z=coffee?lounge.coffeeZ:dining.z
+    let area=0,edge=0
+    for(let i=0;i<p.count;i++){
+      const dx=p.getX(i)-x,dz=p.getZ(i)-z
+      if(coffee&&p.getY(i)<top-.023)continue // side shelves
+      near(Math.hypot(n.getX(i),n.getY(i),n.getZ(i)),1)
+      if(coffee&&Math.abs(n.getY(i))<.001){
+        near(Math.hypot(dx,dz),.375)
+        edge++
+      }
+      if(Math.abs(p.getY(i)-top)<.00001){
+        near(uv.getX(i),.5+dx/2.5)
+        near(uv.getY(i),.5+dz/1.25)
+      }
+      if(i%3===0&&[i,i+1,i+2].every(k=>n.getY(k)>.999)){
+        // Signed top surface area also catches reversed triangles.
+        area+=((p.getZ(i+1)-z-dz)*(p.getX(i+2)-x-dx)-(p.getX(i+1)-x-dx)*(p.getZ(i+2)-z-dz))/2
+      }
+    }
+    const flatArea=coffee?Math.PI*.371**2:(dining.length-.012)*(dining.width-.012)-(4-Math.PI)*.079**2
+    near(area,flatArea,.001)
+    if(coffee)assert.ok(edge>=128)
+    for(const {geometry} of pieces)geometry.dispose()
+  }
+})

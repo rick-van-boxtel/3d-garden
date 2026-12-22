@@ -4,8 +4,29 @@ import {vines} from './vines.mjs'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
+// Small repeating weave with alternating warp and weft. Generate once for the
+// three upholstery colours, independent of the model download.
+function fabric(){
+  const size=128,bytes=new Uint8Array(size*size*4)
+  let seed=33
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    seed=Math.imul(seed,1664525)+1013904223>>>0
+    const thread=((x>>1)+(y>>1))%2 ? x : y
+    const value=183+(thread%2)*28+(seed>>>27)
+    bytes.set([value,value,value,255],(y*size+x)*4)
+  }
+  const map=new T.DataTexture(bytes,size,size)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.repeat.set(2,2)
+  map.magFilter=T.LinearFilter
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.generateMipmaps=true
+  map.needsUpdate=true
+  return map
+}
+
 // Use the same wood map as the garden model. Batch the slats by finish.
-export function designLayer(model){
+export function designLayer(model,redraw){
   const root=new T.Group()
   let map=null
   const blades=[]
@@ -33,9 +54,48 @@ export function designLayer(model){
     const color=new T.Color(1.1,.81,.52).multiplyScalar(value)
     materials['Eik'+i]=new T.MeshStandardMaterial({map,color,roughness:.78})
   })
+  const weave=fabric()
+  for(const name of ['Kussen','Zitting','Rug']){
+    const cloth=materials[name]
+    cloth.map=cloth.bumpMap=weave
+    cloth.bumpScale=.0014
+    cloth.roughness=.91
+    cloth.vertexColors=true
+    cloth.color.multiplyScalar(1.16)
+  }
+  // The furniture grain is independent of the rough timber on the fence.
+  let requested=false
+  function loadTimber(){
+    const wood=materials.Meubelhout
+    if(!redraw||requested)return
+    requested=true
+    const texture=new T.TextureLoader().load(window.timberMap||'meubelhout.jpg',()=>{
+      texture.wrapS=texture.wrapT=T.RepeatWrapping
+      texture.colorSpace=T.SRGBColorSpace
+      texture.anisotropy=4
+      wood.color.set(0xffffff)
+      wood.map=wood.bumpMap=texture
+      wood.bumpScale=.0009
+      wood.roughness=.43
+      wood.needsUpdate=true
+      redraw()
+    })
+  }
   // Wait until a furnished area is actually visible before constructing its meshes.
   let pending={}
   function addMesh({material,geometry},attributes){
+    if(material==='Meubelhout')loadTimber()
+    if(materials[material].map===weave){
+      // Soft contact shading on undersides and on the vertical sides between cushions.
+      const {normal:n}=geometry.attributes
+      const color=new T.BufferAttribute(new Float32Array(3*n.count),3)
+      for(let i=0;i<n.count;i++){
+        const facing=material==='Rug'?Math.max(-n.getX(i),-n.getZ(i)):n.getY(i)
+        const shade=.78+.22*facing
+        color.setXYZ(i,shade,shade,shade)
+      }
+      geometry.setAttribute('color',color)
+    }
     if(attributes.border&&/^(Blad|Bloei)/.test(material))materials[material].side=T.DoubleSide
     const mesh=new T.Mesh(geometry,materials[material])
     mesh.castShadow=mesh.receiveShadow=true
