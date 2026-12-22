@@ -8,7 +8,7 @@ import {hiddenHouse,surroundings} from './sun-shadows.mjs'
 import {stage,sampleDates} from './vines.mjs'
 import {openStudy,plants} from './study.mjs'
 import {design,steppingStones} from './design.mjs'
-import {placement,styles} from './furniture.mjs'
+import {detailCameras,placement,styles} from './furniture.mjs'
 import {openInterior} from './interior.mjs'
 import {designLayer} from './design-layer.mjs'
 import {cornerDetail} from './corner.mjs'
@@ -181,7 +181,7 @@ async function loadModel(){
     if(m.name==='Metaal')m.metalness=.25
   })
   model=root
-  structures=designLayer(root)
+  structures=designLayer(root,draw)
   if(edited())reshape()
   rebuildDesign()
   scene.add(structures.root)
@@ -237,6 +237,9 @@ function furnitureCamera(zone){
       [[x-2.30,z-1.39,1.19],[x-.18,z-.15,.69],34]
   }
   const {dining:d,lounge:s}=placement(L,sketch,pulled)
+  if((zone==='tafel-detail'&&d.fits)||(zone==='lounge-detail'&&s.fits)){
+    return detailCameras({dining:d,lounge:s})[zone]
+  }
   if(zone==='shelter'&&s.fits)return [[s.wall-2.32,Math.max(.5,s.rear-6.85),1.87],[s.wall-1.32,s.rear-1.32,1.26],34]
   if(zone==='pergola'&&d.fits)return [[d.x+.06,Math.min(L.D-.65,d.z+6),2.2],[d.x+.53,d.z,1.28],29]
 }
@@ -905,7 +908,7 @@ function syncFurniture(){
 }
 function interior(initial){
   if($('interior')||$('plantStudy'))return
-  openInterior({initial,selected:finishes,renderURL,apply(next,top,zone){
+  openInterior({initial,selected:finishes,renderURL,apply(next,top,zone,detail){
     if(['#inrichting','#lounge'].includes(location.hash))location.hash=next?'ontwerp':''
     if(next){
       if(openPanel)close()
@@ -916,11 +919,15 @@ function interior(initial){
       choice={pergola:true,shelter:true}
       if(top)dimensions=true
       rebuildDesign()
-      go(top?'boven':'overzicht')
-      showDesign()
-      if(!top)focusFurniture(zone)
-      $('furnishings').open=true
-      $('furnishings').scrollIntoView({block:'nearest'})
+      if(detail&&!top&&furnitureCamera(detail)){
+        go(zone==='pergola'?'gevel':'hoek','',detail)
+      }else{
+        go(top?'boven':'overzicht')
+        showDesign()
+        if(!top)focusFurniture(zone)
+        $('furnishings').open=true
+        $('furnishings').scrollIntoView({block:'nearest'})
+      }
     }
     ensureModel()
   }})

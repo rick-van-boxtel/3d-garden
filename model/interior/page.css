@@ -25,10 +25,22 @@ label input:checked+span{background:#194e3c;color:white}
 label input:focus-visible+span{outline:3px solid #d99032}
 #view{--pos:50%;position:relative;aspect-ratio:1040/603;border-radius:18px;overflow:hidden;background:#d6d5ca;isolation:isolate}
 #view img{position:absolute;inset:0;width:100%;height:100%}
+.closeup{position:absolute;z-index:5;right:10px;top:10px}
+.closeup input{position:absolute;inset:0;cursor:pointer;margin:0;width:100%;height:100%;opacity:0}
+.closeup span{display:block;color:#194e3c;background:#ffffffed;padding:10px 14px;font-size:13px;
+ border:1px solid #163b3026;border-radius:22px;box-shadow:0 2px 12px #163b301c}
+.closeup input:checked+span,.closeup input:not(:checked)~span:last-child{display:none}
+#view:has(#closeup:checked) img{width:200%;height:200%;left:-89%;top:-69%}
+@media(max-width:500px){
+ .closeup{right:6px;top:6px}
+ .closeup span{font-size:11px;padding:7px 10px}
+}
 main:has(#grijs:checked) .zon,main:has(#zon:checked) .grijs,
 main:has(#before:checked) #view .beide,main:has(#after:checked) #view .nu,
 main:not(:has(#compare:checked)) :is(#line,.divider,.hint){display:none}
 main:has(#compare:checked) #view img.beide{clip-path:inset(0 0 0 var(--pos))}
+/* Keep the split at the same screen position for both crops. */
+main:has(#compare:checked) #view:has(#closeup:checked) img.beide{clip-path:inset(0 0 0 calc((var(--pos) + 89%) / 2))}
 #view .beide{z-index:1}
 .tag{position:absolute;bottom:12px;background:#13382ee6;color:white;font-size:12px;font-weight:700;padding:6px 12px;border-radius:9px;pointer-events:none}
 .tag.nu{left:12px;z-index:2}.tag.beide{right:12px}

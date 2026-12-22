@@ -77,6 +77,9 @@ ${offline?'Lichtstudie':'<a href="woonkamer.html">Alle seizoenen</a>'}</header>
 <div class="layout">
 <figure>
  <div id="view">${await images(offline)}
+ <label class="closeup"><input type="checkbox" id="closeup" aria-label="Inzoomen op de zithoek">
+   <span>Bekijk zithoek</span><span>Hele kamer</span>
+ </label>
  <span class="tag nu">Nu</span><span class="tag beide">Ontwerp</span>
  <div class="divider"></div><input id="line" type="range" min="0" max="100" value="50" aria-label="Aandeel huidige tuin links">
  </div>

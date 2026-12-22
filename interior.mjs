@@ -2,7 +2,7 @@ import {styles} from './furniture.mjs'
 
 // The stills are available even on devices without WebGL.
 export function openInterior({initial,selected,renderURL,apply}){
-  let zone=initial
+  let zone=initial,detail=false
   const draft={...selected}
   const box=document.createElement('dialog')
   box.id='interior'
@@ -15,7 +15,10 @@ export function openInterior({initial,selected,renderURL,apply}){
       <button class="dismiss" aria-label="Sluiten">×</button>
     </div>
     <div class="studyPane">
-      <figure><img><figcaption></figcaption></figure>
+      <figure>
+        <img><figcaption></figcaption>
+        <button class="closer"></button>
+      </figure>
       <section>
         <small></small><h2></h2>
         <div class="studySwitch" role="group" aria-label="Stijl">
@@ -35,9 +38,15 @@ export function openInterior({initial,selected,renderURL,apply}){
     const dining=zone==='pergola',key=draft[zone],style=styles[key]
     find('small').textContent=dining?'PERGOLA  ·  5,33 × 3,50 M':'OVERKAPPING  ·  3 × 3 M'
     find('h2').textContent=dining?'Tafelen met acht':'Soulac in de hoek'
-    find('figcaption').textContent=style.title+'  ·  '+(dining?'240 × 95 cm':'243 × 243 cm')
-    find('img').alt=(dining?'Tafel met acht stoelen onder de pergola':'Zandkleurige hoekbank met ronde tafel onder de overkapping')+' in de stijl '+style.title
-    find('img').src=renderURL((dining?'tafel-':'lounge-')+key)
+    const prefix=dining?'tafel-':'lounge-'
+    find('.closer').textContent=detail?'Overzicht':'Bekijk detail'
+    find('figcaption').textContent=detail?
+      (dining?'Tafelrand en vlechtwerk':'Soulac  ·  Ø 75 cm'):
+      style.title+'  ·  '+(dining?'240 × 95 cm':'243 × 243 cm')
+    find('img').alt=detail?
+      (dining?'Afgerond tafelblad met olijfgroene stoelen van gevlochten koord':'Ronde houten tafel en zandkleurige kussens van de hoekbank'):
+      (dining?'Tafel met acht stoelen onder de pergola':'Zandkleurige hoekbank met ronde tafel onder de overkapping')+' in de stijl '+style.title
+    find('img').src=renderURL(prefix+(detail?'detail':key))
     find('.finishNote').textContent=style.note
     find('.fitNote').textContent=dining?
       'Vier stoelen per kant, met 60 cm per persoon. De kopse kanten blijven vrij. Probeer op de plattegrond ook de stoelen 30 cm uit te schuiven.':
@@ -46,19 +55,22 @@ export function openInterior({initial,selected,renderURL,apply}){
     for(const b of box.querySelectorAll('[data-style]'))b.setAttribute('aria-pressed',String(b.dataset.style===key))
   }
   function select(key){
+    detail=false
     draft[zone]=key
     if(find('input').checked)draft.pergola=draft.shelter=key
     show()
   }
   for(const b of box.querySelectorAll('[data-zone]'))b.onclick=()=>{zone=b.dataset.zone;show()}
   for(const b of box.querySelectorAll('[data-style]'))b.onclick=()=>select(b.dataset.style)
+  find('.closer').onclick=()=>{detail=!detail;show()}
   find('input').onchange=()=>select(draft[zone])
   find('.dismiss').onclick=()=>box.close()
   find('.usePlant').onclick=()=>box.close('3d')
   find('.seeSeat').onclick=()=>box.close('plan')
   box.onclose=()=>{
     box.remove()
-    apply(box.returnValue?draft:null,box.returnValue==='plan',zone)
+    const closeup=zone==='pergola'?'tafel-detail':'lounge-detail'
+    apply(box.returnValue?draft:null,box.returnValue==='plan',zone,detail?closeup:null)
   }
   show()
   box.showModal()

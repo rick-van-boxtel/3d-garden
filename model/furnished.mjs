@@ -1,7 +1,7 @@
 import {rainSet} from '../rain.mjs'
 import {readFileSync} from 'node:fs'
 import {design} from '../design.mjs'
-import {styledParts,placement,finishes,diningSet,loungeSet,accents} from '../furniture.mjs'
+import {detailCameras,styledParts,placement,finishes,diningSet,loungeSet,accents} from '../furniture.mjs'
 
 const L=JSON.parse(readFileSync(new URL('../layout.json',import.meta.url)))
 const rain=process.argv.includes("regenwater-voor")?"front":process.argv.includes("regenwater")
@@ -18,4 +18,4 @@ for(const [key,item] of Object.entries(plan)){
   }
   item.parts=styledParts(item,key,style)
 }
-console.log(JSON.stringify({batches,finishes,plan}))
+console.log(JSON.stringify({batches,finishes,plan,details:detailCameras(furniture)}))

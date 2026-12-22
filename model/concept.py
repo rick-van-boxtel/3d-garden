@@ -18,8 +18,10 @@ if 'inrichting' in args:
     style=next(k for k in ('zwart','hout','zand') if k in args)
     furnished=json.loads(subprocess.check_output(['node','model/furnished.mjs',style,'lichtstudie' if 'lichtstudie' in args else 'standaard',next((v for v in ('regenwater','regenwater-voor') if v in args),'')],cwd=root))
     concept=furnished['plan']
+    details=furnished['details']
     for name,tone in furnished['finishes'].items():
-        material(name,tone,rough=.72)
+        if name=='Meubelhout':material(name,'ffffff','meubelhout',rough=.43,bump=.0009)
+        else:material(name,tone,rough=.72)
 for layer,item in concept.items():
     for part in item['parts']+item.get('paving',[])+item.get('joints',[])+item.get('steps',[]):
         m,x,x1,z,z1,y,y1=part[:7]

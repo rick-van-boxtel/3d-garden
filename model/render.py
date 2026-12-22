@@ -50,6 +50,7 @@ if 'concept' in args:
     views.update(paal=([5.96,4.87,.86],[6.58,5.44,.075],46), schets=views['overzicht'], winter=views['overzicht'], pergola=([2.35,8.05,1.63],[5.49,1.01,1.76],23),
                  overkapping=([2.28,3.54,1.54],[7.60,6.52,1.32],26))
 if 'inrichting' in args:
+    views.update(details)
     views['tafel-'+style]=([5.31,7.62,2.20],[6.24,1.80,1.39],29)
     views['lounge-'+style]=([6.97,1.32,1.87],[7.98,6.85,1.26],37)
 if 'regenwater-voor' in args:

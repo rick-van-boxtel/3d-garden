@@ -20,7 +20,7 @@ js=(root/'viewer.min.js').read_text().replace('daglicht.html','Tuin-33-daglicht.
 html=(root/'index.html').read_text().replace('<link rel="stylesheet" href="viewer.css">','<style>'+css+'</style>')
 html=html.replace('src="renders/overzicht.webp"','src="'+images['overzicht']+'"')
 model=encode(gzip.compress((root/'garden.glb').read_bytes(),compresslevel=3,mtime=0))
-script='<script>window.gardenImages='+json.dumps(images)+';window.gardenGLB="'+model+'";</script><script>'+js+'</script>'
+script='<script>window.timberMap="data:image/jpeg;base64,'+encode((root/'model/maps/meubelhout.jpg').read_bytes())+'";window.gardenImages='+json.dumps(images)+';window.gardenGLB="'+model+'";</script><script>'+js+'</script>'
 html=html.replace('<script src="viewer.min.js"></script>',script)
 licenses=(root/'LICENSES.txt').read_text()
 (root.parent/'Tuin-33.html').write_text(html+'\n<!--\n'+licenses+'\n-->')
