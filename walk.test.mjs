@@ -7,6 +7,11 @@ import {placement} from './furniture.mjs'
 import {route} from './walk/navigation.mjs'
 import {grass} from './walk/materials.mjs'
 import {skylight} from './walk/house-plan.mjs'
+import {dateOf,dayOf,daysIn,long,shift,summer,valid} from './walk/calendar.mjs'
+import {simplify} from './walk/shadows.mjs'
+import {stage} from './vines.mjs'
+import {daylight} from './solar.mjs'
+import {BoxGeometry,Matrix4,Vector3} from 'three'
 
 const base=JSON.parse(readFileSync('layout.json'))
 const plan=design(base,0,true,true)
@@ -74,14 +79,74 @@ test('Een tik door de pui wijst naar buiten en een tik op de muur blijft binnen'
   assert.ok(proposed.target([7.1,1.66,3],[0,-.25,-1])[1]<-.5)
   assert.equal(proposed.target(eyes,[0,0,0]),null)
 })
+test('Met alleen de pergola blijft de hoek van de overkapping vrij',()=>{
+  const first=route(base,plan,sets,{pergola:true,shelter:false})
+  assert.ok(!first.free(sets.dining.x,sets.dining.z))
+  assert.ok(first.free(sets.lounge.coffeeX,sets.lounge.coffeeZ))
+  assert.equal(first.pose('lounge').sit,undefined)
+  assert.ok(first.pose('tafel').sit)
+})
 test('Het daglicht binnen volgt de uitkomsten van de lichtstudie',()=>{
   const study=JSON.parse(readFileSync('model/light/room.json'))
+  const near=(phase,plant,value,label)=>assert.ok(Math.abs(skylight(phase,plant)*100-value)<=1,label+': '+value)
   for(const {id,date} of JSON.parse(readFileSync('model/light/seasons.json'))){
-    const share=skylight['2026-'+date]
-    if(share!==undefined)assert.equal(Math.round(share*100),Math.round(study[id].beide.sky))
+    const plant=cover=>stage('2026-'+date,'druif',cover)
+    assert.equal(skylight(0,plant('verwacht')),1)
+    near(1,plant('verwacht'),study[id].pergola.sky,id)
+    near(2,plant('verwacht'),study[id].beide.sky,id)
+    near(1,plant('vol'),study[id].volPergola.sky,id+' vol')
+    near(2,plant('vol'),study[id].volBeide.sky,id+' vol')
+    near(2,plant('jong'),study[id].jong.sky,id+' jong')
   }
-  const page=readFileSync('walk/index.html','utf8')
-  for(const [,date] of page.matchAll(/data-date="([^"]+)"/g))assert.ok(skylight[date])
+})
+test('Elke dag heeft een zonstand, een vulling van het blad en geloofwaardig daglicht',()=>{
+  let previous
+  const slider=readFileSync('walk/index.html','utf8').match(/id="time"[^>]*min="(\d+)" max="(\d+)"/).slice(1).map(Number)
+  for(let n=1;n<=365;n++){
+    const date=dateOf(2027,n),plant=stage(date),{rise,set,position}=daylight(date)
+    assert.equal(dayOf(date),n)
+    assert.ok(rise>300&&rise<540&&set>980&&set<1330,date)
+    // The fixed time slider holds every sunrise and sunset.
+    assert.ok(rise>=slider[0]&&set<=slider[1],date)
+    const top=position((rise+set)/2).altitude
+    assert.ok(top>14&&top<62.5,date)
+    const both=skylight(2,plant),one=skylight(1,plant)
+    assert.ok(both>=.25&&both<=one+.02&&one<=.77,date)
+    // No visible jump from one day to the next, apart from pruning.
+    if(previous!==undefined)assert.ok(Math.abs(both-previous)<.06,date)
+    previous=both
+  }
+})
+test('De kalender kent schrikkeljaren en stopt aan de randen',()=>{
+  assert.equal(daysIn(2028),366)
+  assert.equal(dateOf(2028,60),'2028-02-29')
+  assert.ok(valid('2028-02-29')&&!valid('')&&!valid('2025-12-31')&&!valid('2046-01-01'))
+  assert.equal(shift('2027-12-31',1),'2028-01-01')
+  assert.equal(shift('2026-01-01',-1),'2026-01-01')
+  assert.equal(shift('2045-12-31',1),'2045-12-31')
+  assert.equal(long('2027-07-14'),'wo 14 juli 2027')
+})
+test('De zomertijd op de jaarschuif klopt met de klok, voor elk jaar',()=>{
+  for(let year=2026;year<=2045;year++){
+    const [from,to]=summer(year),offset=n=>daylight(dateOf(year,n)).offset
+    assert.deepEqual([from-1,from,to,to+1].map(offset),[60,120,120,60])
+  }
+})
+test('De lichte schaduwkopie houdt de vorm en laat dubbele hoekpunten weg',()=>{
+  const {position,index}=simplify(new BoxGeometry(1,2,3),new Matrix4().makeTranslation(5,1,0))
+  assert.equal(position.length,24)
+  assert.equal(index.length,36)
+  assert.equal(Math.max(...position.filter((_,i)=>i%3===0)),5.5)
+  // A cube keeps facing outward, also after mirroring.
+  for(const matrix of [new Matrix4(),new Matrix4().makeScale(-1,1,1)]){
+    const {position:p,index:n}=simplify(new BoxGeometry(2,2,2),matrix,.01)
+    for(let i=0;i<n.length;i+=3){
+      const [a,b,c]=[0,1,2].map(k=>new Vector3().fromArray(p,n[i+k]*3))
+      const middle=a.clone().add(b).add(c),out=b.clone().sub(a).cross(c.clone().sub(a))
+      assert.ok(out.dot(middle)>0)
+    }
+  }
+  assert.equal(simplify(new BoxGeometry(1,.001,1),new Matrix4(),.02).index.length,12)
 })
 test('De extra graslaag wijkt voor tegels en is uitgeschakeld in VR',()=>{
   const lawn=grass(base,plan.shelter)

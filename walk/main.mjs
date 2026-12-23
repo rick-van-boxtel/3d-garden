@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
-import {createElement,Map as Plan,Sun,ArrowLeft,Glasses,CircleHelp,X} from 'lucide'
+import {createElement,Map as Plan,Sun,Play,Pause,ArrowLeft,ChevronLeft,ChevronRight,Glasses,CircleHelp,X} from 'lucide'
 import base from '../layout.json'
 import {fitModel,layout,transforms} from '../measurements.mjs'
 import {design} from '../design.mjs'
@@ -13,6 +13,8 @@ import {surroundings} from '../sun-shadows.mjs'
 import {route,eye} from './navigation.mjs'
 import {interior,openHouse,openUpper} from './house.mjs'
 import {skylight,front} from './house-plan.mjs'
+import {shadows} from './shadows.mjs'
+import {dateOf,dayOf,daysIn,first,last,long,shift,short,summer,valid} from './calendar.mjs'
 import {drawPlan} from './plan.mjs'
 import {joystick} from './joystick.mjs'
 import {grass,contact,surfaces,skyDome} from './materials.mjs'
@@ -20,7 +22,7 @@ import {headset} from './xr.mjs'
 
 const $=selector=>document.querySelector(selector)
 const icons={map:Plan,back:ArrowLeft,
-  sun:Sun,vr:Glasses,help:CircleHelp,close:X}
+  sun:Sun,earlier:ChevronLeft,later:ChevronRight,vr:Glasses,help:CircleHelp,close:X}
 for(const i of document.querySelectorAll('i[data-icon]')){
   i.replaceWith(createElement(icons[i.dataset.icon],{width:21,height:21,'aria-hidden':'true'}))
 }
@@ -52,9 +54,13 @@ async function start(){
   rig.add(camera)
   scene.add(rig)
   const keys=new Set()
-  let dirty=true,proposed=true,immersive=false,bearing=facadeBearing,L=layout(base,{}),warning=''
+  let dirty=true,phase=2,immersive=false,bearing=facadeBearing,L=layout(base,{}),warning=''
   const redraw=()=>{dirty=true}
-  let date='2026-06-21'
+  // Start on the next longest day.
+  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Amsterdam'})
+  let date=today.slice(0,4)+'-06-21'
+  if(date<today)date=Number(today.slice(0,4))+1+'-06-21'
+  if(!valid(date))date=first+'-06-21'
   try{
     L=layout(base,JSON.parse(localStorage.getItem('tuin33.metingen.1')||'{}'))
     const saved=localStorage.getItem('tuin33.tuinrichting')
@@ -80,10 +86,15 @@ async function start(){
   })
   openUpper(root,L)
   houses.fit(L)
-  const blades=grass(L,plan.shelter),occlusion=contact(L,plan,sets)
+  const blades=grass(L,plan.shelter)
+  // Shade below each structure and its furniture, so the phases can differ.
+  const occlusion=['pergola','shelter'].map((key,i)=>{
+    const other=['shelter','pergola'][i]
+    return contact(L,{...plan,[other]:{...plan[other],valid:false}},sets)
+  })
   const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight(0xfffcf6,0xcac1aa,1.52)
   const ray=new T.Vector3()
-  scene.add(root,room.group,layer.root,houses.group,context.group,sun,sun.target,ambient,skyDome(lucht,ray),occlusion,...blades.meshes)
+  scene.add(root,room.group,layer.root,houses.group,sun,sun.target,ambient,skyDome(lucht,ray),...occlusion,...blades.meshes)
   scene.fog=new T.FogExp2(0xd3e0e6,.012)
   sun.target.position.set((L.X+L.left)/2,1.3,(L.D-front)/2)
   sun.castShadow=true
@@ -93,8 +104,11 @@ async function start(){
   renderer.shadowMap.enabled=true
   renderer.shadowMap.autoUpdate=false
   renderer.shadowMap.type=T.PCFSoftShadowMap
-  const routes=[false,true].map(value=>route(L,plan,sets,value))
-  const path=()=>routes[+proposed]
+  room.group.userData.shadowGrid=.02
+  const cast=shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door],layer:layer.root})
+  let shade=true
+  const routes=[0,1,2].map(n=>route(L,plan,sets,{pergola:n>0,shelter:n>1}))
+  const path=()=>routes[phase]
   const best=1.55
   let sharp=best,slow=16,restore=0
   let pose=path().pose('uitzicht'),spot='uitzicht',refresh,walk=null,height=pose.sit??eye
@@ -177,7 +191,7 @@ async function start(){
   }
   window.addEventListener('resize',resize)
   // Cover house and garden as tightly as the direction of the sun allows.
-  const corner=new T.Vector3(),view=new T.Matrix4()
+  const corner=new T.Vector3(),view=new T.Matrix4(),dusk=new T.Color(.62,.36,.22)
   function frameShadow(){
     const camera=sun.shadow.camera
     view.lookAt(sun.position,sun.target.position,camera.up).setPosition(sun.position).invert()
@@ -189,42 +203,88 @@ async function start(){
     Object.assign(camera,{left:l,right:r,bottom:b,top:t,near:.25,far:95})
     camera.updateProjectionMatrix()
   }
-  function show(){
-    const minutes=Number($('#time').value)
-    const position=daylight(date).position(minutes)
-    ray.fromArray(direction(position,bearing))
+  // What depends on the date: leaves, light through the roof and the calendar itself.
+  let light,tomorrow,clock=780,minutes=clock,share=1
+  const slider=$('#time'),year=$('#year')
+  const write=(selector,text)=>{
+    const node=$(selector)
+    if(node.textContent!==text)node.textContent=text
+  }
+  function season(){
+    light=daylight(date)
+    tomorrow=daylight(shift(date,1))
+    const plant=stage(date,'druif','verwacht')
+    const p=phase>0&&plan.pergola.valid,s=phase>1&&plan.shelter.valid
+    // Sky light through the glazing, relative to the garden without pergola.
+    share=skylight(s?2:p?1:0,plant)
+    layer.display(p,s,plant.leaves,false,false,plant.clusters,plant.buds,{}, {},plant.canes)
+    occlusion[0].visible=p
+    occlusion[1].visible=s
+    blades.display(s,immersive)
+    // The slider keeps the same scale all year. A bar below it shows when the sun is up.
+    const place=time=>(time-slider.min)/(slider.max-slider.min)
+    $('#sunlight').style.cssText=`--from:${place(light.rise)};--to:${place(light.set)}`
+    write('#sunlight i',timeText(light.rise))
+    write('#sunlight i:last-child',timeText(light.set))
+    year.max=daysIn(+date.slice(0,4))
+    year.value=dayOf(date)
+    // Mark summer time below the slider.
+    const [from,to]=summer(+date.slice(0,4))
+    $('#months b').style.cssText=`--from:${(from-1)/(year.max-1)};--to:${(to-1)/(year.max-1)}`
+    $('#day').value=date
+    write('#date span',long(date))
+    write('output[for=year]',short(date))
+    const top=light.position((light.rise+light.set)/2).altitude
+    write('#sun',`De zon komt deze dag tot ${Math.round(top)}° hoog.`)
+    const now=light.offset>60
+    write('#zone',now?'zomertijd':'wintertijd')
+    $('#zone').classList.toggle('summer',now)
+    write('#daylight',share<1?`Van het hemellicht dat nu binnenkomt, blijft in deze fase ongeveer ${Math.round(share*100)}% over.`:
+      'Binnen zie je het daglicht zoals het nu is.')
+  }
+  // What depends on the time. While a year plays, part is the elapsed share of the day,
+  // so the sun glides from one date to the next.
+  function shine(part=0){
+    minutes=T.MathUtils.clamp(clock,+slider.min,+slider.max)
+    ray.fromArray(direction(light.position(minutes),bearing))
+    if(part){
+      const same=clock+tomorrow.offset-light.offset
+      const later=corner.fromArray(direction(tomorrow.position(same),bearing))
+      ray.lerp(later,part).normalize()
+    }
     sun.position.copy(sun.target.position).addScaledVector(ray,46)
     frameShadow()
-    const high=T.MathUtils.clamp(ray.y,0,1)
-    sun.intensity=ray.y>0?1.39+high*1.78:0
-    sun.color.setRGB(1,.79+.17*high,.59+.30*high)
-    ambient.intensity=1.09+.73*high
-    $('output').textContent=timeText(minutes)
-    const button=document.querySelector(`[data-date="${date}"]`)
-    for(const b of document.querySelectorAll('[data-date]'))b.setAttribute('aria-pressed',String(b===button))
-    $('#when').textContent=button.textContent+' · '+timeText(minutes)
-    const phase=stage(date,'druif','verwacht')
-    const p=proposed&&plan.pergola.valid,s=proposed&&plan.shelter.valid
-    // Sky light through the glazing, relative to the garden without pergola.
-    const share=p||s?skylight[date]:1,level=.55+.45*high
+    const high=T.MathUtils.clamp(ray.y,0,1),day=T.MathUtils.smoothstep(ray.y,-.03,.24)
+    const warm=Math.exp(-high*8)
+    sun.intensity=(1.39+high*1.78)*T.MathUtils.smoothstep(ray.y,0,.10)
+    sun.color.setRGB(1,.79+.17*high-.21*warm,.59+.30*high-.27*warm)
+    const night=T.MathUtils.smoothstep(-ray.y,.02,.20),dim=(.5+.5*day)*(1-.72*night)
+    ambient.intensity=(1.09+.73*high)*dim
+    ambient.color.setRGB(.99-.1*(1-day),.98-.08*(1-day),.92+.06*(1-day))
+    scene.fog.color.setRGB(.65,.75,.79).multiplyScalar(dim).lerp(dusk,.3*(1-day))
+    const level=(.55+.45*high)*dim
     room.uniforms.garden.value.setRGB(1,.975,.93).multiplyScalar(level*share)
     room.uniforms.street.value.setRGB(.93,.97,1).multiplyScalar(level)
-    $('#daylight').textContent=share<1?`Van het hemellicht dat nu binnenkomt, blijft met dit ontwerp ongeveer ${Math.round(share*100)}% over.`:
-      'Binnen zie je het daglicht zonder pergola en overkapping.'
-    layer.display(p,s,phase.leaves,false,false,phase.clusters,phase.buds,{}, {},phase.canes)
-    occlusion.visible=proposed
-    blades.display(s,immersive)
-    renderer.shadowMap.needsUpdate=true
+    slider.value=minutes
+    const text=timeText(Math.round(minutes/5)*5)
+    write('output[for=time]',text)
+    write('#when',short(date)+' · '+text)
+    shade=true
     redraw()
     clearTimeout(refresh)
-    refresh=setTimeout(()=>{
-      if(!immersive){reflect(scene,renderer,L);redraw()}
-    },320)
+    refresh=setTimeout(mirror,320)
   }
+  // The reflection in the glass is drawn once, when the light has come to rest.
+  function mirror(){
+    if(immersive)return
+    if(shade){shade=false;cast.draw()}
+    reflect(scene,renderer,L)
+    redraw()
+  }
+  function show(){season();shine()}
   function change(value){
-    proposed=value
-    $('#now').setAttribute('aria-pressed',String(!value))
-    $('#future').setAttribute('aria-pressed',String(value))
+    phase=value
+    for(const b of document.querySelectorAll('[data-phase]'))b.setAttribute('aria-pressed',String(+b.dataset.phase===value))
     walk=null
     marker.visible=false
     if(!$('#places').hidden)plan2d.boxes(path().boxes)
@@ -242,10 +302,75 @@ async function start(){
     }
     show()
   }
-  $('#now').onclick=()=>change(false)
-  $('#future').onclick=()=>change(true)
-  for(const b of document.querySelectorAll('[data-date]'))b.onclick=()=>{date=b.dataset.date;show()}
-  $('#time').oninput=show
+  for(const b of document.querySelectorAll('[data-phase]'))b.onclick=()=>change(+b.dataset.phase)
+  // Play a day from sunrise to sunset, or a year at one time of the day.
+  let playing=null,resume=false
+  const buttons={day:$('#play'),year:$('#playyear')}
+  function play(what){
+    if(playing?.what==='day'&&what!=='day')resume=true
+    if(what==='day'&&!(resume&&clock>=light.rise&&clock<light.set))clock=light.rise
+    // Steps of the calendar are whole days. The part in between moves the sun.
+    playing=what?{what,last:0,part:0,left:daysIn(+date.slice(0,4))}:null
+    for(const [name,button] of Object.entries(buttons)){
+      const on=name===what
+      button.replaceChildren(createElement(on?Pause:Play,{width:20,height:20,'aria-hidden':'true'}))
+      button.setAttribute('aria-label',on?'Pauzeren':name==='day'?'Dag afspelen':'Jaar afspelen')
+    }
+    redraw()
+  }
+  play(null)
+  for(const [name,button] of Object.entries(buttons))button.onclick=()=>play(playing?.what===name?null:name)
+  // Keep the time of the sun when the clocks change. Otherwise the sun, and every
+  // shadow with it, jumps back an hour between two days.
+  function go(next){
+    const before=light.offset
+    date=next
+    season()
+    clock+=light.offset-before
+    if(light.offset!==before)message(light.offset>before?'Zomertijd: de klok gaat een uur vooruit.':'Wintertijd: de klok gaat een uur terug.')
+  }
+  function advance(time){
+    if(playing.what==='day'){
+      clock=Math.min(light.set,Math.max(clock,light.rise)+time*(light.set-light.rise)/28)
+      shine()
+      if(clock>=light.set){play(null);resume=false}
+      return
+    }
+    playing.part+=time*9
+    while(playing.part>=1){
+      const next=shift(date,1)
+      playing.part--
+      if(next===date||--playing.left<=0){
+        go(next)
+        shine()
+        play(null)
+        return
+      }
+      go(next)
+    }
+    shine(playing.part)
+  }
+  slider.oninput=()=>{
+    if(playing?.what==='day')play(null)
+    resume=true
+    clock=+slider.value
+    shine()
+  }
+  function pick(value){
+    if(!valid(value))return
+    if(playing?.what==='year')play(null)
+    else if(!playing)resume=false
+    go(value)
+    shine()
+  }
+  year.oninput=()=>pick(dateOf(+date.slice(0,4),+year.value))
+  $('#earlier').onclick=()=>pick(shift(date,-1))
+  $('#later').onclick=()=>pick(shift(date,1))
+  const day=$('#day')
+  day.min=first+'-01-01'
+  day.max=last+'-12-31'
+  day.onchange=()=>pick(day.value)
+  day.onclick=()=>{try{day.showPicker()}catch{/* The browser opens its own calendar. */}}
   $('#help').onclick=()=>{keys.clear();$('dialog').showModal()}
   const controls=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD']
   window.addEventListener('keydown',e=>{
@@ -263,8 +388,7 @@ async function start(){
     if(drag)return
     canvas.focus()
     canvas.setPointerCapture(e.pointerId)
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,far:0,time:e.timeStamp,closing:!!document.querySelector('.sheet:not([hidden])')}
-    sheet(null)
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,far:0,time:e.timeStamp}
   }
   canvas.onpointermove=e=>{
     if(drag?.id!==e.pointerId||immersive)return
@@ -280,7 +404,9 @@ async function start(){
     move()
   }
   canvas.onpointerup=e=>{
-    if(drag?.id!==e.pointerId||immersive||drag.closing||drag.far>=8||e.timeStamp-drag.time>450)return
+    if(drag?.id!==e.pointerId||immersive||drag.far>=8||e.timeStamp-drag.time>450)return
+    // A tap outside an open panel closes it. Dragging keeps it, to look around meanwhile.
+    if(document.querySelector('.sheet:not([hidden])')){sheet(null);return}
     ray2.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
     const goal=path().target(ray2.ray.origin.toArray(),ray2.ray.direction.toArray())
     if(!goal)return
@@ -293,7 +419,7 @@ async function start(){
     walk=null
     marker.visible=false
     immersive=value
-    blades.display(proposed&&plan.shelter.valid,value)
+    blades.display(phase>1&&plan.shelter.valid,value)
     if(value){
       camera.position.set(0,0,0)
       camera.rotation.set(0,0,0)
@@ -358,20 +484,25 @@ async function start(){
         move()
       }
     }
+    if(playing){
+      if(playing.last)advance(Math.min(.1,(t-playing.last)/1000))
+      if(playing)playing.last=t
+    }
     // The garden door opens when you come near.
     const near=Math.hypot(rig.position.x-(L.fixed+L.middle)/2,rig.position.z)<1.7
     const angle=near||immersive?1.62:0
     if(Math.abs(door.rotation.y-angle)>.002){
       door.rotation.y+=(angle-door.rotation.y)*(1-Math.exp(-time*5))
       if(Math.abs(door.rotation.y-angle)<=.002)door.rotation.y=angle
-      renderer.shadowMap.needsUpdate=true
+      shade=true
       redraw()
     }
     // A slower phone gets a coarser picture while moving and a sharp one at rest.
-    const busy=!!(walk||keys.size||stick().some(Boolean)||drag)
+    const busy=!!(playing||walk||keys.size||stick().some(Boolean)||drag)
     if(busy&&!immersive&&dirty&&passed<400){
       slow=slow*.9+.1*passed
-      if(slow>30&&sharp>1){sharp=Math.max(1,sharp-.25);slow=20;resize()}
+      const lowest=playing?.8:1
+      if(slow>(playing?22:30)&&sharp>lowest){sharp=Math.max(lowest,sharp-.25);slow=16;resize()}
     }else if(!busy&&sharp<best&&!immersive&&!dirty){
       if(!restore)restore=t
       if(t-restore>350){sharp=best;restore=0;resize()}
@@ -379,6 +510,7 @@ async function start(){
     if(busy)restore=0
     if(!dirty&&!immersive)return
     dirty=false
+    if(shade){shade=false;cast.draw()}
     renderer.render(scene,camera)
   }
   resize()
@@ -389,7 +521,8 @@ async function start(){
   frame(0)
   renderer.setAnimationLoop(frame)
   $('#load').hidden=true
-  window.wandeling={get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},renderer,scene,door}
+  window.wandeling={get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},renderer,scene,door,cast,
+    get light(){return {date,minutes,ray:ray.toArray()}}}
   if(!plan.pergola.valid||!plan.shelter.valid)warning='Een constructie past niet binnen je opgeslagen maten en is verborgen.'
   message(warning||(matchMedia('(pointer:coarse)').matches?'Sleep om te kijken · Tik op de grond om erheen te lopen':'Sleep om te kijken · Klik op de grond of gebruik WASD om te lopen'))
   canvas.addEventListener('webglcontextlost',failure)

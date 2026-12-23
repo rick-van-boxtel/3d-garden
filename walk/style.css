@@ -34,10 +34,29 @@ output{font-variant-numeric:tabular-nums}
 #places h2~h2{margin-top:14px}
 #places div button{width:100%;height:44px;justify-content:flex-start;padding:0 12px}
 #map{width:100%;height:min(330px,60dvh);cursor:pointer;touch-action:manipulation}
-#light{display:grid;gap:12px}
-#date{margin-right:52px;background:#edf2eb;border-radius:14px}
-#date button{flex:1;padding:0 4px;font-size:13px;white-space:nowrap}
-#light p{margin:0;font-size:13px}
+#light{display:grid;gap:10px}
+#date{display:flex;gap:4px;margin-right:52px}
+#date button{width:44px;height:44px;padding:0;flex:none;background:#edf2eb}
+#date label{position:relative;flex:1;height:44px;background:#edf2eb;border-radius:11px;font-weight:750;white-space:nowrap}
+#date input{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+#date label:focus-within{outline:3px solid #e8a124;outline-offset:2px}
+.track{display:flex;align-items:center;gap:12px}
+.track>div:not(.clock){flex:1;min-width:0}
+.track input{display:block;width:100%;margin:0}
+.track output{display:block;width:62px;text-align:right;white-space:nowrap}
+#months{position:relative;display:grid;grid-template-columns:repeat(12,1fr);padding:4px 8px 0;margin-top:-6px;pointer-events:none}
+#months i{font:650 11px Manrope,Arial,sans-serif;text-align:center;color:#5b7267}
+#sunlight{position:relative;height:22px;margin-top:-6px;pointer-events:none}
+#months b,#sunlight b{position:absolute;top:0;left:calc(8px + (100% - 16px)*var(--from));right:calc(8px + (100% - 16px)*(1 - var(--to)));height:3px;border-radius:2px;background:#4d93b5}
+#sunlight b{height:5px;border-radius:3px;background:#f0ab2e}
+#sunlight i{position:absolute;top:8px;font:650 11px Manrope,Arial,sans-serif;font-variant-numeric:tabular-nums;color:#5b7267}
+#sunlight i:nth-of-type(1){left:calc(8px + (100% - 16px)*var(--from))}
+#sunlight i:nth-of-type(2){right:calc(8px + (100% - 16px)*(1 - var(--to)))}
+#zone{display:block;font-size:11px;line-height:1.2;text-align:right;color:#5b7267}
+#zone.summer{color:#23698a}
+.play{width:44px;height:44px;padding:0;flex:none;background:#1b503e;color:white}
+.play:hover{background:#276650}
+#light p{margin:0;font-size:13px;line-height:1.4}
 #hint{position:fixed;top:calc(var(--gap) + 60px);left:50%;transform:translateX(-50%);background:#14382dea;color:white;padding:10px 16px;pointer-events:none;text-align:center;width:max-content;max-width:90vw;font-size:13px}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#1b403346,#183a3080),url(renders/hoek.webp) center/cover}
 #load div{background:white;border-radius:20px;padding:24px;display:grid;gap:14px;max-width:90vw}
@@ -52,8 +71,9 @@ p,small{font-weight:550;line-height:1.55}
 @media(max-width:780px){
   header a,.tools button{padding:0 10px;height:46px;min-width:46px}
   header a b{display:none}
+  header .switch button{padding:0 11px;font-size:13px}
 }
-@media(max-width:390px){#vr svg{display:none}header{gap:2px}}
+@media(max-width:390px){#date label{font-size:13px}#vr svg{display:none}header{gap:2px}}
 @media(max-height:490px){
   #hint{top:auto;bottom:var(--gap)}
   .sheet{max-height:calc(100dvh - 2*var(--gap));overflow:auto}

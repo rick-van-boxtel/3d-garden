@@ -128,7 +128,15 @@ export function skyDome(clouds,sun){
       float density=smoothstep(.32,.85,texture2D(clouds,uv).r)*smoothstep(.0,.22,y)*(1.-smoothstep(.78,1.,y));
       vec3 sky=mix(vec3(.86,.91,.94),vec3(.11,.38,.77),pow(y,.56));
       sky=mix(sky,vec3(.96,.97,1.),density*.81);
-      sky+=vec3(1.,.88,.62)*(.39*pow(cosSun,11.)+1.6*pow(cosSun,500.));
+      // Low sun: a warm band around the horizon and a darker sky above it.
+      float low=1.-smoothstep(.02,.27,sun.y);
+      float facing=.5+.5*dot(normalize(d.xz+vec2(1e-4)),normalize(sun.xz+vec2(1e-4)));
+      sky*=mix(vec3(1.),vec3(.60,.61,.72),low);
+      sky=mix(sky,vec3(.98,.63,.38),low*(1.-smoothstep(0.,.42,y))*(.22+.58*facing));
+      // Night falls once the sun is a few degrees below the horizon.
+      float night=smoothstep(.02,.20,-sun.y);
+      sky=mix(sky,vec3(.035,.05,.095)*(1.6-y),night);
+      sky+=(1.-night)*vec3(1.,mix(.88,.66,low),mix(.62,.32,low))*(.39*pow(cosSun,11.)+1.6*pow(cosSun,500.));
       gl_FragColor=vec4(sky,1.);
       #include <colorspace_fragment>
     }`

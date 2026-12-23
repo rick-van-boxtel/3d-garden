@@ -3,15 +3,17 @@ import * as house from './house-plan.mjs'
 // Floor coordinates in metres. Only the virtual camera moves, never the plot.
 export const ground=.05, eye=1.61
 const margin=.21,cell=.12
+// `proposed` holds for both structures, or is given per structure: {pergola,shelter}.
 export function route(L,plan,sets,proposed){
+  const {pergola:front,shelter:corner}=typeof proposed==='object'?proposed:{pergola:proposed,shelter:proposed}
   const {pergola:p,shelter:s}=plan,{dining:d,lounge:b}=sets
   const boxes=[]
   const box=(x,z,w,l)=>boxes.push([x-w/2,x+w/2,z-l/2,z+l/2])
-  if(proposed&&p.valid){
+  if(front&&p.valid){
     for(const [x,z] of p.posts)box(x,z,.12,.12)
     if(d.fits)box(d.x,d.z,d.length,d.back-d.front)
   }
-  if(proposed&&s.valid){
+  if(corner&&s.valid){
     for(const [x,z] of s.posts)box(x,z,.12,.12)
     box(s.x+2.94,s.z+1.5,.12,3)
     box(s.x+1.5,s.z+2.94,3,.12)
@@ -41,7 +43,7 @@ export function route(L,plan,sets,proposed){
     }
     throw Error('Geen vrij startpunt bij deze maten.')
   }
-  const table=proposed&&p.valid&&d.fits,couch=proposed&&s.valid&&b.fits
+  const table=front&&p.valid&&d.fits,couch=corner&&s.valid&&b.fits
   // Position, point to look at, pitch and, when seated, the height of the eyes.
   const spots={
     gazon:[L.gx+.84,L.gz1-1.76,d.x+.55,d.z,-.19],
