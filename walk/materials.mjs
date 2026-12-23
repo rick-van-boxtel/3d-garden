@@ -109,7 +109,7 @@ export async function surfaces(root,windows=[]){
 export function skyDome(clouds,sun){
   const sky=new T.Mesh(new T.SphereGeometry(80,40,22),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{clouds:{value:clouds},sun:{value:sun}},
+    uniforms:{clouds:{value:clouds},sun:{value:sun},overcast:{value:0}},
     vertexShader:`
     varying vec3 v;
     void main(){
@@ -120,6 +120,7 @@ export function skyDome(clouds,sun){
     varying vec3 v;
     uniform sampler2D clouds;
     uniform vec3 sun;
+    uniform float overcast;
     void main(){
       vec3 d=normalize(v);
       float y=clamp(d.y,0.,1.);
@@ -137,7 +138,11 @@ export function skyDome(clouds,sun){
       float night=smoothstep(.02,.20,-sun.y);
       sky=mix(sky,vec3(.035,.05,.095)*(1.6-y),night);
       sky+=(1.-night)*vec3(1.,mix(.88,.66,low),mix(.62,.32,low))*(.39*pow(cosSun,11.)+1.6*pow(cosSun,500.));
-      gl_FragColor=vec4(sky,1.);
+      // Diffuse cloud deck, brighter toward the zenith. Keep twilight and night.
+      vec3 grey=mix(vec3(.56,.64,.70),vec3(.88,.91,.94),sqrt(y));
+      grey*= (1.-.20*density)*(1.-.52*low);
+      grey=mix(grey,vec3(.025,.034,.052)*(1.6-y),night);
+      gl_FragColor=vec4(mix(sky,grey,overcast),1.);
       #include <colorspace_fragment>
     }`
   }))

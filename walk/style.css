@@ -34,7 +34,15 @@ output{font-variant-numeric:tabular-nums}
 #places h2~h2{margin-top:14px}
 #places div button{width:100%;height:44px;justify-content:flex-start;padding:0 12px}
 #map{width:100%;height:min(330px,60dvh);cursor:pointer;touch-action:manipulation}
-#light{display:grid;gap:10px}
+#light{display:grid;gap:10px;overflow:auto;max-height:calc(100dvh - 2*var(--gap) - 62px)}
+.choice{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:#edf2eb;border-radius:13px;padding:3px}
+.choice button{padding:0 3px;gap:5px;font-size:13px;height:38px}
+.choice svg{width:18px}
+#vine{display:flex;align-items:center;gap:10px}
+#vine .choice{flex:1}
+#vine button:disabled{opacity:.52;cursor:default}
+#light #daylight{font-weight:700;border-left:3px solid #87b897;padding-left:9px}
+@media(max-width:360px){.choice svg{display:none}#vine button{font-size:12px}#light{padding:12px}}
 #date{display:flex;gap:4px;margin-right:52px}
 #date button{width:44px;height:44px;padding:0;flex:none;background:#edf2eb}
 #date label{position:relative;flex:1;height:44px;background:#edf2eb;border-radius:11px;font-weight:750;white-space:nowrap}
