@@ -471,3 +471,6 @@ progress::-webkit-progress-value{background:var(--green)}
 #rainInfo #rainPosition button[aria-pressed=true]{background:var(--green);color:white}
 #rainInfo .concepts img{height:60px}
 @media(max-width:660px){#rainInfo{scroll-margin-top:41px}}
+#walk{display:flex;align-items:center;gap:5px;border-radius:9px;color:var(--green);font-size:12px;font-weight:750;padding:0 12px;text-decoration:none}
+#walk:hover{background:var(--leaf)}
+@media(max-width:530px),(max-height:570px){#walk{padding:0 8px}#walk span{display:none}}
