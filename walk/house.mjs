@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {topMesh} from '../furniture.mjs'
 import {board,joined,kit,pad,pillow,seeded,weave,loops} from './cloth.mjs'
+import {sofa,pillows} from './sofa.mjs'
 import {west,east,floor,ceiling,inner,front,kitchenWindow as K,pieces} from './house-plan.mjs'
 
 // --- Openings in the existing shell -------------------------------------------------
@@ -318,30 +319,17 @@ export function interior(L,textures,cloth){
   // Low modular sofa with a chaise.
   for(const x of [4.67,5.53,6.42])for(const d of x<6?[1.06,1.83,3.55]:[1.06,1.83])
     line('Lak',[x+.045*(x-5.5),d+.04*(d-2),0],[x,d,.156],.018)
-  // The cover hangs straight on the frame and is sewn with a piping on every cushion.
-  for(const [x,d,w,l] of [[5.57,1.45,2.02,.99],[5.09,2.84,1.06,1.81]]){
-    cushion('S:Linnen',x,d,.23,w,l,.20,[0,0,0],{r:.026,crown:0,belly:.002,gather:.0006,open:true})
-    for(const i of [-1,1])cushion('S:Linnen',x+(w>l?i*w/4:0),d+(w>l?0:i*l/4),.406,
-      w>l?w/2-.008:w,w>l?l:l/2-.008,.20,[0,0,0],{r:.052,crown:.018,belly:.009,dent:.012,gather:.0024,creases:4,crease:.004,open:true},[.066,-.066])
-  }
-  cushion('S:Linnen',4.685,2.21,.56,.27,2.56,.56,[0,0,0],{r:.062,crown:.008,belly:.008,gather:.0018},[.245])
-  cushion('S:Linnen',5.09,3.66,.47,1.11,.26,.56,[0,0,0],{r:.062,crown:.008,belly:.008,gather:.0018},[.245])
-  cushion('S:Linnen',5.54,1.037,.60,1.95,.215,.52,[0,0,0],{r:.058,crown:.008,belly:.007,gather:.0018},[.228])
-  const loose={r:.068,crown:.034,belly:.006,dent:.012,gather:.0034,creases:5,crease:.006}
-  for(const x of [5.26,6.065])cushion('S:Linnen',x,1.21,.75,.80,.5,.19,[Math.PI/2-.2,0,0],loose,[.058,-.058])
-  for(const d of [1.67,2.42,3.16])cushion('S:Linnen',4.90,d,.757,.5,.74,.19,[0,0,-Math.PI/2+.2],loose,[.058,-.058])
-  for(const [m,x,d,h,s,a] of [['S:Taupe',5.35,1.45,.72,.50,[1.15,.25,0]],['B:Ivoor',5.60,1.60,.67,.42,[1.05,-.1,0]],
-    ['S:Tricot',5.13,2.12,.72,.48,[.1,-.2,-1.15]],['B:Ivoor',5.22,2.42,.67,.42,[-.1,.1,-1.05]],['S:Mos',5.2,3.36,.66,.40,[-.35,.3,-1.1]]])
-{
+  for(const {x,d,h,w,l,t,turn,options,lines} of sofa)cushion('S:Linnen',x,d,h,w,l,t,turn,options,lines)
+  for(const [m,x,d,h,s,a] of pillows){
     const [shape,light]=[18,8].map(steps=>pillow(s*1.06,s*1.06,.20,{seed,steps,tile:m[0]==='B'?loops:weave}))
     seed++
     soft(m,shape,light,x,d,h,a,[0],m,.0030)
   }
   // Throw over the open end of the seat, with a fringe.
   const drape=(u,v)=>{
-    const drop=Math.max(0,v-.6),fold=.012*Math.sin(34*u+3*v)+.005*Math.sin(71*u+9*v)
-    return V(6.03+.48*u+.02*Math.sin(9*v+5*u),1.30+Math.min(v,.6)*1.08+(drop?.036+fold:0),
-      .556+(drop?0:Math.abs(fold))-.8*drop)
+    const drop=Math.max(0,v-.5),fold=.012*Math.sin(34*u+3*v)+.005*Math.sin(71*u+9*v)
+    return V(6.03+.48*u+.02*Math.sin(9*v+5*u),1.41+Math.min(v,.5)*1.08+(drop?.036+fold:0),
+      .538+(drop?0:Math.abs(fold))-.64*drop)
   }
   surface('S:Tricot',56,32,drape,[.48/weave,1/weave])
   for(let i=0;i<=44;i++){

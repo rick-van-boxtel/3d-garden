@@ -70,7 +70,7 @@ function smooth(g,keys){
 // gathers where the cover is pulled into the seam and a few creases from use.
 // `ring(height)` returns a line around the block for a piping or a seam.
 export function pad(w,h,d,options={}){
-  const {crown=.014,belly=.007,dent=0,gather=.0016,creases=0,crease=.0035,seed=1,cell=.022,open=false,tile=weave}=options
+  const {crown=.014,belly=.007,dent=0,gather=.0016,creases=0,crease=.0035,seed=1,cell=.022,open=false,tile=weave,warp}=options
   const r=Math.min(options.r??.045,h/2-.002,w/2-.002,d/2-.002),random=seeded(seed*7919)
   const inner=V(w/2-r,h/2-r,d/2-r),outer=inner.clone().negate()
   const shift=[random(0,6.28),random(0,6.28),random(0,6.28),random(0,6.28)]
@@ -102,6 +102,7 @@ export function pad(w,h,d,options={}){
     q.y+=crown*a*c*(n.y>0?n.y:.35*n.y)
     q.x+=belly*b*c*n.x
     q.z+=belly*b*a*n.z
+    warp?.(q)
     return {point:q,normal:n}
   }
   const count=v=>Math.max(6,Math.min(48,Math.round(v/cell)+4)),[nx,ny,nz]=[count(w),Math.max(cell>.05?4:6,Math.min(12,Math.round(h/cell)+2)),count(d)]
@@ -156,6 +157,23 @@ export function pad(w,h,d,options={}){
   }
   return {geometry:g,ring}
 }
+
+// Turn the back half of a cushion into half an ellipse, for a seat inside a round
+// back. `side` is the direction of the back: 1 for +z, -1 for -z.
+export const rounded=(w,d,side=1)=>q=>{
+  const X=2*q.x/w,Z=2*q.z/d
+  if(Z*side<=0)return
+  q.x*=Math.sqrt(1-Math.min(1,Z*Z)/2)
+  q.z*=Math.sqrt(1-Math.min(1,X*X)/2)
+}
+// Let one end of a back cushion follow the cushion around the corner, which leans
+// back by `lean`. `end` is the side of the corner along x.
+export const mitred=(w,lean,end)=>q=>{
+  q.x+=end*q.z*Math.tan(lean)*Math.min(1,Math.max(0,.5+end*q.x/w))
+}
+// Turned around x, then y, then z, and moved into place.
+export const placed=(x,y,z,[ax,ay,az]=[0,0,0])=>new T.Matrix4().makeRotationZ(az)
+  .multiply(new T.Matrix4().makeRotationY(ay)).multiply(new T.Matrix4().makeRotationX(ax)).setPosition(x,y,z)
 
 // A loose cushion: two sides sewn together, full in the middle, with pulled-in
 // edges and pointed corners. Lies flat, like `pad`.

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {topMesh,soulac} from '../furniture.mjs'
-import {V,joined,kit,pad,seeded} from './cloth.mjs'
+import {V,joined,kit,mitred,pad,placed,rounded,seeded} from './cloth.mjs'
 
 // Close-up versions of the outdoor furniture. Every outline, height and position is
 // that of furniture.mjs, which the editor and the light study use.
@@ -97,10 +97,12 @@ function chair(rough){
     }
     tube('Koord',points,.0036,{steps:3*strands-3,sides:5})
   }
-  const seatPad=pad(.462,.074,.440,{r:.031,crown:.010,belly:.003,dent:.004,gather:.0013,seed:3,cell:rough?.08:.034,open:true})
-  add('Zitstof',seatPad.geometry.translate(0,.441,-.008))
+  // The cushion lies within the round back and the arms, clear of the cord.
+  const wide=.402,deep=.400
+  const seatPad=pad(wide,.074,deep,{warp:rounded(wide,deep),r:.031,crown:.010,belly:.003,dent:.004,gather:.0013,seed:3,cell:rough?.08:.034,open:true})
+  add('Zitstof',seatPad.geometry.translate(0,.441,-.006))
   if(!rough)for(const y of [.022,-.022])
-    tube('Zitbies',seatPad.ring(y,.0016).map(p=>p.add(V(0,.441,-.008))),.0027,{closed:true,steps:72,sides:4})
+    tube('Zitbies',seatPad.ring(y,.0016).map(p=>p.add(V(0,.441,-.006))),.0027,{closed:true,steps:72,sides:4})
   return finish()
 }
 
@@ -138,10 +140,34 @@ function dining(table,rough){
   return finish()
 }
 
-function lounge({wall,rear,coffeeX,coffeeZ},rough){
+// The seats lie side by side on the frame. The backs stand on the seats, and the ones
+// that meet in the corner touch without passing through each other.
+export function loungeCushions({wall,rear}){
+  const {depth:d,width,side}=soulac,shelf=.245,lean=.191,list=[]
+  let seed=20
+  for(const alongX of [true,false]){
+    const len=alongX?width:side,turn=alongX?0:Math.PI/2
+    const at=(u,h,v)=>alongX?[wall-u,.05+h,rear-v]:[wall-v,.05+h,rear-u]
+    for(let i=alongX?0:1;i<3;i++){
+      const step=(len-shelf-d)/2,u=i?d+(i-.5)*step:d/2,w=(i?step:d)-.012
+      list.push({kind:'zit',size:[w,.155,d-.016],at:at(u,.337,d/2),turn:[0,turn,0],
+        options:{r:.040,crown:.012,belly:.002,dent:i?.010:.004,gather:.0018,creases:i?3:1,seed:seed++,open:true}})
+    }
+    const offset=alongX?.026:.262,pitch=(len-shelf-offset)/3
+    for(let i=0;i<3;i++){
+      const w=pitch-.012
+      list.push({kind:'rug',size:[w,.150,.386],at:at(offset+(i+.5)*pitch,.614,.142),turn:[lean-Math.PI/2,turn,0],
+        options:{r:.054,crown:.022,belly:.002,dent:.007,gather:.0020,creases:4,crease:.0045,seed:seed++,
+          warp:!alongX&&!i?mitred(w,lean,-1):undefined}})
+    }
+  }
+  return list
+}
+
+function lounge(layout,rough){
+  const {wall,rear,coffeeX,coffeeZ}=layout
   const {add,rod,tube,finish}=kit(rough),cell=rough?.09:.025
   const {depth:d,width,side,diameter,tableHeight}=soulac,floor=.05,r=diameter/2
-  let seed=20
   for(const alongX of [true,false]){
     const len=alongX?width:side,turn=alongX?0:Math.PI/2,start=alongX?0:d,shelf=.245
     const at=(u,h,v)=>alongX?V(wall-u,floor+h,rear-v):V(wall-v,floor+h,rear-u)
@@ -164,26 +190,17 @@ function lounge({wall,rear,coffeeX,coffeeZ},rough){
     for(const g of slats(half,shelf,3,.005,.030,31+alongX))
       add('Latten',g.rotateY(turn+Math.PI/2).translate(...deck.toArray()))
     for(const v of [.115,d-.115])box('Zand',len-shelf,.212,v,.34,.026,.044,.006)
-    for(let i=alongX?0:1;i<3;i++){
-      const step=(len-shelf-d)/2,u=i?d+(i-.5)*step:d/2,sz=i?step:d,centre=at(u,.337,d/2)
-      const seat=pad(sz-.006,.155,d-.016,{r:.040,crown:.016,belly:.007,dent:i?.010:.004,gather:.0022,creases:i?3:1,seed:seed++,open:true,cell})
-      add('Stof',seat.geometry.rotateY(turn).translate(...centre.toArray()))
-      if(!rough)for(const y of [.052,-.052])
-        tube('Bies',seat.ring(y,.001).map(p=>p.applyAxisAngle(up,turn).add(centre)),.0036,{closed:true,steps:80,sides:5})
-    }
     // One bent tube carries the cushions of the back.
     const end=len-shelf-.045
     tube('Zand',[at(.085,.245,.097),at(.085,.52,.047),at(.087,.625,.031),at(.105,.664,.026),at(.16,.674,.025),at(.6,.674,.025),
       at(1.2,.674,.025),at(end-.075,.674,.025),at(end-.02,.664,.026),at(end-.002,.625,.031),at(end,.52,.047),at(end,.245,.097)],.0155,{steps:70,sides:10})
     rod('Zand',at(1.07,.245,.097),at(1.07,.672,.026),.013,12)
-    const offset=alongX?.026:.222,pitch=(len-shelf-offset)/3
-    for(let i=0;i<3;i++){
-      const centre=at(offset+(i+.5)*pitch,soulac.height-.223,.137)
-      const back=pad(pitch-.006,.160,.444,{r:.056,crown:.026,belly:.004,dent:.007,gather:.0026,creases:4,crease:.0045,seed:seed++,cell})
-      add('Stof',back.geometry.rotateX(.191-Math.PI/2).rotateY(turn).translate(...centre.toArray()))
-      if(!rough)for(const y of [.052,-.052])
-        tube('Bies',back.ring(y,.001).map(p=>p.applyAxisAngle(V(1,0,0),.191-Math.PI/2).applyAxisAngle(up,turn).add(centre)),.0036,{closed:true,steps:80,sides:5})
-    }
+  }
+  for(const {options,size,at:p,turn} of loungeCushions(layout)){
+    const shape=pad(...size,{...options,cell}),matrix=placed(...p,turn)
+    if(!rough)for(const y of [.052,-.052])
+      tube('Bies',shape.ring(y,.0006).map(q=>q.applyMatrix4(matrix)),.0036,{closed:true,steps:80,sides:5})
+    add('Stof',shape.geometry.applyMatrix4(matrix))
   }
   // Round teak table on a powder-coated base.
   const centre=(x,y,z)=>V(coffeeX+x,floor+y,coffeeZ+z)

@@ -5,9 +5,10 @@ import {Box3,Group,MeshStandardMaterial,Vector3} from 'three'
 import {design} from './design.mjs'
 import {designLayer} from './design-layer.mjs'
 import {diningSet,loungeSet,placement} from './furniture.mjs'
-import {fineDining,fineLounge} from './walk/furnishing.mjs'
+import {fineDining,fineLounge,loungeCushions} from './walk/furnishing.mjs'
 import {timber,fittings} from './walk/joinery.mjs'
-import {pad,pillow} from './walk/cloth.mjs'
+import {pad,pillow,placed} from './walk/cloth.mjs'
+import {sofa,pillows} from './walk/sofa.mjs'
 
 const L=JSON.parse(readFileSync('layout.json')),plan=design(L,0,true,true),sets=placement(L,plan)
 const box=geometries=>geometries.reduce((all,g)=>{
@@ -83,4 +84,54 @@ test('Kussens blijven binnen hun vak en de naden liggen op de stof',()=>{
   // Both sides face outward.
   const {position:p,normal:n}=loose.geometry.attributes
   for(let i=0;i<p.count;i++)if(Math.abs(p.getY(i))>.06)assert.ok(p.getY(i)*n.getY(i)>0)
+})
+
+// Which points lie inside a closed shape: count the faces above the point.
+function solid(g){
+  const {position:p,normal:n}=g.attributes,cell=.04,bins=new Map(),key=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell)
+  const corner=i=>[p.getX(i),p.getY(i),p.getZ(i)]
+  for(let i=0;i<g.index.count;i+=3){
+    const t=[0,1,2].map(k=>corner(g.index.getX(i+k))),[x,z]=[0,2].map(k=>t.map(v=>v[k]))
+    for(let a=Math.floor(Math.min(...x)/cell);a<=Math.floor(Math.max(...x)/cell);a++)
+      for(let b=Math.floor(Math.min(...z)/cell);b<=Math.floor(Math.max(...z)/cell);b++){
+        const k=a+','+b
+        bins.set(k,[...bins.get(k)??[],t])
+      }
+  }
+  const inside=(x,y,z)=>{
+    x+=1.3e-6;z+=2.7e-6
+    let odd=false
+    for(const [A,B,C] of bins.get(key(x,z))??[]){
+      const d=(B[2]-C[2])*(A[0]-C[0])+(C[0]-B[0])*(A[2]-C[2])
+      if(Math.abs(d)<1e-14)continue
+      const u=((B[2]-C[2])*(x-C[0])+(C[0]-B[0])*(z-C[2]))/d,v=((C[2]-A[2])*(x-C[0])+(A[0]-C[0])*(z-C[2]))/d
+      if(u>=0&&v>=0&&u+v<=1&&u*A[1]+v*B[1]+(1-u-v)*C[1]>y)odd=!odd
+    }
+    return odd
+  }
+  // Points of this shape that lie deeper than `depth` inside the other one.
+  const into=(other,depth)=>{
+    let count=0
+    for(let i=0;i<p.count;i++)
+      if(other.inside(p.getX(i)-depth*n.getX(i),p.getY(i)-depth*n.getY(i),p.getZ(i)-depth*n.getZ(i)))count++
+    return count
+  }
+  return {inside,into}
+}
+const apart=(list,depth,label)=>list.forEach((a,i)=>list.slice(0,i).forEach((b,j)=>
+  assert.equal(a.into(b,depth)+b.into(a,depth),0,`${label}: ${j} en ${i} steken in elkaar`)))
+
+test('Kussens van de loungebank en de bank liggen op elkaar en niet in elkaar',()=>{
+  const at=(shape,x,y,z,turn)=>solid(shape.geometry.applyMatrix4(placed(x,y,z,turn)))
+  // Two soft cushions may press into each other by a few millimetres.
+  apart(loungeCushions(sets.lounge).map(({size,options,at:p,turn})=>at(pad(...size,{...options,open:false}),...p,turn)),.005,'lounge')
+  apart([
+    ...sofa.map(({x,d,h,w,l,t,turn,options},i)=>at(pad(w,t,l,{...options,cell:.036,open:false,seed:100+i}),x,h,-d,turn)),
+    ...pillows.map(([,x,d,h,s,a],i)=>at(pillow(s*1.06,s*1.06,.20,{seed:100+sofa.length+i}),x,h,-d,a))
+  ],.007,'bank')
+})
+test('Het zitkussen van de stoel blijft binnen het vlechtwerk',()=>{
+  const parts=fineDining(sets.dining),shape=name=>solid(parts.find(p=>p.material===name).geometry),seat=shape('Zitstof')
+  for(const name of ['Koord','Wikkel','Stel'])
+    assert.equal(shape(name).into(seat,.002)+seat.into(shape(name),.002),0,name)
 })
