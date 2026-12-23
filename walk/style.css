@@ -67,7 +67,7 @@ output{font-variant-numeric:tabular-nums}
 .options button:hover{border-radius:8px}
 .options button:active span{color:white}
 @media(hover:none){.options button:hover:not(:active){background:transparent}}
-#calendar,#canopy{padding-bottom:10px}
+#calendar,#canopy,#cover{padding-bottom:10px}
 #date{display:flex;gap:4px}
 #date button{width:44px;height:44px;padding:0;flex:none;background:#edf2eb}
 #date label{position:relative;flex:1;height:44px;background:#edf2eb;border-radius:11px;font-weight:750;white-space:nowrap}
@@ -99,6 +99,11 @@ output{font-variant-numeric:tabular-nums}
 #estimate{background:#ecf2e7;padding:14px;border-radius:13px}
 #estimate>div:first-child{display:flex;align-items:center;justify-content:space-between;font-weight:750}
 #daylight{font-size:21px}
+.covers button:first-child:nth-last-child(odd){grid-column:1/-1}
+#shades h3{margin:12px 0 6px;font-size:13px;color:#577268}
+#shades dl{display:grid;gap:8px;margin:12px 0 0;background:#ecf2e7;padding:12px 14px;border-radius:13px}
+#shades dl div{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+#shades dd{margin:0;font-size:19px;font-weight:750;font-variant-numeric:tabular-nums}
 .meter{height:7px;border-radius:7px;background:#d3dfd1;margin:10px 0}
 .meter div{height:100%;background:#286247;border-radius:inherit}
 #hint{position:fixed;top:calc(var(--gap) + 60px);left:50%;transform:translateX(-50%);background:#14382dea;color:white;padding:10px 16px;pointer-events:none;text-align:center;width:max-content;max-width:90vw;font-size:13px}

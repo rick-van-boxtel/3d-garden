@@ -2,7 +2,7 @@ export function panels(onMap){
   const $=s=>document.querySelector(s)
   let current=null,page='quick'
   const trigger=id=>$('[aria-controls="'+id+'"]')
-  const headings={quick:'Daglicht',calendar:'Datum en afspelen',canopy:'Klimplant en lichtinval'}
+  const headings={quick:'Daglicht',calendar:'Datum en afspelen',canopy:'Klimplant en lichtinval',cover:'Tijdelijke schaduw'}
   function show(next,focus=true){
     const previous=page
     page=next

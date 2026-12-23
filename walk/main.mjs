@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
-import {createElement,Map as Plan,Sun,CloudSun,Cloud,Sprout,Leaf,Snowflake,CalendarDays,Play,Pause,ArrowLeft,ChevronLeft,ChevronRight,Glasses,CircleHelp,X} from 'lucide'
+import {createElement,Map as Plan,Sun,CloudSun,Cloud,Sprout,Leaf,Snowflake,CalendarDays,Play,Pause,ArrowLeft,ChevronLeft,ChevronRight,Glasses,CircleHelp,X,Umbrella} from 'lucide'
 import base from '../layout.json'
 import {fitModel,layout,transforms} from '../measurements.mjs'
 import {design} from '../design.mjs'
@@ -18,6 +18,9 @@ import {skies,conditions} from './conditions.mjs'
 import {fenceDetail} from './fence.mjs'
 import {grapeLeaves,wisteriaLeaves,gardenColors} from './foliage.mjs'
 import {skylight,front} from './house-plan.mjs'
+import {temporaryShade} from './cover.mjs'
+import {blocked,covers as shades} from '../shade.mjs'
+import study from '../model/light/shade.json'
 import {shadows} from './shadows.mjs'
 import {bake,bounce,gardenLight} from './bake.mjs'
 import {soften,sunRadius} from './softness.mjs'
@@ -33,7 +36,7 @@ import {compile,settled,upload} from './warm.mjs'
 
 const $=selector=>document.querySelector(selector)
 const icons={map:Plan,back:ArrowLeft,spring:Sprout,fall:Leaf,winter:Snowflake,calendar:CalendarDays,pause:Pause,
-  sun:Sun,haze:CloudSun,cloud:Cloud,earlier:ChevronLeft,later:ChevronRight,vr:Glasses,help:CircleHelp,close:X}
+  sun:Sun,haze:CloudSun,cloud:Cloud,shade:Umbrella,earlier:ChevronLeft,later:ChevronRight,vr:Glasses,help:CircleHelp,close:X}
 for(const i of document.querySelectorAll('i[data-icon]')){
   i.replaceWith(createElement(icons[i.dataset.icon],{width:21,height:21,'aria-hidden':'true'}))
 }
@@ -103,6 +106,7 @@ async function start(){
   const layer=designLayer(root,redraw,craft(textures,cloth)),plan=design(L,0,true,true)
   const sets=placement(L,plan)
   layer.rebuild(plan,'druif',{...sets,styles:{pergola:'zwart',shelter:'zwart'}})
+  const temporary=temporaryShade(plan)
   await progress.step('street')
   const context=surroundings(base),houses=neighborhood(base)
   context.moveFence(L.D)
@@ -123,7 +127,7 @@ async function start(){
   const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight(0xfffcf6,0xcac1aa,1.52)
   const ray=new T.Vector3()
   const sky=skyDome(lucht,ray)
-  scene.add(root,room.group,layer.root,houses.group,sun,sun.target,ambient,sky,...blades.meshes)
+  scene.add(root,room.group,layer.root,temporary.root,houses.group,sun,sun.target,ambient,sky,...blades.meshes)
   scene.fog=new T.FogExp2(0xd3e0e6,.012)
   sun.target.position.set((L.X+L.left)/2,1.3,(L.D-front)/2)
   sun.castShadow=true
@@ -135,7 +139,7 @@ async function start(){
   renderer.shadowMap.type=T.PCFSoftShadowMap
   await progress.step('light')
   room.group.userData.shadowGrid=.02
-  const cast=await shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door],layer:layer.root},progress.pass)
+  const cast=await shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door],layers:[layer.root,temporary.root]},progress.pass)
   // Light from the sky, the windows and the surroundings. See bake.mjs.
   const outdoor=gardenLight(L),relight=bounce(renderer,sun,L,outdoor.uniforms,room.uniforms)
   let baked=false
@@ -147,7 +151,7 @@ async function start(){
   // drops to a pace that the phone can keep up with.
   const best=Math.min(3,devicePixelRatio),top=Math.min(2,best)
   let pace=top,sharp=top,slow=16,restore=0
-  let pose=path().pose('uitzicht'),spot='uitzicht',refresh,walk=null,height=pose.sit??eye
+  let spot=path().spots.includes(settings.spot)?settings.spot:'uitzicht',pose=path().pose(spot),refresh,walk=null,height=pose.sit??eye
   const plan2d=drawPlan($('#map'),L)
   function move(){
     rig.position.set(pose.x,path().level(pose.z),pose.z)
@@ -243,6 +247,8 @@ async function start(){
   // Links with a young plant (blad=jong) open in the third year.
   let species='druif',age=lastYear,grown=null
   if(settings.cover==='jong'){age=3;settings.cover='verwacht'}
+  if(settings.year)age=settings.year
+  else if(settings.shade)age=2
   const story={
     druif:['Klimt langs de palen, zo’n 1,8 m dit jaar.','Bereikt de voorbalk en volgt die, zo’n 2,3 m groei.',
       'De eerste ranken groeien over het dak, met een paar trossen.','Het dak raakt dicht, met zo’n 2,7 m groei per jaar.','Volgroeid.'],
@@ -250,6 +256,9 @@ async function start(){
       'Bereikt de voorbalk, zo’n 1,5 m groei.','Volgt de voorbalk, vanaf nu zo’n 2,5 m per jaar.',
       'Nieuwe ranken groeien over het dak.','Het dak raakt dicht. De eerste bloei komt.','Volgroeid.']
   }
+  const advice={'':'Alleen de latten en de klimplant geven schaduw.',
+    harmonica:'Schuif je opzij langs kabels onder de latten. Ingeschoven hangt het voor de muur, niet voor het raam.',
+    spandoek:'Hangt vast aan vier hoeken. Bij harde wind en in de winter haal je het eraf.'}
   const slider=$('#time'),year=$('#year')
   const write=(selector,text)=>{
     const node=$(selector)
@@ -267,9 +276,27 @@ async function start(){
     layer.display(p,s,plant.leaves*density(size,species),false,false,plant.clusters*crop,plant.buds*crop,{}, {},plant.canes)
     // Sky light through the glazing, relative to the garden without pergola.
     share=skylight(s?2:p?1:0,size===Infinity?plant:{leaves:layer.cover(),canes:plant.canes&&size>2},species)
+    // The cover takes its share of what the vine lets through.
+    const june=study['06-21'],stand=settings.shade==='harmonica'?settings.position:settings.shade
+    const option=stand&&settings.size==='heel'?'heel'+stand[0].toUpperCase()+stand.slice(1):stand
+    const without=share,up=temporary.show(settings.shade,settings.position,settings.size,date,p)
+    if(up)share*=june[option].sky/june.kaal.sky
+    for(const b of document.querySelectorAll('[data-shade]'))b.setAttribute('aria-pressed',String(b.dataset.shade===(settings.shade??'')))
+    for(const b of document.querySelectorAll('[data-position]'))b.setAttribute('aria-pressed',String(b.dataset.position===settings.position))
+    for(const b of document.querySelectorAll('[data-size]'))b.setAttribute('aria-pressed',String(b.dataset.size===settings.size))
+    $('#shades').hidden=!p
+    $('#size').hidden=!settings.shade
+    $('#position').hidden=settings.shade!=='harmonica'
+    write('#shadeText',!p?'Geen pergola':settings.shade?shades[settings.shade].title:'Geen')
+    write('#tableShade',`≈ ${june[option??'kaal'].shade}%`)
+    write('#roomLight',`≈ ${Math.round(share*100)}%`)
+    write('#shadeNote',!p?'Kies bovenaan Pergola of Compleet om tijdelijke schaduw te bekijken.':
+      settings.shade&&!up?`Op ${short(date)} is dit opgeborgen. Kies een datum van april tot en met oktober.`:
+      `${advice[settings.shade??'']} Tafel: 21 juni, 12 tot 16 uur, zonder blad. Binnen: vergeleken met de tuin van nu, in jaar ${age}${age===lastYear?'+':''}${settings.shade?`. Zonder extra schaduw is dat ≈ ${Math.round(without*100)}%`:''}.`)
     if(baked)baked.phase(s?2:p?1:0)
-    // Leaves stop most of the light above the table, the rest comes through them.
-    outdoor.uniforms.through.value=p?1-.82*layer.cover():1
+    // Leaves stop most of the light above the table, the rest comes through them. Cloth takes
+    // the same part of the sky away, spread evenly over the pergola.
+    outdoor.uniforms.through.value=(p?1-.82*layer.cover():1)*(up?1-blocked(plan,settings.shade,settings.position,settings.size):1)
     blades.display(s,immersive)
     // The slider keeps the same scale all year. A bar below it shows when the sun is up.
     const place=time=>(time-slider.min)/(slider.max-slider.min)
@@ -378,6 +405,23 @@ async function start(){
     shine(playing?.part)
   }
   function show(){season();shine()}
+  for(const b of document.querySelectorAll('[data-shade]'))b.onclick=()=>{
+    const kind=b.dataset.shade||null
+    // A cover makes sense while the roof is still open.
+    if(kind&&!settings.shade&&age>=growth[species].full-1){
+      if(playing?.what==='growth')play(null)
+      age=2;grown=null
+      message('De klimplant staat nu op jaar 2. Pas het aan bij Klimplant.')
+    }
+    settings.shade=kind
+    season()
+    shine(playing?.part)
+  }
+  for(const key of ['position','size'])for(const b of document.querySelectorAll(`[data-${key}]`))b.onclick=()=>{
+    settings[key]=b.dataset[key]
+    season()
+    shine(playing?.part)
+  }
   function change(value){
     phase=value
     if(!value&&playing?.what==='growth')play(null)

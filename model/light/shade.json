@@ -1,0 +1,362 @@
+{
+ "04-15": {
+  "nu": {
+   "sky": 100,
+   "sun": 100,
+   "shade": 0
+  },
+  "kaal": {
+   "sky": 79,
+   "sun": 81,
+   "shade": 39
+  },
+  "dicht": {
+   "sky": 61,
+   "sun": 59,
+   "shade": 71
+  },
+  "half": {
+   "sky": 70,
+   "sun": 71,
+   "shade": 66
+  },
+  "open": {
+   "sky": 77,
+   "sun": 80,
+   "shade": 43
+  },
+  "spandoek": {
+   "sky": 64,
+   "sun": 62,
+   "shade": 67
+  },
+  "jong": {
+   "sky": 78,
+   "sun": 80,
+   "shade": 40
+  },
+  "jongDicht": {
+   "sky": 61,
+   "sun": 59,
+   "shade": 71
+  },
+  "volgroeid": {
+   "sky": 77,
+   "sun": 79,
+   "shade": 40
+  },
+  "breed": {
+   "sky": 36,
+   "sun": 28,
+   "shade": 71
+  },
+  "heelDicht": {
+   "sky": 28,
+   "sun": 19,
+   "shade": 71
+  },
+  "heelHalf": {
+   "sky": 55,
+   "sun": 52,
+   "shade": 66
+  },
+  "heelOpen": {
+   "sky": 77,
+   "sun": 78,
+   "shade": 43
+  },
+  "heelSpandoek": {
+   "sky": 38,
+   "sun": 31,
+   "shade": 70
+  }
+ },
+ "05-15": {
+  "nu": {
+   "sky": 100,
+   "sun": 100,
+   "shade": 0
+  },
+  "kaal": {
+   "sky": 79,
+   "sun": 80,
+   "shade": 14
+  },
+  "dicht": {
+   "sky": 61,
+   "sun": 74,
+   "shade": 82
+  },
+  "half": {
+   "sky": 70,
+   "sun": 78,
+   "shade": 76
+  },
+  "open": {
+   "sky": 77,
+   "sun": 80,
+   "shade": 23
+  },
+  "spandoek": {
+   "sky": 64,
+   "sun": 72,
+   "shade": 72
+  },
+  "jong": {
+   "sky": 69,
+   "sun": 69,
+   "shade": 29
+  },
+  "jongDicht": {
+   "sky": 55,
+   "sun": 64,
+   "shade": 84
+  },
+  "volgroeid": {
+   "sky": 61,
+   "sun": 60,
+   "shade": 39
+  },
+  "breed": {
+   "sky": 36,
+   "sun": 29,
+   "shade": 82
+  },
+  "heelDicht": {
+   "sky": 28,
+   "sun": 15,
+   "shade": 82
+  },
+  "heelHalf": {
+   "sky": 55,
+   "sun": 51,
+   "shade": 76
+  },
+  "heelOpen": {
+   "sky": 77,
+   "sun": 78,
+   "shade": 23
+  },
+  "heelSpandoek": {
+   "sky": 38,
+   "sun": 31,
+   "shade": 79
+  }
+ },
+ "06-21": {
+  "nu": {
+   "sky": 100,
+   "sun": 100,
+   "shade": 0
+  },
+  "kaal": {
+   "sky": 79,
+   "sun": 80,
+   "shade": 14
+  },
+  "dicht": {
+   "sky": 61,
+   "sun": 80,
+   "shade": 84
+  },
+  "half": {
+   "sky": 70,
+   "sun": 80,
+   "shade": 77
+  },
+  "open": {
+   "sky": 77,
+   "sun": 80,
+   "shade": 22
+  },
+  "spandoek": {
+   "sky": 64,
+   "sun": 78,
+   "shade": 78
+  },
+  "jong": {
+   "sky": 48,
+   "sun": 46,
+   "shade": 55
+  },
+  "jongDicht": {
+   "sky": 41,
+   "sun": 46,
+   "shade": 88
+  },
+  "volgroeid": {
+   "sky": 34,
+   "sun": 28,
+   "shade": 73
+  },
+  "breed": {
+   "sky": 36,
+   "sun": 32,
+   "shade": 84
+  },
+  "heelDicht": {
+   "sky": 28,
+   "sun": 14,
+   "shade": 84
+  },
+  "heelHalf": {
+   "sky": 55,
+   "sun": 50,
+   "shade": 77
+  },
+  "heelOpen": {
+   "sky": 77,
+   "sun": 78,
+   "shade": 22
+  },
+  "heelSpandoek": {
+   "sky": 38,
+   "sun": 32,
+   "shade": 81
+  }
+ },
+ "08-15": {
+  "nu": {
+   "sky": 100,
+   "sun": 100,
+   "shade": 0
+  },
+  "kaal": {
+   "sky": 79,
+   "sun": 81,
+   "shade": 34
+  },
+  "dicht": {
+   "sky": 61,
+   "sun": 65,
+   "shade": 84
+  },
+  "half": {
+   "sky": 70,
+   "sun": 74,
+   "shade": 78
+  },
+  "open": {
+   "sky": 77,
+   "sun": 80,
+   "shade": 40
+  },
+  "spandoek": {
+   "sky": 64,
+   "sun": 66,
+   "shade": 77
+  },
+  "jong": {
+   "sky": 45,
+   "sun": 42,
+   "shade": 68
+  },
+  "jongDicht": {
+   "sky": 39,
+   "sun": 36,
+   "shade": 88
+  },
+  "volgroeid": {
+   "sky": 32,
+   "sun": 25,
+   "shade": 80
+  },
+  "breed": {
+   "sky": 36,
+   "sun": 28,
+   "shade": 84
+  },
+  "heelDicht": {
+   "sky": 28,
+   "sun": 17,
+   "shade": 84
+  },
+  "heelHalf": {
+   "sky": 55,
+   "sun": 52,
+   "shade": 78
+  },
+  "heelOpen": {
+   "sky": 77,
+   "sun": 78,
+   "shade": 40
+  },
+  "heelSpandoek": {
+   "sky": 38,
+   "sun": 30,
+   "shade": 82
+  }
+ },
+ "09-15": {
+  "nu": {
+   "sky": 100,
+   "sun": 100,
+   "shade": 0
+  },
+  "kaal": {
+   "sky": 79,
+   "sun": 80,
+   "shade": 32
+  },
+  "dicht": {
+   "sky": 61,
+   "sun": 52,
+   "shade": 32
+  },
+  "half": {
+   "sky": 70,
+   "sun": 67,
+   "shade": 32
+  },
+  "open": {
+   "sky": 77,
+   "sun": 79,
+   "shade": 32
+  },
+  "spandoek": {
+   "sky": 64,
+   "sun": 58,
+   "shade": 32
+  },
+  "jong": {
+   "sky": 45,
+   "sun": 43,
+   "shade": 50
+  },
+  "jongDicht": {
+   "sky": 39,
+   "sun": 32,
+   "shade": 50
+  },
+  "volgroeid": {
+   "sky": 32,
+   "sun": 28,
+   "shade": 59
+  },
+  "breed": {
+   "sky": 36,
+   "sun": 29,
+   "shade": 32
+  },
+  "heelDicht": {
+   "sky": 28,
+   "sun": 23,
+   "shade": 32
+  },
+  "heelHalf": {
+   "sky": 55,
+   "sun": 54,
+   "shade": 32
+  },
+  "heelOpen": {
+   "sky": 77,
+   "sun": 78,
+   "shade": 32
+  },
+  "heelSpandoek": {
+   "sky": 38,
+   "sun": 32,
+   "shade": 32
+  }
+ }
+}
