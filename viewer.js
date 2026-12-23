@@ -230,7 +230,10 @@ function updateLayers(){
   $('houses').setAttribute('aria-pressed',String(showHouses))
   $('houses').disabled=plan||!!group
   model?.traverse(o=>{
-    if(o.isMesh)o.visible=group==='facade'?o.userData.layer==='Gevel':enabled[o.userData.layer]!==false
+    if(!o.isMesh)return
+    o.visible=group==='facade'?o.userData.layer==='Gevel':enabled[o.userData.layer]!==false
+    // The gravel runs on over the neighbours, where only the sun study has shadows.
+    if(o.material.name==='Dak')o.receiveShadow=solar
   })
   if(renderer)renderer.shadowMap.needsUpdate=true
 }

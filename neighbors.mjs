@@ -279,11 +279,11 @@ class Building{
     this.solid(x1,x2,z1,z2,h)
     for(const [axis,plane,side,a,b] of [['z',z1,-1,x1,x2],['z',z2,1,x1,x2],['x',x1,-1,z1,z2],['x',x2,1,z1,z2]])
       this.wall(axis,plane,side,a,b,-.06,h-.08,wall,{eave:h-.02})
-    this.box(x1,x2,z1,z2,h-.12,h-.04,top)
+    this.box(x1,x2,z1,z2,h-.12,h-.046,top)
     const near=.08,meets=(p,q)=>Math.abs(p-q)<near
     const taken=[
-      mates.filter(m=>meets(m[3],z1)||m[2]<z1-near&&m[3]>z1+near).map(m=>[m[0]-near,m[1]+near]),
-      mates.filter(m=>meets(m[2],z2)||m[2]<z2-near&&m[3]>z2+near).map(m=>[m[0]-near,m[1]+near]),
+      mates.filter(m=>meets(m[3],z1)||m[2]<z1-near&&m[3]>z1+near).map(m=>[m[0]-.03,m[1]+.03]),
+      mates.filter(m=>meets(m[2],z2)||m[2]<z2-near&&m[3]>z2+near).map(m=>[m[0]-.03,m[1]+.03]),
       mates.filter(m=>meets(m[1],x1)).map(m=>[m[2],m[3]]),
       mates.filter(m=>meets(m[0],x2)).map(m=>[m[2],m[3]])
     ]
@@ -686,6 +686,12 @@ export function neighborhood(b){
   const slope=pitch(rear-10.05,rear+.45,b.gutter,b.ridge),origin=b.sideX-.13
   // The roof changes from our own house to the neighbours between two tiles.
   const seam=b.sideX-.46+25*pantile
+  // The gravel runs on over the garages and extensions of the whole row, our own included.
+  const gravel=[[0,b.sideX,-b.garage,0],[0,b.W,rear,0],row.garage,...nextRow.extensions]
+  row.extensions.reduce((from,[x,z])=>{
+    gravel.push([from,x,rear,z])
+    return x
+  },b.W)
   const terraced=(part,name,[x1,x2],shift,first)=>{
     const own=x=>x+origin+shift<x1
     part.house([x1,x2,street,rear],[first?seam:x1-.35,x2+.35,street-.45,rear+.45],b.gutter,b.ridge,true,{wall:'rood',verge:'pan',relief:[first,true],open:[first,false],near:first})
@@ -711,14 +717,14 @@ export function neighborhood(b){
   }
   add(part=>{
     terraced(part,'row',[b.W,row.end],terrace.shift[0],true)
-    let start=b.W+.03
+    let start=b.W
     for(const [x,z] of row.extensions){
       const corner=z===0
-      part.extension(start,x,rear,z,b.H,corner?'bruin':'rood')
+      part.extension(start,x,rear,z,b.H,corner?'bruin':'rood','kader','grind',gravel)
       patio(part,start,x,z,terrace.shift[0],true)
       start=x
     }
-    part.extension(...row.garage,b.H)
+    part.extension(...row.garage,b.H,'bruin','kader','grind',gravel)
     part.opening('z',row.garage[2],-1,row.garage[0]+.4,row.garage[1]-.35,.05,2.35,'garage')
   })
   add(part=>{
@@ -726,7 +732,7 @@ export function neighborhood(b){
     terraced(part,'nextRow',[x1,x2],shift,false)
     patio(part,38.91,44.4,rear,shift,false)
     nextRow.extensions.forEach((v,i)=>{
-      part.extension(...v,b.H,i===2?'rood':'bruin')
+      part.extension(...v,b.H,i===2?'rood':'bruin','kader','grind',gravel)
       patio(part,v[0],v[1],v[3],shift,false)
       if(v[2]<rear)part.opening('z',v[2],-1,v[0]+.5,v[1]-.5,.05,2.35,'garage')
     })
@@ -747,7 +753,10 @@ export function neighborhood(b){
     part.opening('z',-b.garage-.012,-1,.45,b.sideX-.4,.05,2.35,'garage')
   },home,false)
   // So is the side of the extension that stands out beyond the neighbours.
-  const flank=add(part=>part.wall('x',b.W+.004,1,-b.extension/2-.03,-.022,-.06,b.H-.08,'bruin',{eave:b.H-.02}),home,false)
+  const [,step]=row.extensions[0],flank=add(part=>{
+    part.wall('x',b.W+.004,1,step-.03,-.022,-.06,b.H-.08,'bruin',{eave:b.H-.02})
+    part.box(b.W-.032,b.W+.032,step-.03,b.cut,b.H-.074,b.H,'kader')
+  },home,false)
   flank.userData.layer='Gevel'
 
   // Fences and the hedge. The line behind our own garden follows its depth.
@@ -790,9 +799,12 @@ export function neighborhood(b){
         // Frames and sills of the upper windows share a mesh with the edge of the flat roof.
         const {index,attributes:{position}}=o.geometry
         const high=i=>position.getY(i)>b.H+.1,kept=[]
+        // The edge between our gravel and that of the neighbours.
+        const inner=i=>position.getX(i)>b.W-.06&&position.getZ(i)>rear-.05&&position.getY(i)>b.H-.1
+        const edge=/_(Kader|Staal)/.test(o.name)
         for(let i=0;i<index.count;i+=3){
           const v=[0,1,2].map(k=>index.getX(i+k))
-          if(!v.some(high))kept.push(...v)
+          if(!v.some(high)&&!(edge&&v.every(inner)))kept.push(...v)
         }
         o.geometry.setIndex(kept)
       })
