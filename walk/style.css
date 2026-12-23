@@ -67,7 +67,7 @@ output{font-variant-numeric:tabular-nums}
 .options button:hover{border-radius:8px}
 .options button:active span{color:white}
 @media(hover:none){.options button:hover:not(:active){background:transparent}}
-#calendar,#canopy,#cover{padding-bottom:10px}
+#calendar,#canopy,#cover,#garden{padding-bottom:10px}
 #date{display:flex;gap:4px}
 #date button{width:44px;height:44px;padding:0;flex:none;background:#edf2eb}
 #date label{position:relative;flex:1;height:44px;background:#edf2eb;border-radius:11px;font-weight:750;white-space:nowrap}

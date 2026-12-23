@@ -232,11 +232,6 @@ function timberwork(plot,style,bare){
     for(let i=0;i<uv.count;i++)uv.setXY(i,p.getX(i)/.8,p.getZ(i)/.8)
     add('Pad',m)
   }
-  for(const {x,z,r} of plot.pots){
-    add('Terracotta',loft([[.02,1.28*r,1.28*r],[.24,1.86*r,1.86*r],[.24,2*r,2*r],[.295,2*r,2*r],[.300,1.96*r,1.96*r],[.298,1.82*r,1.82*r],[.26,1.78*r,1.78*r]],{square:1,closed:false}).translate(x,0,z))
-    add('Grond',mound(x-r*.62,x+r*.62,z-r*.62,z+r*.62,(u,v)=>.272+.006*bumps(u,v)),
-      new T.CircleGeometry(r*.92,24).rotateX(-Math.PI/2).translate(x,.268,z))
-  }
   // Wheelie bins with the handle against the fence. From the gate: green, paper, residual.
   for(const [i,{x,z,width:w,depth:d}] of plot.containers.entries()){
     const y=.05,body=i?'Bak':'Groenbak',lid=['Groenbak','Blauwbak','Bak'][i],put=g=>g.translate(x,y,z)
@@ -315,48 +310,26 @@ const produce={
   komkommers:{shape:()=>smoothPod(.019,.085),from:'4d7a30',to:'2f5a24',rough:.45},
   bonen:{shape:()=>smoothPod(.0042,.065),from:'6f9a3c',to:'5f8a34',rough:.6},
   aardbeien:{shape:()=>lathe([[0,-.017],[.006,-.013],[.012,-.002],[.0125,.006],[.007,.012],[0,.013]]),from:'c9cf8a',to:'c4161c',rough:.4},
+  kiwibes:{shape:()=>new T.SphereGeometry(.0125,10,8).scale(1,1.35,1),from:'6f9a45',to:'7f9a3c',rough:.4},
   braam:{shape:drupes,far:()=>new T.IcosahedronGeometry(1,1),from:'a8323a',to:'1d1022',rough:.35}
 }
-const blooms={aardbeien:'fbfaf2',jasmijn:'fdfcf6',braam:'f6ecf0'}
+const blooms={aardbeien:'fbfaf2',kiwibes:'fbf8ec',braam:'f6ecf0'}
 
-export function vegetables(L,root,textures,cloth,look='hout',bare=false){
-  const style=styles[look],plot=vegetablePlot(L,look),group=new T.Group(),solids=[]
-  if(!plot.valid)return {plot,group,solids,show(){},near(){}}
-  const {douglas,nerf,mat,korrel}=textures
-  let earth=null
-  root.traverse(o=>{if(o.isMesh&&o.material.name==='Aarde')earth=o.material})
-  const plain=(color,roughness,more)=>new T.MeshStandardMaterial({color,roughness,...more}),two={side:T.DoubleSide}
-  const ground=tint=>{
-    const m=earth.clone()
-    m.name='Moestuingrond'
-    m.color.multiply(new T.Color(...tint))
-    m.normalMap=korrel
-    m.normalScale.set(1.1,1.1)
-    return m
-  }
-  const wood=[[.80,.72,.62],[.92,.84,.73],[1.02,.94,.83]].map(rgb=>{
-    const m=plain(0xffffff,.92,{map:douglas,normalMap:nerf,roughnessMap:mat})
-    m.color.setRGB(...rgb)
-    m.normalScale.set(.6,-.6)
-    return m
-  })
-  const path=loose(style.path)
-  const materials={Pad:plain(0xffffff,.95,{...path,normalScale:new T.Vector2(.9,.9)}),
-    Stuc:plain(0xebe5d8,.95,{normalMap:korrel,normalScale:new T.Vector2(.5,-.5)}),Deksteen:plain(0xcfc0a4,.8,{normalMap:korrel,roughnessMap:mat,normalScale:new T.Vector2(.25,-.25)}),Plank0:wood[0],Plank1:wood[1],Plank2:wood[2],Kops:plain(0xcdb79a,.9,{map:cloth.kops}),Schroef:plain(0xaeb2b0,.4,{metalness:.7}),
-    Grond:ground([.50,.46,.43]),Vers:ground([.72,.62,.44]),Rijp:ground([.36,.32,.29]),Bamboe:plain(0xb9a064,.6),Draad:plain(0x3c4a3f,.6),
-    Groenblad:plain(0x5f7f33,.8,two),Oudblad:plain(0x6d4a28,.95,two),Stro:plain(0xb79d5e,.9,two),Schil:plain(0xa8642c,.7,two),
-    Terracotta:plain(0xb0633f,.88,{...two,roughnessMap:mat}),Groenbak:plain(0x234a2c,.55),Bak:plain(0x26292b,.55),Blauwbak:plain(0x1f4d86,.55),Band:plain(0x17191a,.9),Naaf:plain(0x3a3d3f,.6)}
+// Everything of one look. Materials and pictures of leaves are shared with the others.
+function build(L,look,bare,{materials,paths,paint},put){
+  const style=styles[look],plot=vegetablePlot(L,look),solids=[],own=[]
+  const add=o=>{own.push(o);put(o)}
   for(const {material,geometry} of timberwork(plot,style,bare)){
-    const mesh=new T.Mesh(geometry,materials[material])
+    const mesh=new T.Mesh(geometry,material==='Pad'?paths(style.path):materials[material])
     // Marked like the shelter, so the soft light of the full design counts it.
     mesh.userData={design:'shelter',furniture:true}
     mesh.receiveShadow=true
     mesh.castShadow=!/^(Schroef|Draad|Kops|Groenblad|Oudblad|Stro|Schil)$/.test(material)
     solids.push(mesh)
-    group.add(mesh)
+    add(mesh)
   }
 
-  const plants=planting(plot),random=seeded(64),paint={},parts=[],spot=new T.Vector3()
+  const plants=planting(plot),random=seeded(64),parts=[],spot=new T.Vector3()
   for(const [crop,{leaves,fruit,flowers,stems}] of Object.entries(plants)){
     if(!leaves.length)continue
     const {picture,variant,tone}=leafLook(crop),shape=pictures[picture]
@@ -382,17 +355,17 @@ export function vegetables(L,root,textures,cloth,look='hout',bare=false){
     mesh.castShadow=mesh.receiveShadow=true
     cast(mesh)
     mesh.userData.shadow=low
-    group.add(mesh)
+    add(mesh)
     const depth=full.map((_,i)=>g.attributes.leafAlong.getW(i))
     const stalks=leaves.flatMap((o,i)=>{
       if(!o.stalk)return []
-      const [[x,y,z],r,hue='6d8a45']=o.stalk,low=o.onset===null&&crop!=='braam'
+      const [[x,y,z],r,hue='6d8a45']=o.stalk,low=o.onset===null&&crop!=='braam'&&crop!=='kiwibes'
       return [{root:o.root,leaf:i,r,tone:hue,points:[[0,0,0],low?[x*.45,y*.72,z*.45]:[x*.5,y*.5+.012,z*.5],[x+o.along[0]*.3,y+o.along[1]*.3,z+o.along[2]*.3]]}]
     })
     const lines=[['stalks',stalks],['stems',stems.map(o=>({...o,root:[0,0,0]}))]].filter(([,o])=>o.length).map(([kind,items])=>{
       const made=tubes(items),line=new T.Mesh(made.g,new T.MeshStandardMaterial({vertexColors:true,roughness:.8}))
       line.receiveShadow=true
-      group.add(line)
+      add(line)
       return {kind,items,line,...made}
     })
     const hung=[[fruit,produce[crop]],[flowers,blooms[crop]&&{shape:petal,from:blooms[crop],to:blooms[crop],rough:.7,flower:true}]]
@@ -401,7 +374,7 @@ export function vegetables(L,root,textures,cloth,look='hout',bare=false){
         o.receiveShadow=true
         o.frustumCulled=false
         o.setColorAt(0,new T.Color())
-        group.add(o)
+        add(o)
         return {list,kind,o,shapes:[o.geometry,kind.far?.()??o.geometry],colours:[kind.from,kind.half??kind.to,kind.to].map(hex=>new T.Color('#'+hex))}
       })
     parts.push({crop,leaves,shades,depth,mesh,g,low,form,lines,hung,sphere})
@@ -425,7 +398,7 @@ export function vegetables(L,root,textures,cloth,look='hout',bare=false){
         let s=size(o.plant,o.onset)
         if(o.onset===null){
           // A blackberry keeps the size of its leaves and drops them, the others shrink.
-          if(crop==='braam'||crop==='jasmijn')s=clamp((now.size-o.order)*6)
+          if(crop==='braam'||crop==='kiwibes')s=clamp((now.size-o.order)*6)
           else s*=clamp((s*1.5-o.order*.9)*5)
         }
         sizes[i]=s
@@ -477,23 +450,64 @@ export function vegetables(L,root,textures,cloth,look='hout',bare=false){
     }
     for(const {uniforms} of Object.values(paint))uniforms.unfold.value.set(1,0,1e6)
   }
-  const eye=new T.Vector3()
-  let distance=[]
-  return {plot,group,solids,
-    show(date,visible){
-      if(visible)grow(date)
-      for(const o of group.children)o.visible=visible
+  let distance=[],visible=false
+  return {solids,
+    show(date,on){
+      if(on)grow(date)
+      visible=on
+      for(const o of own)o.visible=on
       distance=[]
     },
-    near(x,y,z){
-      eye.set(x,y,z)
+    near(eye){
+      if(!visible)return
       parts.forEach(({g,form,lines,hung,sphere},i)=>{
         const far=sphere.distanceToPoint(eye),level=far>2.4?2:far>1.1?1:0
         if(distance[i]===level)return
         distance[i]=level
         g.setIndex(level>1?form.userData.far:form.index)
         for(const {o,shapes} of hung)o.geometry=shapes[+(level>0)]
-        for(const {kind,line} of lines)line.visible=group.children[0].visible&&(kind==='stems'||level<2)
+        for(const {kind,line} of lines)line.visible=kind==='stems'||level<2
       })
     }}
+}
+
+// `use` changes the look. Each one is made when it is first asked for and then kept.
+export function vegetables(L,root,textures,cloth,look='stuc-schors',bare=false){
+  const plot=vegetablePlot(L),group=new T.Group()
+  if(!plot.valid)return {plot,group,use(){return []},show(){},near(){}}
+  const {douglas,nerf,mat,korrel}=textures
+  let earth=null
+  root.traverse(o=>{if(o.isMesh&&o.material.name==='Aarde')earth=o.material})
+  const plain=(color,roughness,more)=>new T.MeshStandardMaterial({color,roughness,...more}),two={side:T.DoubleSide}
+  const ground=tint=>{
+    const m=earth.clone()
+    m.name='Moestuingrond'
+    m.color.multiply(new T.Color(...tint))
+    m.normalMap=korrel
+    m.normalScale.set(1.1,1.1)
+    return m
+  }
+  const wood=[[.80,.72,.62],[.92,.84,.73],[1.02,.94,.83]].map(rgb=>{
+    const m=plain(0xffffff,.92,{map:douglas,normalMap:nerf,roughnessMap:mat})
+    m.color.setRGB(...rgb)
+    m.normalScale.set(.6,-.6)
+    return m
+  })
+  const materials={Stuc:plain(0xebe5d8,.95,{normalMap:korrel,normalScale:new T.Vector2(.5,-.5)}),Deksteen:plain(0xcfc0a4,.8,{normalMap:korrel,roughnessMap:mat,normalScale:new T.Vector2(.25,-.25)}),Plank0:wood[0],Plank1:wood[1],Plank2:wood[2],Kops:plain(0xcdb79a,.9,{map:cloth.kops}),Schroef:plain(0xaeb2b0,.4,{metalness:.7}),
+    Grond:ground([.50,.46,.43]),Vers:ground([.72,.62,.44]),Rijp:ground([.36,.32,.29]),Bamboe:plain(0xb9a064,.6),Draad:plain(0x3c4a3f,.6),
+    Groenblad:plain(0x5f7f33,.8,two),Oudblad:plain(0x6d4a28,.95,two),Stro:plain(0xb79d5e,.9,two),Schil:plain(0xa8642c,.7,two),
+    Groenbak:plain(0x234a2c,.55),Bak:plain(0x26292b,.55),Blauwbak:plain(0x1f4d86,.55),Band:plain(0x17191a,.9),Naaf:plain(0x3a3d3f,.6)}
+  const ways={},shared={materials,paint:{},
+    paths:kind=>ways[kind]??=plain(0xffffff,.95,{...loose(kind),normalScale:new T.Vector2(.9,.9)})}
+  const made={},eye=new T.Vector3()
+  let current
+  function use(next){
+    current?.show(null,false)
+    current=made[next]??=build(L,next,bare,shared,o=>group.add(o))
+    return current.solids
+  }
+  use(look)
+  return {plot,group,use,
+    show(date,visible){current.show(date,visible)},
+    near(x,y,z){current.near(eye.set(x,y,z))}}
 }

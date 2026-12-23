@@ -25,6 +25,7 @@ import {skylight,front} from './house-plan.mjs'
 import {temporaryShade} from './cover.mjs'
 import {vegetables} from './vegetables.mjs'
 import {blocked,covers as shades} from '../shade.mjs'
+import {styles as gardens} from '../vegetable-plan.mjs'
 import study from '../model/light/shade.json'
 import {shadows} from './shadows.mjs'
 import {bake,bounce,gardenLight} from './bake.mjs'
@@ -271,6 +272,9 @@ async function start(){
   const advice={'':'Alleen de latten en de klimplant geven schaduw.',
     harmonica:'Schuif je opzij langs kabels onder de latten. Ingeschoven hangt het voor de muur, niet voor het raam.',
     spandoek:'Hangt vast aan vier hoeken. Bij harde wind en in de winter haal je het eraf.'}
+  const beds={'stuc-schors':'Gestucte muurtjes van 12 cm dik met een deksteen, en boomschors tot onder de klimop.',
+    stuc:'Gestucte muurtjes van 12 cm dik met een deksteen, en licht split tot onder de klimop.',
+    hout:'Houten planken geven ongeveer de helft meer teeltgrond dan de muurtjes. Boomschors loopt door tot onder de klimop.'}
   const slider=$('#time'),year=$('#year')
   const write=(selector,text)=>{
     const node=$(selector)
@@ -287,6 +291,11 @@ async function start(){
     layer.display(p,s,plant.leaves*density(size,species),false,false,plant.clusters*crop,plant.buds*crop,{}, {},plant.canes)
     foliage[species](date,plant.growth,size)
     plot.show(date,phase>1)
+    const there=phase>1&&plot.plot.valid
+    for(const b of document.querySelectorAll('[data-garden]'))b.setAttribute('aria-pressed',String(b.dataset.garden===settings.garden))
+    $('#beds').hidden=!there
+    write('#gardenText',there?gardens[settings.garden].title:'Niet zichtbaar')
+    write('#gardenNote',there?beds[settings.garden]:plot.plot.valid?'Kies bovenaan Compleet om de moestuin te zien.':'De moestuin past niet binnen je opgeslagen maten.')
     // Sky light through the glazing, relative to the garden without pergola.
     share=skylight(s?2:p?1:0,size===Infinity?plant:{leaves:layer.cover(),canes:plant.canes&&size>2},species)
     // The cover takes its share of what the vine lets through.
@@ -428,6 +437,12 @@ async function start(){
       message('De klimplant staat nu op jaar 2. Pas het aan bij Klimplant.')
     }
     settings.shade=kind
+    season()
+    shine(playing?.part)
+  }
+  for(const b of document.querySelectorAll('[data-garden]'))b.onclick=()=>{
+    settings.garden=b.dataset.garden
+    for(const o of plot.use(settings.garden))outdoor.apply(o.material)
     season()
     shine(playing?.part)
   }
@@ -754,7 +769,7 @@ async function start(){
     outdoor.apply(o.material)
     if(!/^Gazon/.test(o.name))inGarden.push(o)
   })
-  for(const o of plot.solids){
+  for(const o of plot.use(settings.garden)){
     outdoor.apply(o.material)
     inGarden.push(o)
   }

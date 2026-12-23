@@ -14,15 +14,15 @@ test('de moestuin past op de strook en niets staat in elkaar',()=>{
     assert.ok(b.x0-base.left>=.7,'te smal pad langs de hedera')
   }
   // A path between the beds.
-  // Only the last bed borders the blackberry, which has soil along the screen.
   for(const [i,b] of plot.beds.slice(1).entries())assert.ok(b.z0-plot.beds[i].z1>=.599)
-  assert.ok(plot.strip.z0>plot.beds[2].z1&&plot.strip.z1-plot.strip.z0>=.44)
+  // As much room at the wall as at the screen, and nearly the same along the ivy.
+  const wall=plot.beds[0].z0,screen=plot.screen.z-plot.beds[2].z1,ivy=plot.beds[0].x0-base.left
+  assert.ok(Math.abs(wall-screen)<.001&&Math.abs(wall-ivy)<.05&&wall>=.7,`${wall} ${screen} ${ivy}`)
   // The grey door, held by its stop, stays above the terrace. The rest of its swing would
   // hit the rack against the wall.
-  const {door,trellis,pots}=plot
-  assert.ok(door.x>base.tx&&door.z<plot.beds[0].z0)
-  assert.ok(pots.every(p=>p.x+p.r<door.x)&&trellis.x1<door.x)
-  assert.ok(plot.beds[0].z0-trellis.z-.20>=.6)
+  const {door,trellis}=plot
+  assert.ok(door.x>base.tx&&door.x-plot.beds[0].x1>=.3)
+  assert.ok(trellis.x0>=0&&trellis.x1===plot.beds[0].x1)
   // Room to empty the compost bins and to wheel a container out.
   assert.ok(plot.containers[0].z-plot.containers[0].depth/2-plot.screen.end>=.899)
 })
@@ -71,7 +71,7 @@ test('planten staan in hun bak en klimmers blijven onder de bovenregel',()=>{
     }
     for(const [i,names] of [['bonen','biet','kruiden'],['tomaten','wortel','sla'],['komkommers','aardbeien']].entries())for(const name of names){
       const {x0,x1,z0,z1,wall}=plot.beds[i]
-      for(const {root:[x,y,z]} of plants[name].leaves.filter(o=>name!=='kruiden'||o.root[2]>1))assert.ok(x>x0+wall&&x<x1-wall&&z>z0+wall&&z<z1-wall&&y>=bed.height-.05&&y<=rack,`${name} ${x} ${y} ${z}`)
+      for(const {root:[x,y,z]} of plants[name].leaves)assert.ok(x>x0+wall&&x<x1-wall&&z>z0+wall&&z<z1-wall&&y>=bed.height-.05&&y<=rack,`${name} ${x} ${y} ${z}`)
     }
   }
 })

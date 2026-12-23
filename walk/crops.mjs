@@ -60,7 +60,8 @@ const cucumber={outline:serrate(plain([[.40,0],[.16,.16],[.06,.52],[.30,.92],[.6
 // Two plants share one picture, so a material serves both.
 export const pictures={
   breed:pair('Komkommer',cucumber,
-    {outline:plain([[0,0],[.02,.05],[.22,.09],[.50,.36],[.90,.50],[1.30,.44],[1.70,.22],[2,0]]),veins:[[1.94,0],[1.1,.42],[1.1,-.42]]},{strong:.6}),
+    {outline:serrate(plain([[.02,0],[.0,.16],[.10,.42],[.36,.66],[.76,.72],[1.14,.56],[1.50,.30],[1.74,.11],[2,0]]),.10,.022),
+      veins:[[1.94,0],[.62,.60],[.62,-.60],[1.02,.52],[1.02,-.52],[1.40,.30],[1.40,-.30]]},{strong:.6}),
   samengesteld:pair('Tomaat',
     {outline:compound(tomato,[1.42,.62,.27],lobed),veins:veinsOf(tomato,[1.42,.62])},
     {outline:compound(three,[.78,1.2,.44],[[.04,.12],[.12,.72],[.28,1],[.48,.86],[.72,.44],[.9,.12]]),veins:veinsOf(three,[.78,1.2])}),
@@ -81,7 +82,7 @@ export const pictures={
 
 const looks={
   bonen:['samengesteld',1,'467d32'],tomaten:['samengesteld',0,'3f7438'],komkommers:['breed',0,'4d7f36'],
-  aardbeien:['getand',0,'3a7033'],braam:['getand',1,'447238'],jasmijn:['breed',1,'2c5730'],
+  aardbeien:['getand',0,'3a7033'],braam:['getand',1,'447238'],kiwibes:['breed',1,'3b7434'],
   sla:['krop',0,'93bd4c'],biet:['krop',1,'3f6b35'],wortel:['fijn',0,'44752f'],kruiden:['fijn',1,'6f9465']
 }
 export const look=crop=>{
@@ -90,7 +91,7 @@ export const look=crop=>{
 }
 const soil=bed.height-.015
 
-export function planting({beds,screen,strip,pots,trellis}){
+export function planting({beds,screen,strip,trellis}){
   const random=seeded(1933),out={}
   for(let i=0;i<4;i++)random()
   for(const crop of Object.keys(looks))out[crop]={leaves:[],fruit:[],flowers:[],stems:[]}
@@ -225,23 +226,20 @@ export function planting({beds,screen,strip,pots,trellis}){
       }
     }
   })
-  for(const [i,{x:px,z:pz}] of pots.entries())bush('kruiden',[px,.29,pz],20+i,56,.10,['8d9f96','5f9048'][i])
-  // Star jasmine on the rack against the wall: evergreen, with white stars in summer.
+  // A kiwi berry on the rack against the wall: one trunk, with arms along the wires.
   {
-    const {x0,x1,z,height}=trellis,wide=x1-x0
-    for(let i=0;i<5;i++){
-      const stem=[],u=random(-.05,.05),to=x0+wide*(i+.5)/5
-      for(let k=0;k<=20;k++){
-        const t=k/20
-        stem.push([(x0+x1)/2+u+(to-(x0+x1)/2-u)*Math.min(1,t*1.8)+.03*Math.sin(t*14+i),.03+t*(height-.08),z+.05*(1-Math.min(1,t*6))+.012*Math.cos(t*20+i)])
-      }
-      out.jasmijn.stems.push({points:stem,r:.005,tone:'5b4636',woody:true})
-    }
-    for(let i=0;i<wide*height*760;i++){
-      const h=.10+(height-.04)*random()**.92,low=Math.min(1,h/.45),x=(x0+x1)/2+(random()-.5)*(wide+.10)*(.35+.65*low),off=.02+.10*random()
-      const root=[x,h,z],turn=random(-.9,.9)
-      hanging('jasmijn',root,[0,0,off],[turn,.35+.7*random(),1],random(-1.1,1.1),.034+.016*random(),{order:random(0,.8),plant:i,tone:random()<.14?'6f9440':null})
-      if(i%26===3)for(let j=0;j<4;j++)out.jasmijn.flowers.push({root,at:[.022*Math.cos(j*2.1),.018*j-.02,off+.022+.010*Math.sin(j*3)],size:.0125,order:random(),turn:j+i,tip:1.1})
+    const {x0,x1,z,height}=trellis,middle=(x0+x1)/2,wide=x1-x0,tiers=[.62,1.05,1.48,1.91]
+    const stem=(points,r)=>out.kiwibes.stems.push({points,r,tone:'6a5140',woody:true})
+    stem(Array.from({length:25},(_,k)=>[middle+.022*Math.sin(k*.55),.02+k/24*(tiers.at(-1)-.02),z+.03+.012*Math.cos(k*.7)]),.012)
+    for(const y of tiers)for(const s of [-1,1])
+      stem(Array.from({length:17},(_,k)=>[middle+s*k/16*(wide/2-.03),y-.05*(1-Math.min(1,k/3))+.012*Math.sin(k*1.3+y*9),z+.02+.014*Math.cos(k*1.3)]),.0065)
+    for(let i=0;i<wide*height*330;i++){
+      const y=tiers[Math.floor(random(0,3.999))]+random(-.24,.17),x=x0+wide*random(),off=.03+.11*random(),turn=random(-.9,.9)
+      hanging('kiwibes',[x,y,z],[.05*turn,0,off],[turn,.4+.7*random(),1],random(-1,1),.044+.020*random(),
+        {order:random(0,.9),plant:i,tone:random()<.16?'6fa03e':null,stalk:i%3?null:[[.05*turn,0,off],.0013,'9a5a4a']})
+      // Berries hang below the arms in small bunches.
+      if(i%15===3)for(let j=0;j<4;j++)out.kiwibes.fruit.push({root:[x,y,z],at:[.024*Math.cos(j*2.2),-.05-.020*j,off+.035+.012*Math.sin(j*2.2)],size:.85+.3*random(),order:random(),turn:j})
+      if(i%15===8)for(let j=0;j<3;j++)out.kiwibes.flowers.push({root:[x,y,z],at:[.024*Math.cos(j*2.1),.018*j-.03,off+.03],size:.012,order:random(),turn:j+i,tip:1.1})
     }
   }
   // One thornless blackberry in the middle of the long side of the screen. Its canes fan

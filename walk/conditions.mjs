@@ -20,7 +20,7 @@ export function conditions(query,initial){
     shade:Object.hasOwn(shades,shade)?shade:null,
     position:Object.hasOwn(stands,position)?position:'dicht',
     spot:query.get('plek'),
-    garden:Object.hasOwn(styles,query.get('moestuin'))?query.get('moestuin'):'hout',
+    garden:Object.hasOwn(styles,query.get('moestuin'))?query.get('moestuin'):'stuc-schors',
     // Only for comparing: the wheelie bins without a screen.
     bare:query.get('scherm')==='kort',
     size:Object.hasOwn(sizes,size)?size:'heel',
