@@ -16,7 +16,11 @@ import {craft} from './craft.mjs'
 import {interior,openHouse,openUpper} from './house.mjs'
 import {skies,conditions} from './conditions.mjs'
 import {fenceDetail} from './fence.mjs'
-import {grapeLeaves,wisteriaLeaves,gardenColors} from './foliage.mjs'
+import {gardenColors} from './foliage.mjs'
+import {climber,ivy,leafUniforms} from './plants.mjs'
+import {lawn as grass} from './lawn.mjs'
+import {gusts,tieDown,windUniforms} from './wind.mjs'
+import {breeze} from './breeze.mjs'
 import {skylight,front} from './house-plan.mjs'
 import {temporaryShade} from './cover.mjs'
 import {blocked,covers as shades} from '../shade.mjs'
@@ -28,7 +32,7 @@ import {dateOf,dayOf,daysIn,first,last,long,shift,shiftedClock,short,summer,vali
 import {panels} from './panels.mjs'
 import {drawPlan} from './plan.mjs'
 import {joystick} from './joystick.mjs'
-import {grass,surfaces,skyDome} from './materials.mjs'
+import {surfaces,skyDome} from './materials.mjs'
 import {headset} from './xr.mjs'
 import {unpack} from './pack.mjs'
 import {expected,loading,paint} from './loading.mjs'
@@ -120,14 +124,15 @@ async function start(){
   })
   openUpper(root,L)
   houses.fit(L)
-  const foliage={druif:grapeLeaves(layer.root)}
-  const blades=grass(L,plan.shelter)
-  const lawn=gardenColors(root,blades.meshes[0].material)
+  tieDown(plan.pergola)
+  const foliage={druif:climber(layer,layer.plant('druif'),'druif')}
+  const blades=grass(L,plan.shelter),hedge=ivy(root)
+  const lawn=gardenColors(root,[blades.meshes[0].material,...hedge.materials])
   scene.add(fenceDetail(root,base.FH,maps.Achter[1]))
   const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight(0xfffcf6,0xcac1aa,1.52)
   const ray=new T.Vector3()
   const sky=skyDome(lucht,ray)
-  scene.add(root,room.group,layer.root,temporary.root,houses.group,sun,sun.target,ambient,sky,...blades.meshes)
+  scene.add(root,room.group,layer.root,temporary.root,houses.group,sun,sun.target,ambient,sky,hedge.group,...blades.meshes)
   scene.fog=new T.FogExp2(0xd3e0e6,.012)
   sun.target.position.set((L.X+L.left)/2,1.3,(L.D-front)/2)
   sun.castShadow=true
@@ -139,7 +144,7 @@ async function start(){
   renderer.shadowMap.type=T.PCFSoftShadowMap
   await progress.step('light')
   room.group.userData.shadowGrid=.02
-  const cast=await shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door],layers:[layer.root,temporary.root]},progress.pass)
+  const cast=await shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door,hedge.group],layers:[layer.root,temporary.root]},progress.pass)
   // Light from the sky, the windows and the surroundings. See bake.mjs.
   const outdoor=gardenLight(L),relight=bounce(renderer,sun,L,outdoor.uniforms,room.uniforms)
   let baked=false
@@ -151,6 +156,11 @@ async function start(){
   // drops to a pace that the phone can keep up with.
   const best=Math.min(3,devicePixelRatio),top=Math.min(2,best)
   let pace=top,sharp=top,slow=16,restore=0
+  const remembered='tuin33.wind'
+  let seen=0
+  try{seen=+localStorage.getItem(remembered)||0}catch{/* Start without a memory. */}
+  const air=breeze(top,seen),wind=gusts(),query=new URLSearchParams(location.search)
+  const windy=query.get('wind')!=='uit'&&!matchMedia('(prefers-reduced-motion:reduce)').matches
   let spot=path().spots.includes(settings.spot)?settings.spot:'uitzicht',pose=path().pose(spot),refresh,walk=null,height=pose.sit??eye
   const plan2d=drawPlan($('#map'),L)
   function move(){
@@ -268,12 +278,12 @@ async function start(){
     light=daylight(date)
     tomorrow=daylight(shift(date,1))
     const plant=stage(date,species,settings.cover)
-    foliage[species](date)
     lawn(date)
     const p=phase>0&&plan.pergola.valid,s=phase>1&&plan.shelter.valid
     const years=grown??reach(age,date,species),size=years>=growth[species].full?Infinity:years,crop=harvest(size,species)
     layer.grow(size)
     layer.display(p,s,plant.leaves*density(size,species),false,false,plant.clusters*crop,plant.buds*crop,{}, {},plant.canes)
+    foliage[species](date,plant.growth,size)
     // Sky light through the glazing, relative to the garden without pergola.
     share=skylight(s?2:p?1:0,size===Infinity?plant:{leaves:layer.cover(),canes:plant.canes&&size>2},species)
     // The cover takes its share of what the vine lets through.
@@ -348,6 +358,7 @@ async function start(){
       const later=corner.fromArray(direction(tomorrow.position(same),bearing))
       ray.lerp(later,part).normalize()
     }
+    leafUniforms.sunRay.value.copy(ray)
     sun.position.copy(sun.target.position).addScaledVector(ray,46)
     frameShadow()
     const high=T.MathUtils.clamp(ray.y,0,1),day=T.MathUtils.smoothstep(ray.y,-.03,.24)
@@ -521,7 +532,7 @@ async function start(){
   for(const b of document.querySelectorAll('[data-plant]'))b.onclick=()=>{
     species=b.dataset.plant
     const leaves=layer.plant(species)
-    foliage[species]??=wisteriaLeaves(leaves)
+    foliage[species]??=climber(layer,leaves,species)
     season()
     shine(playing?.part)
   }
@@ -596,6 +607,7 @@ async function start(){
     marker.visible=false
     immersive=value
     blades.display(phase>1&&plan.shelter.valid,value)
+    turf(value)
     if(value){
       camera.position.set(0,0,0)
       camera.rotation.set(0,0,0)
@@ -604,7 +616,12 @@ async function start(){
       resize()
     }
   }
-  let xrTick,prev=0
+  // The simple blades of the model only show in the headset, where the lawn is left out.
+  const simple=[]
+  root.traverse(o=>{if(/^Gazon_Spriet/.test(o.name))simple.push(o)})
+  function turf(value){for(const o of simple)o.visible=value}
+  turf(false)
+  let xrTick,prev=0,stirred=false
   headset({renderer,scene,rig,camera,route:path,mode,message}).then(tick=>xrTick=tick)
   // Follow the planned walk. The view turns along until you look around yourself.
   function follow(time){
@@ -675,6 +692,15 @@ async function start(){
     }
     // A slower phone gets a coarser picture while moving and a sharp one at rest.
     const busy=!!(playing||walk||keys.size||stick().some(Boolean)||drag&&drag.far>=8)
+    // No wind while you look at the street side of the living room.
+    const awake=windy&&air.blows&&(immersive||pose.z>-.3||Math.cos(pose.yaw)<.35)
+    const blowing=awake&&wind.step(time)
+    // The last picture after a gust shows everything back in place.
+    if(!blowing){
+      if(stirred){shade=true;redraw()}
+      stirred=false
+      air.still()
+    }
     if(immersive)restore=0
     else if(busy){
       const lowest=Math.min(top,playing?.8:1)
@@ -683,6 +709,10 @@ async function start(){
         if(slow>(playing||pace>1.5?22:30)&&pace>lowest){pace=Math.max(lowest,pace-.25);slow=16}
       }
       const wanted=Math.max(pace,lowest)
+      if(sharp!==wanted){sharp=wanted;resize()}
+    }else if(blowing){
+      restore=0
+      const wanted=Math.min(pace,air.sharp)
       if(sharp!==wanted){sharp=wanted;resize()}
     }else if(sharp<best&&!dirty){
       if(!restore)restore=t
@@ -694,10 +724,20 @@ async function start(){
       }
     }
     if(busy)restore=0
-    if(!dirty&&!immersive)return
+    if(!dirty&&!immersive&&!(blowing&&air.due(t)))return
     dirty=false
     if(shade){shade=false;drawShade()}
+    if(!immersive){blades.near(pose.x,height,pose.z);hedge.near(pose.x,height,pose.z)}
     renderer.render(scene,camera)
+    // While a day or year plays, the shadows are drawn for every picture already.
+    if(blowing&&!immersive){
+      stirred=true
+      if(air.drew(t,!busy)&&!playing&&(!busy||slow<20))shade=true
+      if(air.level>seen){
+        seen=air.level
+        try{localStorage.setItem(remembered,seen)}catch{/* Find out again next time. */}
+      }
+    }
   }
   resize()
   move()
@@ -729,7 +769,8 @@ async function start(){
   await settled(renderer.getContext())
   await progress.finish()
   renderer.setAnimationLoop(frame)
-  window.wandeling={get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},renderer,scene,door,cast,drawShade,
+  window.wandeling={get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},renderer,scene,door,cast,drawShade,air,
+    wind(time,strength=1){windUniforms.windTime.value=time;windUniforms.gustB.value.set(0,4,strength,1);blades.near(pose.x,height,pose.z);hedge.near(pose.x,height,pose.z)},
     get vine(){return {species,age,size:grown??reach(age,date,species),share}},
     get light(){return {...settings,date,minutes,share,ray:ray.toArray()}}}
   if(!plan.pergola.valid||!plan.shelter.valid)warning='Een constructie past niet binnen je opgeslagen maten en is verborgen.'

@@ -24,7 +24,8 @@ export function vines(p,species='druif'){
     }
     const stalk=[point(.45,0)]
     for(const [u,v] of [[0,0],[.3,.005],[.55,.005],[.82,0],[.55,-.005],[.3,-.005]])stalk.push(point(u,v))
-    leaves.push([tone,rank,stalk,annual])
+    // The walk draws the whole leaf in one go, from this frame. See walk/plants.mjs.
+    leaves.push([tone,rank,stalk,annual,{at:[x,z,y],a,drop,size:len}])
     for(let i=0;i<5;i++){
       const u=.13+.145*i
       for(const side of [-1,1])blade(u,0,.15+.019*i,side*(.29-.021*i))
@@ -43,7 +44,7 @@ export function vines(p,species='druif'){
       vertices.push([center[0]+t*cos(a)-v*size*sin(a),center[1]+t*sin(a)+v*size*cos(a),
         center[2]+size*(u*sin(tilt)-.24*Math.abs(v)+between(-.09,.09))])
     }
-    leaves.push([Math.floor(rand()*7),rand(),vertices,annual])
+    leaves.push([Math.floor(rand()*7),rand(),vertices,annual,{at:origin,a,tilt,size}])
   }
   function line(n,point,r,foliage=0,vertical=false){
     let prev=point(0)
@@ -95,7 +96,7 @@ export function vines(p,species='druif'){
   const order=([,rank,,cane])=>cane?firstCane+(1-firstCane)*rank:rank
   const ranks=[...new Set(leaves.map(order))].sort((a,b)=>a-b)
   const position=new Map(ranks.map((rank,i)=>[rank,(i+.5)/ranks.length]))
-  leaves=leaves.map(leaf=>[leaf[0],position.get(order(leaf)),leaf[2]])
+  leaves=leaves.map(leaf=>[leaf[0],position.get(order(leaf)),leaf[2],leaf[4]])
   // Tapered hanging flower clusters or bunches of grapes on the trained arms.
   const clusters=[],buds=[]
   const slats=p.parts.filter(part=>part[0].startsWith('Eik'))
