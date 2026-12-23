@@ -56,14 +56,14 @@ test('Huizen achter de tuin volgen de tekening: kopgevel links, dakvlak ernaast'
   }
   const near=(a,b)=>assert.ok(Math.abs(a-b)<.03,`${a} != ${b}`)
   // The corner house points its gable at the garden, its neighbour the eaves.
-  near(height(7.955,20),10.3)
-  near(height(14,20.3),5.82)
-  near(height(14,26.04),10.3)
-  near(height(30,26.04),10.3)
+  near(height(7.955,20),10.8)
+  near(height(14,20.3),6.12)
+  near(height(14,26.04),10.8)
+  near(height(30,26.04),10.8)
   // Open sky between the pairs, above flat garages only.
-  near(height(20,22),3.31)
+  near(height(20,22),3.38)
   assert.equal(height(20,28),0)
-  near(height(3,19),3.31)
+  near(height(3,19),3.38)
 })
 
 const plot=JSON.parse(readFileSync(new URL('./layout.json',import.meta.url),'utf8'))
@@ -76,7 +76,7 @@ test('De zichtbare huizen hebben dezelfde omtrek als de huizen die schaduw geven
     ray.set(new Vector3(x,30,z),down)
     return Math.max(0,ray.intersectObjects(g.children,true)[0]?.point.y??0)
   }
-  for(const [x,z] of [[8,25],[6,28],[14,26],[14,22],[30,24],[8,19],[20,20],[3,11],[13,12],[14,7],[14,-7.2],[12,-1.8],[50,26],[2,14]])
+  for(const [x,z] of [[7,25],[6,28],[14,25],[14,22],[30,24],[8,19],[20,20],[3,11],[13,12],[14,7],[14,-7.2],[12,-1.8],[50,25],[2,14]])
     assert.ok(Math.abs(height(group,x,z)-height(shown.group,x,z))<.05,`${x}, ${z}: ${height(group,x,z)} en ${height(shown.group,x,z)}`)
 })
 test('Alleen een huis tussen de camera en de tuin wordt doorzichtig',()=>{

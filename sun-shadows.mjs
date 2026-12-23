@@ -45,18 +45,22 @@ export function surroundings(b){
     mesh.position.set(alongX?x1:(x1+x2)/2,eave,alongX?(z1+z2)/2:z1)
     group.add(mesh)
   }
-  const {houses,extensions,gardenHouse,canopy,sheds,row,eave,ridge}=data
+  const {houses,extensions,gardenHouse,canopy,sheds,outbuildings,row,nextRow,eave,ridge}=data
   const shed=block(...gardenHouse),front=shed.position.z
   const rear=-b.extension
   block(b.W,row.end,rear-9.6,rear,b.gutter)
   roof(b.W,row.end,rear-9.6,rear,b.gutter,b.ridge,true)
   let start=b.W
   for(const [x,z] of row.extensions){block(start,x,rear,z,b.H);start=x}
+  block(...row.garage,b.H)
+  block(...nextRow.walls,b.gutter)
+  roof(...nextRow.walls,b.gutter,b.ridge,true)
+  for(const v of nextRow.extensions)block(...v,b.H)
   for(const {walls,roof:outline,ridge:axis} of houses){
     block(...walls,eave)
     roof(...outline,eave,ridge,axis==='x')
   }
-  for(const v of [...extensions,canopy,...sheds])block(...v)
+  for(const v of [...extensions,canopy,...sheds,...outbuildings])block(...v)
   // The building stands on the plot behind the path. A deeper garden pushes it back.
   return {group,moveFence(depth){shed.position.z=Math.max(front,depth+.1+(gardenHouse[3]-gardenHouse[2])/2)}}
 }

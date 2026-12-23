@@ -71,7 +71,7 @@ rod('Metaal',(3.1,z0+1.2,h+.17),(3.1,z0+1.2,h+.23),.09)
 x0,x1,z0,z1,h=around['canopy']
 box('Kader',x0,x1,z0,z1,h-.37,h)
 for x in (x0,x1-.16):box('Kader',x,x+.16,z0+.02,z0+.18,0,h-.37)
-for x0,x1,z0,z1,h in around['sheds']:
+for x0,x1,z0,z1,h in around['sheds']+around['outbuildings']:
     box('Hout0',x0,x1,z0,z1,0,h-.1)
     box('Kader',x0-.04,x1+.04,z0-.04,z1+.04,h-.1,h)
 for x0,x1,z0,z1,h in around['extensions']:

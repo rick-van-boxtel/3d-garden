@@ -12,16 +12,16 @@
     "pergola": 25
   },
   "herfst": {
-    "design": 47,
-    "full": 40,
+    "design": 46,
+    "full": 39,
     "young": 55,
-    "pergola": 47
+    "pergola": 46
   },
   "november": {
-    "design": 68,
-    "full": 65,
-    "young": 70,
-    "pergola": 71
+    "design": 70,
+    "full": 67,
+    "young": 72,
+    "pergola": 72
   },
   "winter": {
     "design": 77,
@@ -56,20 +56,20 @@
     },
     {
       "design": 42,
-      "full": 36,
+      "full": 35,
       "young": 51,
       "pergola": 42
     },
     {
-      "design": 62,
+      "design": 63,
       "full": 58,
-      "young": 66,
-      "pergola": 65
+      "young": 67,
+      "pergola": 66
     },
     {
-      "design": 75,
-      "full": 75,
-      "young": 75,
+      "design": 76,
+      "full": 76,
+      "young": 76,
       "pergola": 78
     }
   ],
@@ -80,9 +80,9 @@
     "pergola": 26
   },
   "autumn": {
-    "design": 43,
-    "full": 37,
-    "young": 52,
-    "pergola": 44
+    "design": 42,
+    "full": 36,
+    "young": 51,
+    "pergola": 43
   }
 }

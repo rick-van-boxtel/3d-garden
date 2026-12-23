@@ -1418,7 +1418,7 @@ function showSun(startDate=date){
       <label class="row">Graden vanaf noord <input id="bearing" type="number" inputmode="numeric" min="0" max="359" step="1" value="${bearing}"></label>
       <button id="estimateBearing">Herstel kaartrichting van ${mapBearing}°</button>
     </details>
-    <p class="sunInfo">De bladgroei is een seizoensindicatie. Nederlandse tijd · helder weer. De woning en schuttingen tellen ook in de plattegrond mee. De tuinrichting komt van de kaart (© OpenStreetMap-bijdragers), de plek van de huizen achter de tuin uit de bouwtekeningen. Hun hoogte is gemeten in foto’s, op ongeveer 25 cm nauwkeurig. Bomen buiten de tuin ontbreken.</p>
+    <p class="sunInfo">De bladgroei is een seizoensindicatie. Nederlandse tijd · helder weer. De woning en schuttingen tellen ook in de plattegrond mee. De tuinrichting komt van de kaart (© OpenStreetMap-bijdragers), de plek van de huizen eromheen uit de BAG (Kadaster). Hun hoogte komt uit metingen van 3DBAG en PDOK. Bomen buiten de tuin ontbreken.</p>
     <button class="primary" id="resetLight">Terug naar renderlicht</button>`,true))return
   solar=true
   on('seatFromSun',()=>study('zitplek'))
