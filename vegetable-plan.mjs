@@ -1,35 +1,41 @@
-// The vegetable garden on the strip along the ivy: three beds with climbers at the back,
-// two compost bins opposite the wheelie bins and a screen around the compost. Metres in
+// The vegetable garden on the strip along the ivy: three beds with a path all around, two
+// compost bins opposite the wheelie bins and a screen with a planting strip beside them.
+// The racks of the first two beds stand across the strip, on the south side of the bed.
+// The climbers then keep the hot afternoon sun off the lettuce, which a rack along the
+// path or along the ivy hardly does. The strawberries want sun, so there the rack stays
+// at the back. Metres in
 // the garden frame, x along the facade and z towards the rear. The strip itself has not
 // been measured yet, so everything follows from layout.json.
-export const bed={width:1.2,height:.29,gap:.30,start:1.15,longest:1.80}
-export const compost={size:.78,height:.90,screen:1.20}
+export const bed={width:1.2,height:.29,gap:.60,start:1.15,longest:1.20}
+export const compost={size:.75,height:.90,screen:1.20,strip:.30}
 export const rack=1.90
 
 export function vegetablePlot(L){
   // Front edge of the paving beside the gate, where the wheelie bins stand.
   const paving=L.D-1.35
   const x1=L.tx-.035,x0=x1-bed.width,aisle=x0-L.left
-  const compostRight=L.px-.185
+  const compostRight=L.px-.135-compost.strip
   const bins=[0,1].map(i=>{
     const right=compostRight-i*(compost.size+.04)
     return {x0:right-compost.size,x1:right,z0:paving-.07-compost.size,z1:paving-.07}
   })
-  const screen={x0:bins[1].x0-.06,x1:L.px-.055,z:bins[0].z0-.11,end:paving-.05}
+  const screen={x0:bins[1].x0-.06,x1:L.px-.055-compost.strip,z:bins[0].z0-.11,end:paving-.05}
+  // Soil between the screen and the path, where the blackberry has its roots.
+  const strip={x0:screen.x1,x1:L.px-.055,z0:screen.z,z1:screen.end}
   const beds=[]
   let z=bed.start
+  const length=Math.min(bed.longest,(screen.z-z)/3-bed.gap)
   for(const kind of ['bonen','tomaten','komkommers']){
-    const length=kind==='komkommers'?Math.min(bed.longest,screen.z-.13-z):bed.width
-    beds.push({kind,x0,x1,z0:z,z1:z+length})
+    beds.push({kind,across:kind!=='komkommers',x0,x1,z0:z,z1:z+length})
     z+=length+bed.gap
   }
   const pots=[.45,.87].map(x=>({x:x+L.left+.23,z:.30,r:.17}))
   const containers=[0,1,2].map(i=>({x:L.px-(i+.5)*L.tile,z:L.D-.35,width:.55,depth:.62}))
   // Room for the narrow path behind the beds and for the last bed.
-  const valid=aisle>=.7&&beds[2].z1-beds[2].z0>=.6&&bins[1].x0>L.left+.35
-  return {beds,bins,screen,pots,containers,aisle,valid,
+  const valid=aisle>=.7&&length>=.8&&bins[1].x0>L.left+.35
+  return {beds,bins,screen,strip,pots,containers,aisle,valid,
     // Obstacles for walking, as [x, x, z, z].
-    boxes:valid?[...beds.map(b=>[b.x0,b.x1,b.z0,b.z1]),[screen.x0,screen.x1,screen.z,paving],
+    boxes:valid?[...beds.map(b=>[b.x0,b.x1,b.z0,b.z1]),[screen.x0,strip.x1,screen.z,paving],
       ...pots.map(({x,z,r})=>[x-r,x+r,z-r,z+r]),
       ...containers.map(({x,z,width:w,depth:d})=>[x-w/2,x+w/2,z-d/2,z+d/2])]:[]}
 }
@@ -47,7 +53,6 @@ const years={
   biet:{size:[[4.5,0],[4.8,.10],[7.1,1],[10.4,1],[10.8,0]]},
   aardbeien:{size:[[1,.42],[3.3,.45],[5.3,.95],[10,1],[12.3,.42]],flower:[[4.6,0],[4.9,1],[5.5,1],[6,0]],
     fruit:[[5.5,0],[5.9,1],[6.8,1],[7.2,0]],ripe:[[5.7,0],[6.5,1]],gold:[[10,0],[11.6,.45]]},
-  courgette:{size:[[5.5,0],[5.55,.14],[7.2,1],[9.9,1],[10.3,0]],flower:[[6.6,0],[6.9,1],[9.3,1],[9.6,0]],fruit:[[6.8,0],[7.2,1],[9.6,1],[9.9,0]]},
   braam:{size:[[1,.12],[3.4,.12],[5.3,1],[10.9,1],[12.2,.12]],flower:[[5.7,0],[6,1],[6.7,1],[7.1,0]],
     fruit:[[6.8,0],[7.3,1],[9,1],[9.5,0]],ripe:[[7.4,0],[8.6,1]],gold:[[10.3,0],[11.6,.8]]}
 }

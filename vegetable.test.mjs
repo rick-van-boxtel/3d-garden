@@ -13,6 +13,10 @@ test('de moestuin past op de strook en niets staat in elkaar',()=>{
     assert.ok(b.x1<base.tx,'bak staat op het pad')
     assert.ok(b.x0-base.left>=.7,'te smal pad langs de hedera')
   }
+  // A path all around every bed, also between the last bed and the screen.
+  for(const [i,b] of plot.beds.entries())assert.ok((plot.beds[i+1]?.z0??plot.screen.z)-b.z1>=.599)
+  // The blackberry has soil between the screen and the path.
+  assert.ok(plot.strip.x1-plot.strip.x0>=.29&&plot.strip.x1<base.px)
   // The grey door swings open against the wall and needs a square metre.
   assert.ok(plot.beds[0].z0>=1)
   // Room to empty the compost bins and to wheel a container out.
@@ -30,7 +34,7 @@ test('gewassen volgen het jaar',()=>{
     for(const crop of crops)for(const [k,v] of Object.entries(season(crop,date)))assert.ok(v>=0&&v<=1,`${crop} ${k} ${date}`)
     for(let i=0;i<4;i++)assert.ok(head(i,date)>=0&&head(i,date)<=1)
   }
-  for(const crop of ['bonen','tomaten','komkommers','wortel','biet','courgette']){
+  for(const crop of ['bonen','tomaten','komkommers','wortel','biet']){
     assert.equal(season(crop,'2027-01-15').size,0)
     assert.equal(season(crop,'2027-08-01').size,1)
   }
@@ -60,8 +64,8 @@ test('planten staan in hun bak en klimmers blijven onder de bovenregel',()=>{
     assert.ok(leaves.length&&pictures[look(crop).picture])
     for(const o of leaves)assert.ok([...o.at,...o.along,...o.across,...o.root].every(Number.isFinite))
   }
-  for(const [i,names] of [['bonen','sla'],['tomaten','wortel','biet'],['komkommers','aardbeien','courgette']].entries())for(const name of names){
+  for(const [i,names] of [['bonen','biet','kruiden'],['tomaten','wortel','sla'],['komkommers','aardbeien']].entries())for(const name of names){
     const {x0,x1,z0,z1}=plot.beds[i]
-    for(const {root:[x,y,z]} of plants[name].leaves)assert.ok(x>x0&&x<x1&&z>z0&&z<z1&&y>=bed.height-.05&&y<=rack,`${name} ${x} ${y} ${z}`)
+    for(const {root:[x,y,z]} of plants[name].leaves.filter(o=>name!=='kruiden'||o.root[2]>1))assert.ok(x>x0&&x<x1&&z>z0&&z<z1&&y>=bed.height-.05&&y<=rack,`${name} ${x} ${y} ${z}`)
   }
 })

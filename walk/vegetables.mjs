@@ -76,19 +76,20 @@ function timberwork(plot){
     }
     for(const x of [o.x0+thick+.022,o.x1-thick-.022])for(const z of [o.z0+thick+.022,o.z1-thick-.022])post(x,z,.044,low,bed.height-.02)
     add('Grond',mound(o.x0+thick,o.x1-thick,o.z0+thick,o.z1-thick,(x,z)=>bed.height-.030+.010*bumps(x,z)))
-    // The rack stands inside the bed, on the side of the ivy.
-    const x=o.x0+.10,end=Math.min(o.z1-.06,o.z0+1.14)
-    for(const z of [o.z0+.06,end])post(x,z,.045,.05,rack)
-    plank(x-.0225,x+.0225,rack,rack+.035,o.z0+.02,end+.04)
+    // The rack stands inside the bed: across its south side, or along the side of the ivy.
+    const length=o.across?o.x1-o.x0:o.z1-o.z0,at=(u,y)=>o.across?V(o.x0+u,y,o.z1-.10):V(o.x0+.10,y,o.z0+u)
+    for(const u of [.06,length-.06])post(at(u).x,at(u).z,.045,.05,rack)
+    const a=at(.02),b=at(length-.02),w=.0225
+    plank(a.x-(o.across?0:w),b.x+(o.across?0:w),rack,rack+.035,a.z-(o.across?w:0),b.z+(o.across?w:0))
     if(o.kind==='komkommers'){
-      for(let y=.38;y<rack-.05;y+=.15)rod('Draad',V(x,y,o.z0+.08),V(x,y,end-.02),.0012,4)
-      for(let z=o.z0+.16;z<end-.03;z+=.15)rod('Draad',V(x,.34,z),V(x,rack,z),.0012,4)
+      for(let y=.38;y<rack-.05;y+=.15)rod('Draad',at(.08,y),at(length-.08,y),.0012,4)
+      for(let u=.16;u<length-.09;u+=.15)rod('Draad',at(u,.34),at(u,rack),.0012,4)
     }else{
       const canes=o.kind==='bonen'?6:3
       for(let i=0;i<canes;i++){
-        const z=canes===6?o.z0+.12+.96*i/5:o.z0+.21+.39*i
-        rod('Bamboe',V(x,.2,z),V(x,rack-.002,z),.0058,8,.0045)
-        for(let y=.42+.05*(i%3);y<rack-.1;y+=.29)rod('Bamboe',V(x,y,z),V(x,y+.008,z),.0074,8)
+        const u=canes===6?.12+(length-.24)*i/5:.21+.39*i
+        rod('Bamboe',at(u,.2),at(u,rack-.002),.0058,8,.0045)
+        for(let y=.42+.05*(i%3);y<rack-.1;y+=.29)rod('Bamboe',at(u,y),at(u,y+.008),.0074,8)
       }
     }
   }
@@ -132,9 +133,9 @@ function timberwork(plot){
     add('Grond',mound(x-r*.62,x+r*.62,z-r*.62,z+r*.62,(u,v)=>.272+.006*bumps(u,v)),
       new T.CircleGeometry(r*.92,24).rotateX(-Math.PI/2).translate(x,.268,z))
   }
-  // Wheelie bins with the handle against the fence.
+  // Wheelie bins with the handle against the fence. From the gate: green, paper, residual.
   for(const [i,{x,z,width:w,depth:d}] of plot.containers.entries()){
-    const y=.05,body=i?'Bak':'Groenbak',lid=['Groenbak','Bak','Blauwbak'][i],put=g=>g.translate(x,y,z)
+    const y=.05,body=i?'Bak':'Groenbak',lid=['Groenbak','Blauwbak','Bak'][i],put=g=>g.translate(x,y,z)
     add(body,put(loft([[.05,.72*w,.66*d,.03],[.052,.76*w,.70*d,.03],[.90,.95*w,.92*d],[.905,w,.97*d],[.955,w,.97*d],[.96,.96*w,.93*d]],{square:.30})))
     add(lid,put(loft([[.962,w*1.01,d,-.004],[.995,w*1.01,d,-.004],[1.012,w*.97,d*.95,0],[1.035,w*.80,d*.74,0],[1.04,w*.70,d*.64,0]],{square:.30})))
     // Front recess, hinge bar and wheels.
@@ -209,11 +210,10 @@ const produce={
   tomaten:{shape:()=>new T.SphereGeometry(1,14,10).scale(1,.88,1),from:'86a544',half:'d4852a',to:'c0200e',rough:.28},
   komkommers:{shape:()=>smoothPod(.019,.085),from:'4d7a30',to:'2f5a24',rough:.45},
   bonen:{shape:()=>smoothPod(.0042,.065),from:'6f9a3c',to:'5f8a34',rough:.6},
-  courgette:{shape:()=>smoothPod(.024,.095).rotateZ(1.25),from:'3f6a2c',to:'2f5522',rough:.35},
   aardbeien:{shape:()=>lathe([[0,-.017],[.006,-.013],[.012,-.002],[.0125,.006],[.007,.012],[0,.013]]),from:'c9cf8a',to:'c4161c',rough:.4},
   braam:{shape:drupes,far:()=>new T.IcosahedronGeometry(1,1),from:'a8323a',to:'1d1022',rough:.35}
 }
-const blooms={aardbeien:'fbfaf2',braam:'f6ecf0',courgette:'f2a81d'}
+const blooms={aardbeien:'fbfaf2',braam:'f6ecf0'}
 
 export function vegetables(L,root,textures,cloth){
   const plot=vegetablePlot(L),group=new T.Group(),solids=[]
@@ -257,7 +257,7 @@ export function vegetables(L,root,textures,cloth){
     paint[picture]??=foliage({maps:leafMaps(shape),roughness:.6,name:'Gewas',calm:.6,glow:.8})
     const flat={krop:.5,breed:.2}[picture]??.14
     const wave=crop==='sla'?(u,v)=>.10*Math.sin(u*9+1)*Math.abs(v)+.06*Math.sin(v*11+u*3)*u:()=>0
-    const form=broad({...shape,hull:shape.hulls[variant]},crop==='courgette'||crop==='komkommers'?.7:1,
+    const form=broad({...shape,hull:shape.hulls[variant]},crop==='komkommers'?.7:1,
       (u,v)=>flat*(crop==='sla'||crop==='biet'?1:-1)*Math.sqrt(v*v+.01)+wave(u,v),crop==='sla'?[.35,.62,.84,1]:[.5,1])
     const shades=leaves.map(o=>{
       const c=new T.Color('#'+(o.tone??tone)).multiplyScalar(1.45+.5*o.chance)

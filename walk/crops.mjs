@@ -55,13 +55,11 @@ function pair(name,first,second,more={}){
     width:.02,strong:.5,stalk:0,...more,each:both.map(({outline,...own})=>({root:[.02,0],...own}))}
 }
 const plain=half=>turned(mirror(half))
+const cucumber={outline:serrate(plain([[.40,0],[.16,.16],[.06,.52],[.30,.92],[.66,.80],[.86,1.02],[1.12,.66],[1.36,.62],[1.5,.34],[2,0]]),.15,.045),
+      root:[.40,0],veins:[[1.94,0],[.86,.94],[.86,-.94],[.28,.80],[.28,-.80],[1.34,.52],[1.34,-.52]]}
 // Two plants share one picture, so a material serves both.
 export const pictures={
-  breed:pair('Komkommer',
-    {outline:serrate(plain([[.40,0],[.16,.16],[.06,.52],[.30,.92],[.66,.80],[.86,1.02],[1.12,.66],[1.36,.62],[1.5,.34],[2,0]]),.15,.045),
-      root:[.40,0],veins:[[1.94,0],[.86,.94],[.86,-.94],[.28,.80],[.28,-.80],[1.34,.52],[1.34,-.52]]},
-    {outline:serrate(plain([[.46,0],[.10,.22],[.02,.62],[.22,1.02],[.62,.62],[.74,1.12],[1.12,1.02],[1.10,.46],[1.42,.66],[1.72,.46],[2,0]]),.13,.05),
-      root:[.46,0],veins:[[1.94,0],[.98,1.02],[.98,-1.02],[.18,.88],[.18,-.88],[1.58,.50],[1.58,-.50]]},{strong:.6}),
+  breed:pair('Komkommer',cucumber,cucumber,{strong:.6}),
   samengesteld:pair('Tomaat',
     {outline:compound(tomato,[1.42,.62,.27],lobed),veins:veinsOf(tomato,[1.42,.62])},
     {outline:compound(three,[.78,1.2,.44],[[.04,.12],[.12,.72],[.28,1],[.48,.86],[.72,.44],[.9,.12]]),veins:veinsOf(three,[.78,1.2])}),
@@ -82,7 +80,7 @@ export const pictures={
 
 const looks={
   bonen:['samengesteld',1,'467d32'],tomaten:['samengesteld',0,'3f7438'],komkommers:['breed',0,'4d7f36'],
-  courgette:['breed',1,'477a38'],aardbeien:['getand',0,'3a7033'],braam:['getand',1,'447238'],
+  aardbeien:['getand',0,'3a7033'],braam:['getand',1,'447238'],
   sla:['krop',0,'93bd4c'],biet:['krop',1,'3f6b35'],wortel:['fijn',0,'44752f'],kruiden:['fijn',1,'6f9465']
 }
 export const look=crop=>{
@@ -91,7 +89,7 @@ export const look=crop=>{
 }
 const soil=bed.height-.015
 
-export function planting({beds,screen,pots}){
+export function planting({beds,screen,strip,pots}){
   const random=seeded(1933),out={}
   for(let i=0;i<4;i++)random()
   for(const crop of Object.keys(looks))out[crop]={leaves:[],fruit:[],flowers:[],stems:[]}
@@ -114,36 +112,41 @@ export function planting({beds,screen,pots}){
     out[crop].leaves.push({root,at,along:d.map(v=>v*size),across:across.map(v=>v*size),bend:.35,tone:null,plant:0,order:0,
       onset:null,stalk:null,...more,area:size*size*1.5,chance:random()})
   }
-  const [beans,tomatoes,cucumbers]=beds,x=beds[0].x0+.10,top=rack-soil-.03
+  const [beans,tomatoes,cucumbers]=beds,top=rack-soil-.03
+  // Place in a rack: `u` along it, `w` out of it, towards the sun. A rack stands across
+  // the bed on its south side, or along the back of the bed.
+  const frame=o=>o.across?{length:o.x1-o.x0,at:(u,y,w=0)=>[o.x0+u,y,o.z1-.10+w],by:(u,y,w)=>[u,y,w]}:
+    {length:o.z1-o.z0,at:(u,y,w=0)=>[o.x0+.10+w,y,o.z0+u],by:(u,y,w)=>[w,y,u]}
   // Runner beans wind up six canes.
-  const spread=(o,n,i)=>o.z0+.12+(o.z1-o.z0-.24)*(n===1?.5:i/(n-1))
+  const row=frame(beans)
   for(let i=0;i<6;i++){
-    const z=spread(beans,6,i),stem=[]
+    const u=.12+(row.length-.24)*i/5,stem=[]
     for(let k=0;k<=60;k++){
       const t=k/60,a=t*24+i
-      stem.push([x+.013*Math.cos(a),soil+t*top,z+.013*Math.sin(a)])
+      stem.push(row.at(u+.013*Math.sin(a),soil+t*top,.013*Math.cos(a)))
     }
     out.bonen.stems.push({points:stem,r:.0032,tone:'6f8f3c'})
     for(let k=0;k<44;k++){
       const t=(k+random())/44,side=random()<.62?1:-1,far=.05+.12*random(),turn=random(-1.1,1.1)
-      const at=[side*far*.8,random(.0,.05),far*turn*.8]
-      hanging('bonen',[x,soil+t*top,z],at,[side*.8,.55+.5*random(),turn*.7],random(-.6,.6),(.058+.022*random())*(1.05-.35*t),
+      const at=row.by(far*turn*.8,random(.0,.05),side*far*.8)
+      hanging('bonen',row.at(u,soil+t*top),at,row.by(turn*.7,.55+.5*random(),side*.8),random(-.6,.6),(.058+.022*random())*(1.05-.35*t),
         {onset:t,plant:i,stalk:[at,.0014]})
-      if(k%7===3&&t>.25)out.bonen.fruit.push({root:[x+side*.05,soil+t*top,z+.05*turn],at:[0,-.09,0],size:1,onset:t,order:random(),turn:random(0,6)})
+      if(k%7===3&&t>.25)out.bonen.fruit.push({root:row.at(u+.05*turn,soil+t*top,side*.05),at:[0,-.09,0],size:1,onset:t,order:random(),turn:random(0,6)})
     }
   }
   // Tomatoes with one stem, tied to a cane.
+  const vines=frame(tomatoes)
   for(let i=0;i<3;i++){
-    const z=beds[1].z0+.21+i*.39,start=random(0,6),stem=[]
-    for(let k=0;k<=24;k++)stem.push([x+.012+.010*Math.sin(k*.9+i),soil+k/24*top*.98,z+.010*Math.cos(k*.8)])
+    const u=.21+i*.39,start=random(0,6),stem=[]
+    for(let k=0;k<=24;k++)stem.push(vines.at(u+.010*Math.cos(k*.8),soil+k/24*top*.98,.012+.010*Math.sin(k*.9+i)))
     out.tomaten.stems.push({points:stem,r:.0075,tone:'6d8a4a'})
     for(let k=0;k<27;k++){
       const t=(k+.8)/27.5,a=start+k*2.4,size=(.115+.03*random())*(1-.45*t*t)
-      leaf('tomaten',[x,soil+t*top,z],[.012*Math.cos(a),0,.012*Math.sin(a)],a+random(-.2,.2),.45-.40*random(),size,
+      leaf('tomaten',vines.at(u,soil+t*top),[.012*Math.cos(a),0,.012*Math.sin(a)],a+random(-.2,.2),.45-.40*random(),size,
         {bend:random(.3,.5),roll:random(-.3,.3),onset:t,plant:i,wide:1.1})
     }
     for(let k=0;k<5;k++){
-      const t=.20+.155*k,a=start+k*2.1,root=[x,soil+t*top,z]
+      const t=.20+.155*k,a=start+k*2.1,root=vines.at(u,soil+t*top)
       const knot=[.075*Math.cos(a),-.02,.075*Math.sin(a)]
       for(let j=0;j<6;j++)out.tomaten.fruit.push({root,at:[knot[0]+.027*(j%2?1:-1)*Math.sin(a)+.006*j*Math.cos(a),knot[1]-.024*j,knot[2]-.027*(j%2?1:-1)*Math.cos(a)+.006*j*Math.sin(a)],
         size:.029-.0016*j,onset:t,order:Math.min(1,.17*k+.05*j),turn:random(0,6)})
@@ -151,31 +154,33 @@ export function planting({beds,screen,pots}){
     }
   }
   // Cucumbers on wire, with large rough leaves.
-  const wide=Math.min(1.2,cucumbers.z1-cucumbers.z0-.2)
+  const net=frame(cucumbers),wide=net.length-.16
   for(let i=0;i<3;i++){
-    const z=cucumbers.z0+wide*(.17+.33*i),stem=[],bow=random(-.08,.08)
-    const way=t=>[x+.008,soil+t*top,z+bow*Math.sin(t*5)+.035*Math.sin(t*13+i)]
+    const u=.08+wide*(.17+.33*i),stem=[],bow=random(-.08,.08)
+    const way=t=>net.at(u+bow*Math.sin(t*5)+.035*Math.sin(t*13+i),soil+t*top,.008)
     for(let k=0;k<=24;k++)stem.push(way(k/24))
     out.komkommers.stems.push({points:stem,r:.005,tone:'74923f'})
     for(let k=0;k<46;k++){
       const t=(k+random())/46,side=random()<.66?1:-1,turn=(k%2?1:-1)*random(.4,1.3),far=.09+.08*random()
-      const at=[side*far*.7,.03+.04*random(),far*turn]
-      hanging('komkommers',way(t),at,[side*.8,.7+.4*random(),turn*.4],random(-.4,.4),(.070+.026*random())*(1.05-.4*t),{onset:t,plant:i,stalk:[at,.0024]})
-      if(k%8===2&&t>.18&&t<.9)out.komkommers.fruit.push({root:way(t),at:[side*.045,-.12,.03*turn],size:.8+.4*random(),onset:t,order:random(),turn:random(0,6)})
+      const at=net.by(far*turn*.8,.03+.04*random(),side*far*.7)
+      hanging('komkommers',way(t),at,net.by(turn*.4,.7+.4*random(),side*.8),random(-.4,.4),(.070+.026*random())*(1.05-.4*t),{onset:t,plant:i,stalk:[at,.0024]})
+      if(k%8===2&&t>.18&&t<.9)out.komkommers.fruit.push({root:way(t),at:net.by(.03*turn,-.12,side*.045),size:.8+.4*random(),onset:t,order:random(),turn:random(0,6)})
     }
   }
-  // Low crops along the path, in rows from front to back.
-  const front=o=>o.x0+.30
-  function rows(o,z0,z1,nz,nx,each){
+  // Low crops in what the rack leaves free, the first on the side of the ivy.
+  const free=o=>o.across?[o.x0+.05,o.x1-.05,o.z0+.05,o.z1-.27]:[o.x0+.30,o.x1-.05,o.z0+.05,o.z1-.05]
+  const halves=o=>{
+    const [a,b,c,d]=free(o),m=(a+b)/2
+    return [[a,m-.02,c,d],[m+.02,b,c,d]]
+  }
+  function rows([a,b,c,d],nx,nz,each){
     let i=0
-    for(let k=0;k<nz;k++)for(let j=0;j<nx;j++){
-      const a=front(o),b=o.x1-.05
-      each([a+(b-a)*(j+.5)/nx+random(-.012,.012),soil,z0+(z1-z0)*(k+.5)/nz+random(-.012,.012)],i++)
-    }
+    for(let k=0;k<nz;k++)for(let j=0;j<nx;j++)
+      each([a+(b-a)*(j+.5)/nx+random(-.012,.012),soil,c+(d-c)*(k+.5)/nz+random(-.012,.012)],i++)
   }
-  const [half,middle]=[beans,tomatoes].map(o=>(o.z0+o.z1)/2)
+  const [chard,spices]=halves(beans),[roots,heads]=halves(tomatoes)
   const red=['8ab548','55272b','9cc05e','6f9440']
-  rows(beans,half,beans.z1-.05,2,3,(root,i)=>{
+  rows(heads,2,3,(root,i)=>{
     for(let k=0;k<26;k++){
       const t=k/25,a=k*2.4+i,tone=red[i%4]
       leaf('sla',root,[.012*Math.cos(a),.004+.02*t,.012*Math.sin(a)],a,.16+1.15*t,(.092-.040*t)*random(.9,1.1),
@@ -190,8 +195,8 @@ export function planting({beds,screen,pots}){
         {bend:.25,roll:random(-.7,.7),plant:i,order:random(0,.6),tone})
     }
   }
-  rows(beans,beans.z0+.05,half,3,4,(root,i)=>bush('kruiden',root,i,34,.075+.02*(i%3),herbs[i%5]))
-  rows(tomatoes,middle,tomatoes.z1-.05,3,4,(root,i)=>{
+  rows(spices,3,4,(root,i)=>bush('kruiden',root,i,34,.075+.02*(i%3),herbs[i%5]))
+  rows(chard,3,4,(root,i)=>{
     for(let k=0;k<10;k++){
       const a=k*2.4+i,t=k/9,lift=.75+.55*t,reach=.055+.03*random()
       const at=[reach*Math.cos(a)*(1.15-t*.8),reach*(.5+t),reach*Math.sin(a)*(1.15-t*.8)]
@@ -199,17 +204,13 @@ export function planting({beds,screen,pots}){
         tone:k%3?null:'4f6236'})
     }
   })
-  const rowsOf=5
-  for(let j=0;j<rowsOf;j++)for(let k=0;k<11;k++){
-    const root=[front(tomatoes)+.06+j*(bed.width-.42)/(rowsOf-1),soil,tomatoes.z0+.06+k*(middle-tomatoes.z0-.09)/10.5+random(-.012,.012)],i=j*11+k
+  rows(roots,4,12,(root,i)=>{
     for(let n=0;n<7;n++){
       const a=n*2.4+i*1.7
       leaf('wortel',root,[.004*Math.cos(a),0,.004*Math.sin(a)],a,1.32-.075*n+random(-.1,.1),random(.085,.125),{bend:.42,roll:random(-.4,.4),plant:i,order:n/9})
     }
-  }
-  // Strawberries in front of the cucumbers, courgettes at the end near the compost.
-  const long=cucumbers.z1-cucumbers.z0,split=cucumbers.z0+(long>1.3?long-.62:long)
-  rows(cucumbers,cucumbers.z0+.04,split,Math.max(2,Math.round((split-cucumbers.z0)/.29)),3,(root,i)=>{
+  })
+  rows(free(cucumbers),3,Math.max(2,Math.round((cucumbers.z1-cucumbers.z0)/.31)),(root,i)=>{
     for(let k=0;k<21;k++){
       const a=k*2.4+i,t=k/20,far=.115*(1-.72*t)+.015,high=.075+.085*t+.02*random()
       const at=[far*Math.cos(a),high,far*Math.sin(a)]
@@ -222,34 +223,23 @@ export function planting({beds,screen,pots}){
       }
     }
   })
-  if(long>1.3)for(let i=0;i<2;i++){
-    const root=[cucumbers.x0+.32+.58*i,soil,split+.30]
-    for(let k=0;k<13;k++){
-      const a=k*2.4+i*1.3,t=k/12,far=.19*(1-.62*t)+.02,high=.15+.17*t+.03*random(),at=[far*Math.cos(a),high,far*Math.sin(a)]
-      leaf('courgette',root,at,a,.10+.25*t,.098*random(.85,1.12)*(1-.22*t),{bend:.25,roll:random(-.2,.2),plant:i,order:1-t,stalk:[at,.0065,'8aa35a']})
-    }
-    for(let k=0;k<4;k++){
-      const a=k*1.7+i+.5
-      out.courgette.fruit.push({root,at:[.09*Math.cos(a),.055,.09*Math.sin(a)],size:.7+.35*random(),order:random(),turn:a,plant:i})
-      out.courgette.flowers.push({root,at:[.13*Math.cos(a+.5),.15,.13*Math.sin(a+.5)],size:.05,order:random(),turn:a,plant:i})
-    }
-  }
   for(const [i,{x:px,z:pz}] of pots.entries())bush('kruiden',[px,.29,pz],20+i,56,.10,['8d9f96','5f9048'][i])
-  // Thornless blackberry along the screen, on the side of the beds and of the path.
-  const ground=.02,high=1.16
-  for(const [from,to,face] of [[[screen.x0+.05,screen.z-.035],[screen.x1,screen.z-.035],[0,0,-1]],[[screen.x1+.035,screen.z],[screen.x1+.035,screen.end-.05],[1,0,0]]]){
+  // One thornless blackberry in the strip beside the path. Its canes fan out over that
+  // side of the screen and are led around the corner along the side of the beds.
+  const ground=.02,high=1.16,stool=[(strip.x0+strip.x1)/2,ground,(strip.z0+strip.z1)/2]
+  const cane=points=>{
+    const stem=[]
+    for(let k=0;k<points.length-1;k++)for(let n=0;n<6;n++)stem.push(points[k].map((v,q)=>v+(points[k+1][q]-v)*n/6+.006*Math.sin(k*3+n*2+q)))
+    out.braam.stems.push({points:[...stem,points.at(-1)],r:.0045,tone:'6b4a3a',woody:true})
+  }
+  const wall=screen.x1+.03,near=screen.z-.045
+  for(const [z,y] of [[screen.z+.06,.95],[screen.z+.24,1.12],[stool[2],1.15],[screen.end-.24,1.12],[screen.end-.06,.95]])
+    cane([stool,[(stool[0]+wall)/2,.30,stool[2]+(z-stool[2])*.3],[wall,.62*y,stool[2]+(z-stool[2])*.75],[wall,y,z]])
+  for(const y of [.45,.75,1.05])cane([stool,[wall+.05,y*.7,screen.z+.15],[wall,y-.04,screen.z-.02],[screen.x1-.10,y,near],[screen.x1-.7,y+.05,near],[screen.x0+.35,y+.08,near]])
+  for(const [from,to,face] of [[[screen.x0+.30,screen.z-.035],[screen.x1,screen.z-.035],[0,0,-1]],[[screen.x1+.02,screen.z],[screen.x1+.02,screen.end-.03],[1,0,0]]]){
     const length=Math.hypot(to[0]-from[0],to[1]-from[1]),spot=(u,h,off=0)=>[from[0]+(to[0]-from[0])*u+face[0]*off,ground+h,from[1]+(to[1]-from[1])*u+face[2]*off]
-    const canes=Math.max(2,Math.round(length/.32))
-    for(let i=0;i<canes;i++){
-      const u=(i+.5)/canes,lean=random(-.28,.28),stem=[]
-      for(let k=0;k<=14;k++){
-        const t=k/14
-        stem.push(spot(Math.min(1,Math.max(0,u+lean*t*t)),high*Math.sin(t*1.45)*1.0,.012+.015*Math.sin(k)))
-      }
-      out.braam.stems.push({points:stem,r:.0045,tone:'6b4a3a',woody:true})
-    }
-    for(let i=0;i<length*430;i++){
-      const h=.16+(high-.12)*random()**.8,u=random(),off=.03+.09*random()
+    for(let i=0;i<length*(face[0]?430:260);i++){
+      const h=(face[0]?.16:.34)+(high-(face[0]?.12:.32))*random()**.8,u=random(),off=.03+.09*random()
       const [ox,,oz]=face,turn=random(-.8,.8)
       hanging('braam',spot(u,h,.012),[ox*off,.0,oz*off],[ox+turn*oz,.35+.6*random(),oz+turn*ox],random(-.7,.7),.034+.018*random(),
         {order:random(0,.95),plant:i,stalk:i%4?null:[[ox*off,0,oz*off],.0010,'4c6634']})
