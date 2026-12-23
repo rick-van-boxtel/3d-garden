@@ -11,7 +11,7 @@ import {fitModel,layout} from './measurements.mjs'
 
 test('Een gedeelde wandeling opent alleen met geldige scenario’s en kalenderdagen',()=>{
   const read=q=>conditions(new URLSearchParams(q),'2026-06-21')
-  assert.deepEqual(read('datum=2028-02-29&weer=bewolkt&blad=vol'),{date:'2028-02-29',weather:'bewolkt',cover:'vol'})
+  assert.deepEqual(read('datum=2028-02-29&weer=bewolkt&blad=vol'),{date:'2028-02-29',weather:'bewolkt',cover:'vol',shade:null,position:'dicht',year:null})
   for(const date of ['2026-02-29','2050-06-01','gisteren','']){
     assert.deepEqual(read('datum='+date+'&weer=constructor&blad=__proto__'),read(''))
   }

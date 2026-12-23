@@ -4,10 +4,11 @@ import * as house from './house-plan.mjs'
 export const ground=.05, eye=1.61
 const margin=.21,cell=.12
 // `proposed` holds for both structures, or is given per structure: {pergola,shelter}.
-export function route(L,plan,sets,proposed){
+// `extra` holds the boxes of temporary things in the way, such as the foot of a parasol.
+export function route(L,plan,sets,proposed,extra=[]){
   const {pergola:front,shelter:corner}=typeof proposed==='object'?proposed:{pergola:proposed,shelter:proposed}
   const {pergola:p,shelter:s}=plan,{dining:d,lounge:b}=sets
-  const boxes=[]
+  const boxes=[...extra]
   const box=(x,z,w,l)=>boxes.push([x-w/2,x+w/2,z-l/2,z+l/2])
   if(front&&p.valid){
     for(const [x,z] of p.posts)box(x,z,.12,.12)

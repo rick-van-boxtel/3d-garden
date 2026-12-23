@@ -65,7 +65,7 @@ function flat(geometry,matrix){
 }
 
 // pass(share) is awaited between meshes, so a loading screen can keep moving.
-export async function shadows(renderer,sun,{fixed,moving,layer},pass=()=>{}){
+export async function shadows(renderer,sun,{fixed,moving,layers},pass=()=>{}){
   const scene=new T.Scene(),light=new T.DirectionalLight()
   light.castShadow=true
   light.shadow=sun.shadow
@@ -106,7 +106,7 @@ export async function shadows(renderer,sun,{fixed,moving,layer},pass=()=>{}){
   const known=new Set()
   function sync(){
     // Furniture is built when its phase is first shown.
-    for(const o of layer.children){
+    for(const o of layers.flatMap(layer=>layer.children)){
       if(known.has(o))continue
       known.add(o)
       if(!o.isMesh||!o.castShadow||flat(o.geometry,o.matrixWorld))continue
