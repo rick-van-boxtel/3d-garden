@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {daylight,direction,timeText} from './solar.mjs'
 import {readFileSync} from 'node:fs'
 import {surroundings} from './sun-shadows.mjs'
-import {Box3} from 'three'
+import {Box3,Raycaster,Vector3} from 'three'
 
 test('Zonnewendes in Brabant, lokale tijd en daglengte',()=>{
   const june=daylight('2026-06-21'), dec=daylight('2026-12-21')
@@ -32,13 +32,35 @@ test('Schaduw van de achterschutting op de referentiemiddag',()=>{
   assert.ok(direction({azimuth:90,altitude:30},180)[0]>0)
   assert.ok(direction({azimuth:180,altitude:30},0)[2]<0)
 })
-test('Omgeving werpt alleen schaduw en de berging beweegt mee met de erfgrens',()=>{
+test('Omgeving werpt alleen schaduw en het tuinhuis achter blijft buiten de tuin',()=>{
   const base=JSON.parse(readFileSync('layout.json'))
   const {group,moveFence}=surroundings(base)
   assert.ok(group.children.every(o=>o.castShadow&&!o.material.depthWrite&&!o.material.colorWrite))
   const bounds=o=>new Box3().setFromObject(o)
-  assert.ok(Math.abs(bounds(group.children[0]).min.x-base.W)<.001)
-  const shed=group.children[1],z=bounds(shed).min.z
-  moveFence(base.D+1)
-  assert.ok(Math.abs(bounds(shed).min.z-z-1)<.001)
+  const shed=group.children[0],z=bounds(shed).min.z
+  assert.ok(Math.abs(bounds(group.children[1]).min.x-base.W)<.001)
+  moveFence(base.D)
+  assert.ok(Math.abs(bounds(shed).min.z-z)<.001)
+  moveFence(z+1)
+  assert.ok(Math.abs(bounds(shed).min.z-z-1.1)<.001)
+})
+test('Huizen achter de tuin volgen de tekening: kopgevel links, dakvlak ernaast',()=>{
+  const base=JSON.parse(readFileSync('layout.json'))
+  const {group}=surroundings(base)
+  group.updateMatrixWorld(true)
+  const ray=new Raycaster(),down=new Vector3(0,-1,0)
+  const height=(x,z)=>{
+    ray.set(new Vector3(x,50,z),down)
+    return ray.intersectObjects(group.children)[0]?.point.y??0
+  }
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<.03,`${a} != ${b}`)
+  // The corner house points its gable at the garden, its neighbour the eaves.
+  near(height(7.955,20),10.3)
+  near(height(14,20.3),5.82)
+  near(height(14,26.04),10.3)
+  near(height(30,26.04),10.3)
+  // Open sky between the pairs, above flat garages only.
+  near(height(20,22),3.31)
+  assert.equal(height(20,28),0)
+  near(height(3,19),3.31)
 })

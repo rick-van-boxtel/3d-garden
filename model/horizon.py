@@ -60,33 +60,84 @@ link(sky.outputs[0],mix.inputs[1])
 link(ramp.outputs[0],mix.inputs[0])
 link(mix.outputs[0],nodes['Background'].inputs[0])
 
-# Silhouettes beyond the rear fence, inferred from the sight lines in the photos.
-box('Staal',1.8,8.6,10.4,13.4,0,2.40)
-box('Metaal',1.73,8.67,10.35,13.45,2.40,2.48)
-rod('Metaal',(3.1,10.9,2.45),(3.1,10.9,2.68),.054)
-rod('Metaal',(3.1,10.9,2.65),(3.1,10.9,2.71),.09)
-# Positions follow the building outlines in OpenStreetMap, as in sun-shadows.mjs.
-for x0,x1,z1 in [(1.33,4.88,24.7),(4.88,17,20.6),(17,24.11,24.7),(29.93,39.45,20.6)]:
-    box('Rood',x0,x1,18.2,z1,0,3.31)
-for x0,x1 in [(4.88,10.64),(10.64,17),(24.11,29.93),(29.93,36.27)]:
-    x,z,span=(x0+x1)/2,20.6,(x1-x0)/2
-    # Street-facing bricks look towards the garden.
-    for j in range(94):
+# Buildings around the garden. Footprints, heights and sources: surroundings.json.
+around=json.loads((root/'surroundings.json').read_text())
+eave,top=around['eave'],around['ridge']
+x0,x1,z0,z1,h=around['gardenHouse']
+box('Staal',x0+.08,x1-.33,z0+.05,z1-.05,0,h-.36)
+box('Staal',x0,x1,z0,z1,h-.36,h)
+rod('Metaal',(3.1,z0+1.2,h-.03),(3.1,z0+1.2,h+.2),.054)
+rod('Metaal',(3.1,z0+1.2,h+.17),(3.1,z0+1.2,h+.23),.09)
+x0,x1,z0,z1,h=around['canopy']
+box('Kader',x0,x1,z0,z1,h-.37,h)
+for x in (x0,x1-.16):box('Kader',x,x+.16,z0+.02,z0+.18,0,h-.37)
+for x0,x1,z0,z1,h in around['sheds']:
+    box('Hout0',x0,x1,z0,z1,0,h-.1)
+    box('Kader',x0-.04,x1+.04,z0-.04,z1+.04,h-.1,h)
+for x0,x1,z0,z1,h in around['extensions']:
+    box('Rood',x0,x1,z0,z1,0,h-.05)
+    box('Metaal',x0-.02,x1+.02,z0-.02,z1+.02,h-.05,h)
+
+def bricks(a,b,z,low,high,edge=lambda h:0):
+    """Courses on a wall that faces the garden, narrowing with the gable."""
+    for j in range(int(low/.062),int(high/.062)):
         h=.062*j
-        a=x-span+.11*(j%2)
-        while a<x+span-.10:
-            box(pick(red),a,a+.212,z-.024,z+.023,h,h+.055)
-            a+=.22
-    box('Rood',x-span,x+span,z+.02,z+10.8,0,5.8)
-    geo('Rood',[point(a,z,h) for a,h in [(x-span,5.8),(x+span,5.8),(x,9.7)]],[(0,2,1)],uv=False)
-    for dx in [-1,1]:
-        a=x+dx*(span+.24)
-        geo('Pan',[point(t,u,h) for t,h in [(x,9.87),(a,5.76)] for u in [z-.28,z+11]],[(0,1,3,2)],uv=False)
-        rod('Kader',(x,z-.28,9.83),(a,z-.28,5.72),.081)
-        box('Kader',x+dx*1.35-.62,x+dx*1.35+.62,z-.08,z,3.72,5.30)
-        box('Glas',x+dx*1.35-.56,x+dx*1.35+.56,z-.10,z-.08,3.79,5.23)
-    box('Kader',x-.32,x+.32,z-.07,z,6.49,8.10)
-    box('Glas',x-.26,x+.26,z-.08,z-.07,6.55,8.04)
+        x,end=a+edge(h)+.11*(j%2),b-edge(h+.055)
+        while x<end-.1:
+            box(pick(red),x,min(end,x+.212),z-.024,z+.023,h,h+.055)
+            x+=.22
+def sidebricks(x,z0,z1,low,high,edge=lambda h:0):
+    """The same courses on a gable facing the left side of the plot."""
+    for j in range(int(low/.062),int(high/.062)):
+        h=.062*j
+        z,end=z0+edge(h)+.11*(j%2),z1-edge(h+.055)
+        while z<end-.1:
+            box(pick(red),x-.024,x+.023,z,min(end,z+.212),h,h+.055)
+            z+=.22
+def upstairs(x,z):
+    box('Kader',x-.80,x+.80,z-.08,z,3.80,5.42)
+    box('Glas',x-.74,x-.04,z-.10,z-.08,3.87,5.35)
+    box('Glas',x+.04,x+.74,z-.10,z-.08,3.87,5.35)
+def tiles(outer,ridge,low,high,along):
+    """Overlapping courses with a small step, from the eaves up to the ridge."""
+    n=22
+    for k in range(n):
+        t,u=k/n,(k+1)/n+.012
+        a,b=outer+(ridge-outer)*t,outer+(ridge-outer)*min(1,u)
+        h0,h1=eave+(top-eave)*t+.035,eave+(top-eave)*min(1,u)
+        corners=[(p,q,h) for p in along for q,h in ((a,h0),(b,h1))]
+        geo('Pan',[point(*((q,p,h) if low else (p,q,h))) for p,q,h in corners],[(0,1,3,2)],uv=False)
+for house in around['houses']:
+    x0,x1,z0,z1=house['walls']
+    a0,a1,c0,c1=house['roof']
+    box('Rood',x0,x1,z0+.02,z1,0,eave)
+    if house['ridge']=='z':
+        x=(a0+a1)/2
+        slope=(top-eave)/((a1-a0)/2)
+        edge=lambda h:max(0,(h-eave)/slope-(x0-a0)+.1)
+        geo('Rood',[point(a,z,h) for z in (z0+.02,z1) for a,h in [(a0+.1,eave),(a1-.1,eave),(x,top-.1)]],[(0,2,1),(3,4,5)],uv=False)
+        bricks(x0,x1,z0,2.9,top-.35,edge)
+        for side in (a0,a1):
+            tiles(side,x,True,top,(c0,c1))
+            rod('Kader',(x,c0,top-.09),(side,c0,eave-.09),.085)
+            rod('Metaal',(side,c0,eave-.03),(side,c1,eave-.03),.06)
+        for dx in (-1.35,1.35):upstairs(x+dx,z0)
+        box('Kader',x-.36,x+.36,z0-.07,z0,6.3,8.4)
+        box('Glas',x-.30,x+.30,z0-.08,z0-.07,6.36,8.34)
+    else:
+        z=(c0+c1)/2
+        slope=(top-eave)/((c1-c0)/2)
+        edge=lambda h:max(0,(h-eave)/slope-(z0-c0)+.1)
+        geo('Rood',[point(x,b,h) for x in (x0,a1-.35) for b,h in [(c0+.1,eave),(c1-.1,eave),(z,top-.1)]],[(0,2,1),(3,4,5)],uv=False)
+        bricks(x0,x1,z0,2.9,eave)
+        for side in (c0,c1):tiles(side,z,False,top,(a0,a1))
+        rod('Metaal',(max(a0,x0),c0,eave-.03),(a1,c0,eave-.03),.06)
+        # The free gable of a pair shows from the left side of the garden.
+        if a0<x0 and x0-a0<1:
+            sidebricks(x0,z0,z1,2.9,top-.35,edge)
+            for side in (c0,c1):rod('Kader',(a0,z,top-.09),(a0,side,eave-.09),.085)
+        for i in range(max(1,round((x1-x0)/5.8))):
+            for dx in (1.55,4.2):upstairs(x0+5.9*i+dx,z0)
 flush()
 # Continuation of the row to the right of the property.
 masonry(W,W+12,0,5.75,rear,red)

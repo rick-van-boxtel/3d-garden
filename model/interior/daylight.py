@@ -118,17 +118,22 @@ box('paving',2.135,3.335,3.08,8.35,.015,.05)
 box('fence',9.515,9.595,0,8.44,0,1.95)
 box('fence',-.23,9.515,8.39,8.47,0,1.95)
 box('grass',-.25,-.16,0,8.39,0,1.15)
-box('steel',1.73,8.67,10.35,13.45,0,2.48)
-for x0,x1,z1 in [(1.33,4.88,24.7),(4.88,17,20.6),(17,24.11,24.7),(29.93,39.45,20.6)]:
-    box('brick',x0,x1,18.2,z1,0,3.31)
-box('fence',11.66,18.24,5.51,8.09,0,2.48)
-for x0,x1 in [(4.88,10.64),(10.64,17),(24.11,29.93),(29.93,36.27)]:
-    x,z,w=(x0+x1)/2,20.6,(x1-x0)/2
-    box('brick',x-w,x+w,z,z+10.8,0,5.8)
-    polygon('brick',(x-w,z,5.8),(x+w,z,5.8),(x,z,9.87))
-    for side in (-1,1):
-        a=x+side*w
-        polygon('steel',(a,z,5.8),(x,z,9.87),(x,z+10.8,9.87),(a,z+10.8,5.8))
+around=json.loads((here.parents[1]/'surroundings.json').read_text())
+eave,top=around['eave'],around['ridge']
+x0,x1,z0,z1,h=around['gardenHouse'];box('steel',x0,x1,z0,z1,0,h)
+x0,x1,z0,z1,h=around['canopy'];box('paving',x0,x1,z0,z1,0,h)
+for x0,x1,z0,z1,h in around['sheds']:box('fence',x0,x1,z0,z1,0,h)
+for x0,x1,z0,z1,h in around['extensions']:box('brick',x0,x1,z0,z1,0,h)
+for house in around['houses']:
+    box('brick',*house['walls'],0,eave)
+    a0,a1,c0,c1=house['roof']
+    x,z=(a0+a1)/2,(c0+c1)/2
+    if house['ridge']=='z':
+        for c in (c0,c1):polygon('brick',(a0,c,eave),(a1,c,eave),(x,c,top))
+        for a in (a0,a1):polygon('steel',(a,c0,eave),(x,c0,top),(x,c1,top),(a,c1,eave))
+    else:
+        for a in (a0,a1):polygon('brick',(a,c0,eave),(a,c1,eave),(a,z,top))
+        for c in (c0,c1):polygon('steel',(a0,c,eave),(a0,z,top),(a1,z,top),(a1,c,eave))
 # Map the same horizontal plane every 30 cm, omitting occupied cells.
 occupied=[(8.30,9.34,5.75,8),(3.935,4.37,1.68,4.47),(9.08,9.18,1.85,3.43),
           (4.56,6.50,.94,1.32),(4.56,5.06,1.32,3.57),(6.61,7.33,4.16,4.34),

@@ -36,7 +36,7 @@ const summary=({id,name,date})=>`<article class="dated ${id}">
  <div class="number"><strong>${retained(id,1)}%</strong> daglicht over op de bank</div>
  <p>Op de lange kant van de bank gaat de lichtsterkte bij bewolking van circa <b>${rounded(lux.nu.lux[1])} naar ${rounded(lux[id].design.lux[1])} lux</b> bij 10.000 lux buiten.</p>
  <div class="number amber"><strong>${100-beam[id].design}%</strong> directe zon tegengehouden</div>
- <p>Over de hele dag valt er bij helder weer circa <b>${beam[id].design}%</b> van de huidige directe zon door de achterpui. De zon staat om 13.00 uur ongeveer ${Math.round(daylight('2026-'+date).position(780).altitude)}° boven de horizon.</p>
+ <p>Over de hele dag valt er bij helder weer circa <b>${beam[id].design}%</b> van de huidige directe zon door de achterpui. De zon staat om 13.00 uur ongeveer ${Math.round(daylight('2026-'+date).position(780).altitude)}° boven de horizon.${id==='winter'?' Hij komt dan net langs de nok van de huizen achter de tuin.':''}</p>
  <p class="muted">Beide cijfers vergelijken de pergola en overkapping met de huidige tuin op dezelfde dag. Ze meten verschillende soorten licht.</p>
 </article>`
 function map(side,title){
