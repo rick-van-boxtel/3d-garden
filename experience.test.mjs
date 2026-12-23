@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {BufferAttribute,BufferGeometry,Mesh,Group,MeshStandardMaterial} from 'three'
 import {conditions,skies} from './walk/conditions.mjs'
-import {gardenColors,leafAttributes,seasonalTint} from './walk/foliage.mjs'
+import {gardenColors,seasonalTint} from './walk/foliage.mjs'
+import {place,shapes} from './walk/leaf-maps.mjs'
 import {boards} from './walk/fence.mjs'
-import {grapeOutline,stage} from './vines.mjs'
+import {stage} from './vines.mjs'
 import {skylight} from './walk/house-plan.mjs'
 import {fitModel,layout} from './measurements.mjs'
 
@@ -26,19 +27,12 @@ test('Een dichtere druif dempt meer hemellicht in de zomer, na de snoei zijn de 
   assert.ok(seasonalTint('2026-05-10').fresh>.7)
   assert.ok(seasonalTint('2026-10-24').gold>seasonalTint('2026-09-24').gold)
 })
-test('De bladnerf loopt naar de punt en de bladkleur blijft per blad gelijk bij seizoenswissels',()=>{
-  const n=grapeOutline.length+1,g=new BufferGeometry()
-  g.setAttribute('position',new BufferAttribute(new Float32Array(n*6),3))
-  g.setDrawRange(0,12)
-  leafAttributes(g)
-  const {uv,ripeness}=g.attributes
-  assert.ok(uv.getX(7)>.98&&uv.getY(7)===.5)
-  assert.equal(uv.getX(7),uv.getX(n+7))
-  assert.equal(ripeness.getX(0),ripeness.getX(n-1))
-  assert.notEqual(ripeness.getX(0),ripeness.getX(n))
-  assert.equal(g.drawRange.count,12)
+test('De bladnerf loopt naar de punt en gazon en haag kleuren met het seizoen heen en weer',()=>{
+  const {outline,veins}=shapes.grape,[u]=veins[0],tip=Math.max(...outline.map(p=>p[0]))
+  assert.ok(Math.abs(u-tip)<.12)
+  assert.ok(place(shapes.grape,tip,0).every(v=>v>0&&v<1))
   const m=new MeshStandardMaterial(),original=m.color.clone()
-  const color=gardenColors(new Group(),m)
+  const color=gardenColors(new Group(),[m])
   color('2026-01-21')
   assert.ok(!m.color.equals(original))
   color('2026-07-21')

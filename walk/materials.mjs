@@ -48,6 +48,8 @@ export async function surfaces(root,windows=[]){
     if(m.name==='Gras'){
       m.bumpMap=m.map
       m.bumpScale=.009
+      // The soil between the blades of lawn.mjs is darker than their tips.
+      m.color.multiplyScalar(.7)
       m.roughness=1
     }
     if(m.name==='Metaal')m.metalness=.28
@@ -150,43 +152,4 @@ export function skyDome(clouds,sun){
   sky.frustumCulled=false
   sky.renderOrder=-2
   return sky
-}
-
-// Clumps of tapered blades, shaded towards the roots. Keep the existing grass
-// under them. Split the new layer at the paving so toggling never regenerates it.
-export function grass(L,shelter){
-  let seed=275
-  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
-  const data=[{p:[],c:[]},{p:[],c:[]}]
-  const area=(L.gx1-L.gx)*(L.gz1-L.gz)
-  for(let i=0;i<Math.min(26000,area*690);i++){
-    const x=L.gx+rand()*(L.gx1-L.gx),z=L.gz+rand()*(L.gz1-L.gz)
-    const hidden=shelter.cutouts.some(([a,b,c,d])=>x>a-.035&&x<b+.035&&z>c-.035&&z<d+.035)
-    const {p,c}=data[+hidden]
-    const patch=.84+.14*Math.sin(x*5+.6*z)*Math.cos(3*z)+.08*Math.sin(z*12+x)
-    for(let j=0;j<4;j++){
-      const a=rand()*6.283,bx=x+.028*(rand()-.5),bz=z+.028*(rand()-.5)
-      const dx=.0035*Math.sin(a),dz=.0035*Math.cos(a)
-      const h=(.016+.034*rand())*patch
-      const tone=(.65+rand()*.7)*patch
-      p.push(bx+dx,.044,bz+dz,bx-dx,.044,bz-dz,bx+dz*4+.006,.046+h,bz-dx*4)
-      c.push(.039*tone,.074*tone,.012,.048*tone,.091*tone,.011,.21*tone,.33*tone,.046)
-    }
-  }
-  const m=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
-  const meshes=data.map(({p,c})=>{
-    const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(p,3))
-    g.setAttribute('color',new T.Float32BufferAttribute(c,3))
-    const normals=new Float32Array(p.length)
-    for(let i=1;i<p.length;i+=3)normals[i]=1
-    g.setAttribute('normal',new T.BufferAttribute(normals,3))
-    const mesh=new T.Mesh(g,m)
-    mesh.receiveShadow=true
-    return mesh
-  })
-  return {meshes,display:(design,xr)=>{
-    meshes[0].visible=!xr
-    meshes[1].visible=!design&&!xr
-  }}
 }

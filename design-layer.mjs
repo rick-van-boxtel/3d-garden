@@ -321,7 +321,7 @@ function trainedVine(pergola,materials,species){
   function batch(items,tones,hanging=false){
     const geometry=new T.BufferGeometry(),indices=[],vertices=[],rgb=[]
     const ranks=[],ends=[0],parts=[]
-    for(const [tone,rank,points] of items.sort((a,b)=>a[1]-b[1])){
+    for(const [tone,rank,points,frame] of items.sort((a,b)=>a[1]-b[1])){
       const start=vertices.length/3,n=points.length-1
       for(const [x,z,y] of points){
         vertices.push(x,y,z)
@@ -332,7 +332,7 @@ function trainedVine(pergola,materials,species){
       // Clusters hang from the wood above them, which grew the year before.
       const [x,z,y]=points[0]
       parts.push({rank,onset:onset(pergola,hanging?[x,Math.min(z,pergola.depth-.11),pergola.height+.095]:points[0],species),roof:y>pergola.height-.1,
-        from:indices.length-3*n,to:indices.length})
+        from:indices.length-3*n,to:indices.length,...frame&&{frame,color:tones[tone]}})
       if(ranks.at(-1)!==rank)ranks.push(rank)
       ends[ranks.length]=indices.length
     }

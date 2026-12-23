@@ -6,7 +6,7 @@ import {design} from './design.mjs'
 import {designLayer} from './design-layer.mjs'
 import {placement} from './furniture.mjs'
 import {route} from './walk/navigation.mjs'
-import {grass} from './walk/materials.mjs'
+import {lawn} from './walk/lawn.mjs'
 import {skylight} from './walk/house-plan.mjs'
 import {dateOf,dayOf,daysIn,long,shift,summer,valid} from './walk/calendar.mjs'
 import {simplify} from './walk/shadows.mjs'
@@ -217,20 +217,28 @@ test('De lichte schaduwkopie houdt de vorm en laat dubbele hoekpunten weg',()=>{
   assert.equal(simplify(new BoxGeometry(1,.001,1),new Matrix4(),.02).index.length,12)
 })
 test('De extra graslaag wijkt voor tegels en is uitgeschakeld in VR',()=>{
-  const lawn=grass(base,plan.shelter)
-  const [fixed,removed]=lawn.meshes
-  assert.ok(removed.geometry.attributes.position.count>0)
-  const p=fixed.geometry.attributes.position
-  for(let i=0;i<p.count;i++){
-    const x=p.getX(i),z=p.getZ(i)
-    for(const [a,b,c,d] of plan.shelter.cutouts)assert.ok(x<=a||x>=b||z<=c||z>=d)
+  const grass=lawn(base,plan.shelter),fixed=grass.tiles.filter(o=>!o.hidden),removed=grass.tiles.filter(o=>o.hidden)
+  assert.ok(removed.length&&fixed.length)
+  for(const {mesh} of fixed){
+    const p=mesh.geometry.attributes.place
+    for(let i=0;i<p.count;i++)for(const [a,b,c,d] of plan.shelter.cutouts){
+      const x=p.getX(i),z=p.getY(i)
+      assert.ok(x<=a||x>=b||z<=c||z>=d)
+    }
   }
-  lawn.display(true,false)
-  assert.ok(!removed.visible&&fixed.visible)
-  lawn.display(false,false)
-  assert.ok(removed.visible&&fixed.visible)
-  lawn.display(true,true)
-  assert.ok(!removed.visible&&!fixed.visible)
+  const shown=()=>[fixed,removed].map(list=>list.every(o=>o.mesh.visible)?1:list.some(o=>o.mesh.visible)?.5:0)
+  grass.display(true,false)
+  assert.deepEqual(shown(),[1,0])
+  grass.display(false,false)
+  assert.deepEqual(shown(),[1,1])
+  grass.display(true,true)
+  assert.deepEqual(shown(),[0,0])
+  // Close by every tuft is there, far away about a third.
+  const count=()=>grass.tiles.reduce((n,o)=>n+o.mesh.geometry.instanceCount,0),all=grass.tiles.reduce((n,o)=>n+o.n,0)
+  grass.near(base.gx+1,1.6,base.gz+1)
+  assert.ok(fixed.some(o=>o.mesh.geometry.instanceCount===o.n))
+  grass.near(base.gx,1.6,base.gz-20)
+  assert.ok(count()<all*.4)
 })
 
 test('WebXR start na een klik en verplaatst alleen naar vrije vloer',async()=>{

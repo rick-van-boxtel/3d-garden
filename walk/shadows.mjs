@@ -97,6 +97,7 @@ export async function shadows(renderer,sun,{fixed,moving,layers},pass=()=>{}){
   const pairs=[]
   function follow(o,geometry){
     const mesh=new T.Mesh(geometry,material(o.material.side))
+    if(o.userData.shadowMaterial)mesh.customDepthMaterial=o.userData.shadowMaterial
     mesh.castShadow=true
     mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
     scene.add(mesh)
