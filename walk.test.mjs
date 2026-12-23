@@ -12,7 +12,7 @@ import {dateOf,dayOf,daysIn,long,shift,summer,valid} from './walk/calendar.mjs'
 import {simplify} from './walk/shadows.mjs'
 import {pack,unpack} from './walk/pack.mjs'
 import {durations,expected,span,steps} from './walk/loading.mjs'
-import {stage,reach,harvest,foliage} from './vines.mjs'
+import {stage,reach,harvest,density} from './vines.mjs'
 import {daylight} from './solar.mjs'
 import {BoxGeometry,Group,Matrix4,Vector3} from 'three'
 
@@ -284,7 +284,7 @@ test('De druif groeit per jaar en eindigt als de volgroeide plant',()=>{
   const at=(year,date)=>{
     const {leaves:n,clusters,canes}=stage(date),size=reach(year,date)
     layer.grow(size)
-    layer.display(true,true,n*foliage(size),false,false,clusters*harvest(size),0,{},{},canes)
+    layer.display(true,true,n*density(size),false,false,clusters*harvest(size),0,{},{},canes)
     return [leaves.drawRange.count,layer.cover(),fruit.drawRange.count]
   }
   const mature=at(5,'2027-08-20'),years=[1,2,3,4].map(year=>at(year,'2027-08-20'))

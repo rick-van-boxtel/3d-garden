@@ -1,3 +1,5 @@
+export const grapeOutline=[[-.85,0],[-1,.55],[-.3,.96],[-.15,.62],[.42,.83],[.33,.42],[1,0],[.33,-.42],[.42,-.83],[-.15,-.62],[-.3,-.96],[-1,-.55]]
+
 // A mature deciduous climber trained along the front beam and over the rafters.
 // Use a fixed seed so summer and winter show the same underlying branches.
 export function vines(p,species='druif'){
@@ -36,7 +38,7 @@ export function vines(p,species='druif'){
     const size=between(.062,.116)
     const center=[x+cos(a)*size,z+sin(a)*size,y+size*sin(tilt)]
     const vertices=[center]
-    for(const [u,v] of [[-.85,0],[-1,.55],[-.3,.96],[-.15,.62],[.42,.83],[.33,.42],[1,0],[.33,-.42],[.42,-.83],[-.15,-.62],[-.3,-.96],[-1,-.55]]){
+    for(const [u,v] of grapeOutline){
       const t=size*cos(tilt)*u
       vertices.push([center[0]+t*cos(a)-v*size*sin(a),center[1]+t*sin(a)+v*size*cos(a),
         center[2]+size*(u*sin(tilt)-.24*Math.abs(v)+between(-.09,.09))])
@@ -208,4 +210,4 @@ export function onset(p,[x,z,y]){
 // Thickness of the wood relative to a mature plant.
 export const girth=reach=>Math.min(1,.3+.14*reach)
 // Leaves on the wood that is there, relative to a mature plant.
-export const foliage=reach=>Math.min(1,.4+.12*reach)
+export const density=reach=>Math.min(1,.4+.12*reach)
