@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="wandelen.css">
 </head>
 <body>
-  <canvas tabindex="0" aria-label="Rondkijken in de tuin. Sleep om te kijken en loop met de pijltjestoetsen."></canvas>
+  <canvas tabindex="0" aria-label="Rondlopen in huis en tuin. Sleep om te kijken, tik op de grond om erheen te lopen of gebruik de pijltjestoetsen."></canvas>
   <header>
     <a href="./" aria-label="Terug naar Tuinstudio"><i data-icon="back"></i><b>Tuin 33</b></a>
     <div class="switch" aria-label="Tuinversie" role="group">
@@ -21,36 +21,46 @@
       <button id="help" aria-label="Uitleg en VR"><i data-icon="help"></i></button>
     </div>
   </header>
-  <main>
-    <div id="spots" class="switch" role="group" aria-label="Kijkpunt">
-      <button data-spot="pui">Pui</button><button data-spot="terras">Terras</button>
-      <button data-spot="gazon" aria-pressed="true">Gazon</button><button data-spot="lounge">Lounge</button>
-    </div>
-    <div class="weather">
-      <label><i data-icon="sun"></i>
-        <select id="date" aria-label="Seizoen">
-          <option value="2026-03-21">21 maart</option><option value="2026-06-21" selected>21 juni</option>
-          <option value="2026-10-21">21 oktober</option><option value="2026-12-21">21 december</option>
-        </select>
-      </label>
-      <input id="time" type="range" min="540" max="960" step="5" value="900" aria-label="Lokale tijd in Kaatsheuvel">
-      <output for="time">15:00</output>
-    </div>
-  </main>
-  <div id="move" role="group" aria-label="Lopen">
-    <button data-key="ArrowUp" aria-label="Vooruit"><i data-icon="up"></i></button>
-    <button data-key="ArrowLeft" aria-label="Links"><i data-icon="left"></i></button>
-    <button data-key="ArrowDown" aria-label="Achteruit"><i data-icon="down"></i></button>
-    <button data-key="ArrowRight" aria-label="Rechts"><i data-icon="right"></i></button>
+  <div id="stick" aria-hidden="true"><span></span></div>
+  <div id="open">
+    <button aria-expanded="false" aria-controls="places"><i data-icon="map"></i><span>Plekken</span></button>
+    <button aria-expanded="false" aria-controls="light"><i data-icon="sun"></i><span id="when"></span></button>
   </div>
+  <section id="places" class="sheet" aria-label="Plekken" hidden>
+    <button class="close" aria-label="Sluiten"><i data-icon="close"></i></button>
+    <svg id="map" aria-hidden="true"></svg>
+    <div>
+      <h2>Binnen</h2>
+      <button data-spot="bank">Op de bank</button>
+      <button data-spot="keuken">Keuken</button>
+      <h2>Buiten</h2>
+      <button data-spot="pui">Bij de deur</button>
+      <button data-spot="tafel">Aan tafel</button>
+      <button data-spot="lounge">Lounge</button>
+      <button data-spot="gazon">Gazon</button>
+    </div>
+  </section>
+  <section id="light" class="sheet" aria-label="Seizoen en tijd" hidden>
+    <button class="close" aria-label="Sluiten"><i data-icon="close"></i></button>
+    <div id="date" class="switch" role="group" aria-label="Datum">
+      <button data-date="2026-03-21">21 mrt</button><button data-date="2026-06-21">21 jun</button>
+      <button data-date="2026-10-21">21 okt</button><button data-date="2026-12-21">21 dec</button>
+    </div>
+    <label>
+      <input id="time" type="range" min="540" max="960" step="5" value="780" aria-label="Lokale tijd in Kaatsheuvel">
+      <output for="time"></output>
+    </label>
+    <p id="daylight"></p>
+  </section>
   <div id="hint" role="status" hidden></div>
-  <div id="load" role="status"><div><b>De tuin wordt geladen…</b><progress></progress></div></div>
+  <div id="load" role="status"><div><b>Huis en tuin worden geladen…</b><progress></progress></div></div>
   <dialog aria-labelledby="title">
     <form method="dialog"><button aria-label="Sluiten"><i data-icon="close"></i></button></form>
-    <h1 id="title">Wandel door de tuin</h1>
-    <p>Sleep om rond te kijken. Houd een pijl ingedrukt om te lopen of gebruik WASD. Tik op een kijkpunt om er direct te gaan staan.</p>
-    <p>Wissel tussen <b>Nu</b> en <b>Ontwerp</b> om de pergola met druif, de overkapping en de meubels te vergelijken. De camera schuift zo nodig naar de dichtstbijzijnde vrije plek.</p>
-    <p>De wandeling gebruikt je opgeslagen maten en het compacte ontwerp met kabels. Ooghoogte buiten VR is 1,61 m. Schaduw en materialen zijn indicatief. Bekijk ook de <a href="daglicht.html">daglichtstudie</a>.</p>
+    <h1 id="title">Wandel door huis en tuin</h1>
+    <p><b>Kijken</b> doe je door te slepen. <b>Lopen</b> kan op twee manieren. Tik op de grond en je loopt erheen, of duw de ronde knop in de richting die je op wilt. Op een toetsenbord gebruik je de pijlen of WASD.</p>
+    <p>Onder <b>Plekken</b> kies je waar je naartoe gaat. Tik nog een keer op dezelfde plek om er direct te zijn. De tuindeur gaat vanzelf open.</p>
+    <p>Wissel tussen <b>Nu</b> en <b>Ontwerp</b> om de pergola met druif, de overkapping en de meubels te vergelijken. Binnen verandert het daglicht mee.</p>
+    <p>De wandeling gebruikt je opgeslagen maten en het compacte ontwerp met kabels. Ooghoogte is 1,61 m staand en ongeveer 1,20 m zittend. De keuken, de binnendeur en de meubels in huis zijn een schatting. Schaduw en materialen zijn indicatief. Bekijk voor de berekening de <a href="daglicht.html">daglichtstudie</a>.</p>
     <h2>Quest 2 · proefversie</h2>
     <p id="support">De VR-knop verschijnt in een browser met ondersteuning voor immersive WebXR. Open deze pagina via HTTPS in de Quest-browser.</p>
     <p>Gebruik de bril binnen in een vrije ruimte met de veiligheidsgrens aan. Blijf op je plek. Wijs met je controller naar de grond en druk de trekker in bij een groene ring. Met de zijknop draai je per stap.</p>

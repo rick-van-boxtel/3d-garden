@@ -101,7 +101,7 @@ export function batch(){
 
 // Sweep a small roundover around the entire outline. The flat face and the
 // rolled edge share a tangent and one grain coordinate system (2.5 × 1.25 m).
-function topMesh(w,d,h,r,edge){
+export function topMesh(w,d,h,r,edge){
   const round=w===d&&r===w/2
   const steps=round?32:10,count=4*steps
   const positions=[],normals=[],uv=[],indices=[]
@@ -136,7 +136,7 @@ function topMesh(w,d,h,r,edge){
 }
 
 // Slight crown on the seat, easing into the piping. Rotate after deformation.
-function upholstered(w,h,d,r,bulge){
+export function upholstered(w,h,d,r,bulge){
   // Subdivide the entire face, including the flat centre of a rounded box.
   const g=new T.BoxGeometry(w,h,d,16,6,16)
   const inside=V(w/2-r,h/2-r,d/2-r)

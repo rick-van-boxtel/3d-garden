@@ -1,8 +1,13 @@
 # Tuin 33 · Wandelen
 
-Open `/wandelen.html` via de webbuild. Het tuinmodel en de meetgegevens worden gelezen zonder de editor te wijzigen. Het ontwerp toont de smalle pergola met kabels en druif, de overkapping, staptegels, eettafel en loungeset. Losse editorinstellingen voor kleuren, wateropvang en beplanting worden hier nog niet overgenomen. Via de knop Nu zie je de basis zonder ontwerpmeubels. De offlineversie van de editor heeft geen wandelknop.
+Open `/wandelen.html` via de webbuild. Je begint in de woonkamer en loopt door de tuindeur naar buiten. Het tuinmodel en de meetgegevens worden gelezen zonder de editor te wijzigen. Het ontwerp toont de smalle pergola met kabels en druif, de overkapping, staptegels, eettafel en loungeset. Losse editorinstellingen voor kleuren, wateropvang en beplanting worden hier nog niet overgenomen. Via de knop Nu zie je de basis zonder ontwerpmeubels. De offlineversie van de editor heeft geen wandelknop.
 
-- Sleep om te kijken en houd de pijltjes of WASD ingedrukt om te lopen. De knoppen Pui, Terras, Gazon en Lounge zijn vaste startplekken.
+- Sleep om te kijken. Tik op de grond om erheen te lopen, of gebruik de ronde duimknop. Op een toetsenbord werken de pijltjes en WASD. De route loopt om muren, meubels en palen heen.
+- **Plekken** toont een plattegrond met je eigen positie en zes vaste plekken. Je loopt erheen. Een tweede tik op dezelfde plek zet je er direct neer. Op de bank, aan tafel en in de lounge zit je, met de ogen op ongeveer 1,20 m. Tik op de plattegrond om naar een andere plek te lopen.
+- De knop met de zon opent de datum en de tijd.
+- De woonkamer (`house.mjs`, maten in `house-plan.mjs`) volgt de kamer uit `model/room.py` en `model/interior/room.py`. De keukenkasten, de binnendeur en de meubels zijn een schatting. De verdieping en de garage zijn niet te betreden. De deur draait naar buiten met de scharnieren rechts, gezien vanuit de tuin. De werkelijke draai is niet gecontroleerd.
+- Het hemellicht binnen volgt per punt uit de grootte van de pui en het keukenraam. Pergola en overkapping verlagen het met het percentage uit `model/light/room.json`. De helderheid zelf en het weerkaatste licht zijn met het oog gekozen. Zonlicht op de vloer komt uit dezelfde schaduwen als buiten.
+- Op een trage telefoon daalt de scherpte tijdens het lopen. Bij stilstand wordt het beeld weer scherp.
 - De tijd is lokaal voor Kaatsheuvel. Kleuren, begroeiing, reflecties en contactschaduw zijn visuele benaderingen. Gebruik de aparte daglichtstudie voor de berekende vergelijking.
 - Op de Quest 2 kan de VR-knop verschijnen via HTTPS in een browser met immersive-vr en local-floor. Kies het seizoen, de tijd en het ontwerp vóór het starten. Wijs naar de vloer en druk op de trekker om naar een groene ring te springen. De zijknoppen draaien de camera in stappen van 30°. Houd de veiligheidsgrens ingeschakeld en blijf binnen op een vrije plek staan. Virtuele grenzen beperken alleen de cameraverplaatsing via de bediening.
 - Voor VR vervalt de extra graslaag. De overige geometrie wordt gedeeld met de webversie. Beeldsnelheid en comfort moeten nog op een echte headset worden getest.
