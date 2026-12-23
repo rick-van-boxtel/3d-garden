@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#183c30">
+  <title>Wandelen · Tuin 33</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="wandelen.css">
+</head>
+<body>
+  <canvas tabindex="0" aria-label="Rondkijken in de tuin. Sleep om te kijken en loop met de pijltjestoetsen."></canvas>
+  <header>
+    <a href="./" aria-label="Terug naar Tuinstudio"><i data-icon="back"></i><b>Tuin 33</b></a>
+    <div class="switch" aria-label="Tuinversie" role="group">
+      <button id="now" aria-pressed="false">Nu</button>
+      <button id="future" aria-pressed="true">Ontwerp</button>
+    </div>
+    <div class="tools">
+      <button id="vr" hidden><i data-icon="vr"></i>VR</button>
+      <button id="help" aria-label="Uitleg en VR"><i data-icon="help"></i></button>
+    </div>
+  </header>
+  <main>
+    <div id="spots" class="switch" role="group" aria-label="Kijkpunt">
+      <button data-spot="pui">Pui</button><button data-spot="terras">Terras</button>
+      <button data-spot="gazon" aria-pressed="true">Gazon</button><button data-spot="lounge">Lounge</button>
+    </div>
+    <div class="weather">
+      <label><i data-icon="sun"></i>
+        <select id="date" aria-label="Seizoen">
+          <option value="2026-03-21">21 maart</option><option value="2026-06-21" selected>21 juni</option>
+          <option value="2026-10-21">21 oktober</option><option value="2026-12-21">21 december</option>
+        </select>
+      </label>
+      <input id="time" type="range" min="540" max="960" step="5" value="900" aria-label="Lokale tijd in Kaatsheuvel">
+      <output for="time">15:00</output>
+    </div>
+  </main>
+  <div id="move" role="group" aria-label="Lopen">
+    <button data-key="ArrowUp" aria-label="Vooruit"><i data-icon="up"></i></button>
+    <button data-key="ArrowLeft" aria-label="Links"><i data-icon="left"></i></button>
+    <button data-key="ArrowDown" aria-label="Achteruit"><i data-icon="down"></i></button>
+    <button data-key="ArrowRight" aria-label="Rechts"><i data-icon="right"></i></button>
+  </div>
+  <div id="hint" role="status" hidden></div>
+  <div id="load" role="status"><div><b>De tuin wordt geladen…</b><progress></progress></div></div>
+  <dialog aria-labelledby="title">
+    <form method="dialog"><button aria-label="Sluiten"><i data-icon="close"></i></button></form>
+    <h1 id="title">Wandel door de tuin</h1>
+    <p>Sleep om rond te kijken. Houd een pijl ingedrukt om te lopen of gebruik WASD. Tik op een kijkpunt om er direct te gaan staan.</p>
+    <p>Wissel tussen <b>Nu</b> en <b>Ontwerp</b> om de pergola met druif, de overkapping en de meubels te vergelijken. De camera schuift zo nodig naar de dichtstbijzijnde vrije plek.</p>
+    <p>De wandeling gebruikt je opgeslagen maten en het compacte ontwerp met kabels. Ooghoogte buiten VR is 1,61 m. Schaduw en materialen zijn indicatief. Bekijk ook de <a href="daglicht.html">daglichtstudie</a>.</p>
+    <h2>Quest 2 · proefversie</h2>
+    <p id="support">De VR-knop verschijnt in een browser met ondersteuning voor immersive WebXR. Open deze pagina via HTTPS in de Quest-browser.</p>
+    <p>Gebruik de bril binnen in een vrije ruimte met de veiligheidsgrens aan. Blijf op je plek. Wijs met je controller naar de grond en druk de trekker in bij een groene ring. Met de zijknop draai je per stap.</p>
+    <small>Huizen en zonstand volgen het tuinmodel. Kaartgegevens © OpenStreetMap-bijdragers. De tuin is een ontwerpschets.</small>
+  </dialog>
+  <script src="wandelen.js"></script>
+</body>
+</html>
