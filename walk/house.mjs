@@ -4,6 +4,7 @@ import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeomet
 import {topMesh} from '../furniture.mjs'
 import {board,joined,kit,pad,pillow,seeded,weave,loops} from './cloth.mjs'
 import {sofa,pillows} from './sofa.mjs'
+import {probeCode} from './bake.mjs'
 import {west,east,floor,ceiling,inner,front,kitchenWindow as K,pieces} from './house-plan.mjs'
 
 // --- Openings in the existing shell -------------------------------------------------
@@ -114,18 +115,21 @@ export function openUpper(root,L){
 
 // Daylight enters through two rectangles. Each point receives the exact form factor
 // of the glazing (Lambert's polygon formula) plus a little light from the walls.
-// Direct sun stays with the shadow map of the scene.
+// bake.mjs adds what furniture and curtains hold back. Direct sun stays with the
+// shadow map of the scene, bounce() in bake.mjs adds the light it throws around.
 export function roomLight(L){
   const uniforms={
     garden:{value:new T.Color(1,1,1)},street:{value:new T.Color(1,1,1)},
-    adapt:{value:1},
+    adapt:{value:1},baked:{value:0},boards:{value:null},probes:{value:null},sunlight:{value:new T.Color(0,0,0)},
     pane:{value:new T.Vector4(L.glass+.06,L.end-.06,.15,L.doorTop-.09)},
   }
   const code=`
     uniform vec3 garden,street;
-    uniform float adapt;
+    uniform float adapt,baked;
     uniform vec4 pane;
-    varying vec3 vRoom;
+    uniform sampler2D boards;
+    varying vec3 vRoom,vSeen,vBehind;
+    ${probeCode}
     float edge(vec3 a,vec3 b,vec3 n){
       vec3 c=cross(a,b);
       return acos(clamp(dot(a,b),-.9999,.9999))*dot(n,c/max(1e-4,length(c)));
@@ -136,24 +140,36 @@ export function roomLight(L){
       return max(0.,side*(edge(a,b,n)+edge(b,c,n)+edge(c,d,n)+edge(d,a,n))*.1591549);
     }
     vec3 daylight(vec3 p,vec3 n){
+      // Share of the garden window, the kitchen window and the room itself in sight.
+      vec3 seen=gl_FrontFacing?vSeen:vBehind;
+      if(baked>.5&&p.y<${(floor+.03).toFixed(3)}&&n.y>.8){
+        vec2 at=(p.xz-vec2(${west.toFixed(3)},${(-front).toFixed(3)}))/vec2(${(east-west).toFixed(3)},${(front-inner).toFixed(3)});
+        // By eye: a bit deeper below furniture, or the feet seem to float.
+        seen=pow(texture2D(boards,at).rgb,vec3(1.5));
+      }
+      // What stands in the way sends a little of its own light back.
+      vec2 view=mix(vec2(.16),vec2(1.),seen.xy);
       float d=-p.z;
       vec3 q=vec3(p.xy,min(p.z,-.16));
       // The dividing walls keep the kitchen window out of the seating area.
       float open=smoothstep(5.5,8.5,d);
       // Light that has touched the oak floor and the walls is warmer.
       vec3 bounce=vec3(1.08,.98,.86);
-      vec3 light=garden*(9.*opening(q,n,pane,-.1,SIDE_GARDEN)+bounce*(1.3*exp(-d*.15)+.12));
-      light+=street*open*(7.*opening(q,n,vec4(${K.x1.toFixed(2)},${K.x2.toFixed(2)},${K.low.toFixed(2)},${K.high.toFixed(2)}),${(-front-.18).toFixed(2)},SIDE_STREET)+.55*bounce);
+      vec3 light=garden*(9.*view.x*opening(q,n,pane,-.1,SIDE_GARDEN)+seen.z*bounce*(1.3*exp(-d*.15)+.12));
+      light+=street*open*(7.*opening(q,n,vec4(${K.x1.toFixed(2)},${K.x2.toFixed(2)},${K.low.toFixed(2)},${K.high.toFixed(2)}),${(-front-.18).toFixed(2)},SIDE_STREET)*view.y+.55*seen.z*bounce);
       // Corners where walls, floor and ceiling meet stay slightly darker.
       vec3 near=min(p-vec3(${west.toFixed(3)},${floor.toFixed(2)},-20.),vec3(${east.toFixed(3)},${ceiling.toFixed(2)},${(-inner).toFixed(2)})-p);
       vec3 corner=mix(vec3(1.),.66+.34*smoothstep(0.,.55,near),1.-abs(n));
-      return light*corner.x*corner.y*adapt;
+      // Furniture and curtains now hold light back. Lift the whole, so the room keeps the
+      // average brightness it had. The same factor for every date, phase and plant.
+      return 1.36*(light*corner.x*corner.y+(baked>.5?.74*seen.z*bounced(p,n):vec3(0.)))*adapt;
     }`.replace('SIDE_GARDEN','1.').replace('SIDE_STREET','-1.')
   function apply(material){
+    material.defines={...material.defines,SOLID:''}
     material.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,uniforms)
-      shader.vertexShader='varying vec3 vRoom;\n'+shader.vertexShader.replace('#include <project_vertex>',
-        '#include <project_vertex>\nvRoom=(modelMatrix*vec4(transformed,1.)).xyz;')
+      shader.vertexShader='attribute vec4 bakeA,bakeB;\nvarying vec3 vRoom,vSeen,vBehind;\n'+shader.vertexShader.replace('#include <project_vertex>',
+        '#include <project_vertex>\nvRoom=(modelMatrix*vec4(transformed,1.)).xyz;\nvSeen=1.-bakeA.xyz;\nvBehind=1.-bakeB.xyz;')
       shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+code)
         .replace('#include <lights_fragment_begin>',
           '#include <lights_fragment_begin>\nirradiance=daylight(vRoom,inverseTransformDirection(normal,viewMatrix));')
@@ -513,25 +529,5 @@ function assemble(parts,textures,L,cloth,shadow){
     if(name==='Noten')mesh(geometry,new T.MeshStandardMaterial({map:textures.floor,color:0x8f7f72,roughness:.5}))
     if(name==='Kleed')mesh(geometry,new T.MeshStandardMaterial({map:rugTexture(),normalMap:pile,normalScale:new T.Vector2(.7,-.7),roughness:1}))
   }
-  const shade=shadows()
-  shade.material=light.apply(shade.material)
-  group.add(shade)
   return {group,uniforms:light.uniforms}
-}
-
-// Soft shade under the furniture, drawn on the floor.
-function shadows(){
-  const c=document.createElement('canvas')
-  const w=east-west,d=front-inner
-  c.width=512;c.height=1024
-  const g=c.getContext('2d')
-  g.scale(512/w,1024/d)
-  g.filter='blur(9px)'
-  g.fillStyle='rgba(20,13,8,.62)'
-  for(const [a,b,e,f] of Object.values(pieces))g.fillRect(a-west,front-f,b-a,f-e)
-  const map=new T.CanvasTexture(c)
-  const m=new T.Mesh(new T.PlaneGeometry(w,d).rotateX(-Math.PI/2),
-    new T.MeshStandardMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,color:0}))
-  m.position.set((west+east)/2,floor+.002,-(inner+front)/2)
-  return m
 }
