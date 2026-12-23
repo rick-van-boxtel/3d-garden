@@ -30,7 +30,7 @@ export function designLayer(model,redraw){
   const root=new T.Group()
   let map=null
   const blades=[]
-  let masked=false,cutouts,canopy,bunches,buds,wood,shoots,reach=Infinity
+  let masked=false,cutouts,reach=Infinity,plants={},current
   const tileMaterials={}
   model.traverse(o=>{
     if(!o.isMesh)return
@@ -147,13 +147,25 @@ export function designLayer(model,redraw){
       if(items[key].rain)for(const detail of rainSet(items[key]))addMesh(detail,{design:key,roof:detail.roof,cover:detail.cover,border:detail.border})
     }
     const vine=trainedVine(items.pergola,materials,species)
+    plants={}
+    pergola=items.pergola
+    addVine(species,vine)
+  }
+  let pergola
+  function addVine(species,vine){
     root.add(...vine)
-    const [,leaves,fruit]=vine
-    buds=vine.find(o=>o.userData.buds)?.geometry
-    canopy=leaves.geometry
-    wood=vine[0].geometry
-    shoots=vine.at(-1).geometry
-    bunches=fruit.geometry
+    const [wood,leaves,fruit]=vine
+    plants[species]={leaves,wood:wood.geometry,canopy:leaves.geometry,bunches:fruit.geometry,
+      shoots:vine.at(-1).geometry,buds:vine.find(o=>o.userData.buds)?.geometry}
+    for(const mesh of vine)mesh.userData.species=species
+    current=species
+  }
+  // Switch to another climber on the same pergola. It is built the first time.
+  // Returns its leaves. Takes effect with the next display().
+  function plant(species){
+    if(plants[species])current=species
+    else addVine(species,trainedVine(pergola,materials,species))
+    return plants[species].leaves
   }
   function display(pergola,shelter,leafAmount,cutaway=false,bare=false,clusterAmount=0,budAmount=0,showFurniture={},rainOptions={},canes=true){
     for(const [key,layout] of Object.entries(pending)){
@@ -164,14 +176,15 @@ export function designLayer(model,redraw){
     }
     for(const part of root.children){
       const {design,roof,vine,cover,border,annual}=part.userData
-      part.visible=(design==='pergola'?pergola:shelter)&&!(part.userData.furniture&&showFurniture[design]===false)&&!(cutaway&&roof)&&!((cutaway||bare)&&vine)&&!(annual&&!canes)
+      part.visible=(design==='pergola'?pergola:shelter)&&!(part.userData.furniture&&showFurniture[design]===false)&&!(cutaway&&roof)&&!(vine&&(cutaway||bare||part.userData.species!==current))&&!(annual&&!canes)
         &&!(cover&&rainOptions.cover===false)&&!(border&&rainOptions.border===false)
     }
-    for(const mesh of [wood,shoots])fill(mesh,1,reach)
+    const {canopy,bunches,buds,wood,shoots}=plants[current]??{}
+    for(const mesh of [wood,shoots])if(mesh)fill(mesh,1,reach,current)
     for(const [mesh,fraction] of [[canopy,leafAmount],[bunches,clusterAmount],[buds,budAmount]]){
       if(!mesh)continue
       const {ranks,ends}=mesh.userData
-      if(fill(mesh,fraction,reach))continue
+      if(fill(mesh,fraction,reach,current))continue
       let i=0
       while(i<ranks.length&&ranks[i]<fraction)i++
       mesh.setDrawRange(0,ends[i])
@@ -186,7 +199,7 @@ export function designLayer(model,redraw){
   function grow(value){reach=value}
   // Share of the leaves over the roof that is drawn, relative to a dense plant.
   function cover(){
-    const {items,shown}=canopy.userData
+    const {items,shown}=plants[current].canopy.userData
     let all=0,open=0
     for(const {roof,rank,onset} of items)if(roof){
       all++
@@ -194,7 +207,7 @@ export function designLayer(model,redraw){
     }
     return open/all
   }
-  return {root,rebuild,display,moveSeats,grow,cover}
+  return {root,rebuild,display,moveSeats,plant,grow,cover}
 }
 
 // Keep separate vertices per face for flat normals along the cut edges.
@@ -218,11 +231,11 @@ function cutMesh({vertices,faces},cx,cy,cz){
 
 // Draw only the parts that a young plant has reached. Returns false for a mature
 // plant, which keeps its original index.
-function fill(geometry,fraction,reach){
+function fill(geometry,fraction,reach,species){
   const data=geometry.userData,{index}=geometry
   data.shown=fraction
   if(data.radial){
-    const scale=girth(reach)
+    const scale=girth(reach,species)
     if(scale!==(data.scale??1)){
       const {position}=geometry.attributes
       for(let i=0;i<position.array.length;i++)position.array[i]=data.centre[i]+scale*data.radial[i]
@@ -278,7 +291,7 @@ function trainedVine(pergola,materials,species){
         const j=first+i,k=first+(i+1)%6
         faces.push(j,k,k+6,j,k+6,j+6)
       }
-      items.push({rank:0,onset:Math.max(onset(pergola,a),onset(pergola,b)),from:faces.length-36,to:faces.length})
+      items.push({rank:0,onset:Math.max(onset(pergola,a,species),onset(pergola,b,species)),from:faces.length-36,to:faces.length})
     }
     const geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute(branches,3))
@@ -299,9 +312,9 @@ function trainedVine(pergola,materials,species){
         rgb.push(r,g,b)
       }
       for(let i=0;i<n;i++)indices.push(start,start+i+1,start+(i+1)%n+1)
-      // Clusters hang from the arm above them.
+      // Clusters hang from the wood above them, which grew the year before.
       const [x,z,y]=points[0]
-      parts.push({rank,onset:onset(pergola,hanging?[x,z,pergola.height+.095]:points[0]),roof:y>pergola.height-.1,
+      parts.push({rank,onset:onset(pergola,hanging?[x,Math.min(z,pergola.depth-.11),pergola.height+.095]:points[0],species),roof:y>pergola.height-.1,
         from:indices.length-3*n,to:indices.length})
       if(ranks.at(-1)!==rank)ranks.push(rank)
       ends[ranks.length]=indices.length

@@ -19,15 +19,20 @@ export const boxes=[...walls,...Object.values(pieces)].map(([a,b,c,d])=>[a,b,-d,
 // Share of sky light that remains with pergola and with pergola and shelter, for the
 // share of leaves on the vine. All values come from the runs in model/light/room.json
 // (`sky`), which cover a young, an expected and a dense vine on five dates.
-const measured=[
+const measured={druif:[
   [[0,.77],[.143,.57],[.239,.50],[.375,.41],[.548,.33],[.626,.30],[.913,.25]],
   [[0,.76],[.080,.64],[.143,.57],[.209,.52],[.239,.49],[.304,.45],[.375,.40],[.548,.32],[.626,.30],[.913,.25]]
-]
+],
+// The wisteria was run with an expected vine on five dates, and a dense one with the shelter.
+blauweregen:[
+  [[0,.77],[.203,.56],[.399,.45],[.575,.39],[.958,.30]],
+  [[0,.76],[.203,.56],[.338,.48],[.399,.45],[.575,.38],[.665,.36],[.958,.29]]
+]}
 // Bare canes before the winter pruning were not measured. Estimated from the slope above.
 const bareCanes=.04
-export function skylight(phase,{leaves,canes}){
+export function skylight(phase,{leaves,canes},species='druif'){
   if(!phase)return 1
-  const points=measured[phase-1].map(([x,y])=>[x,x||!canes?y:y-bareCanes])
+  const points=measured[species][phase-1].map(([x,y])=>[x,x||!canes?y:y-bareCanes])
   const i=points.findIndex(([x])=>x>=leaves)
   if(i<0)return points.at(-1)[1]
   if(!i)return points[0][1]

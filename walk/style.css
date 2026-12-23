@@ -91,9 +91,9 @@ output{font-variant-numeric:tabular-nums}
 #fixedClock{flex:none;width:18px;height:18px;margin:0}
 #playback{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .play{height:44px;padding:0 5px;background:#edf2eb;font-size:13px}
-#vine h3{margin:0 0 6px;font-size:13px;color:#577268}
-#vine .play{width:100%;margin:6px 0 14px}
-.years{grid-template-columns:repeat(5,1fr)}
+#vine h3{margin:12px 0 6px;font-size:13px;color:#577268}
+#vine .play{width:100%;margin-top:6px}
+.years{grid-template-columns:repeat(7,1fr)}
 .covers{grid-template-columns:1fr 1fr}
 #light p{margin:0;font-size:13px;line-height:1.45;color:#49655b}
 #estimate{background:#ecf2e7;padding:14px;border-radius:13px}
