@@ -122,7 +122,7 @@ around=json.loads((here.parents[1]/'surroundings.json').read_text())
 eave,top=around['eave'],around['ridge']
 x0,x1,z0,z1,h=around['gardenHouse'];box('steel',x0,x1,z0,z1,0,h)
 x0,x1,z0,z1,h=around['canopy'];box('paving',x0,x1,z0,z1,0,h)
-for x0,x1,z0,z1,h in around['sheds']:box('fence',x0,x1,z0,z1,0,h)
+for x0,x1,z0,z1,h in around['sheds']+around['outbuildings']:box('fence',x0,x1,z0,z1,0,h)
 for x0,x1,z0,z1,h in around['extensions']:box('brick',x0,x1,z0,z1,0,h)
 for house in around['houses']:
     box('brick',*house['walls'],0,eave)

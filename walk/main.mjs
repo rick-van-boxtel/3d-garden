@@ -2,7 +2,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {createElement,ChevronLeft,ChevronRight,ChevronUp,ChevronDown,Sun,ArrowLeft,Glasses,CircleHelp,X} from 'lucide'
 import base from '../layout.json'
-import {fitModel,layout} from '../measurements.mjs'
+import {fitModel,layout,transforms} from '../measurements.mjs'
 import {design} from '../design.mjs'
 import {designLayer} from '../design-layer.mjs'
 import {placement} from '../furniture.mjs'
@@ -63,6 +63,14 @@ async function start(){
   layer.rebuild(plan,'druif',{...sets,styles:{pergola:'zwart',shelter:'zwart'}})
   const context=surroundings(base),houses=neighborhood(base)
   context.moveFence(L.D)
+  houses.attach(root)
+  // The model is already fitted, the upper floors that replace it are not.
+  const maps=transforms(base,L)
+  root.traverse(o=>{
+    if(o.name!=='Woning_Rij')return
+    const {position}=o.geometry.attributes,[x,y,z]=maps[o.userData.layer]
+    for(let i=0;i<position.count;i++)position.setXYZ(i,x(position.getX(i)),y(position.getY(i)),z(position.getZ(i)))
+  })
   houses.fit(L)
   const blades=grass(L,plan.shelter),occlusion=contact(L,plan,sets)
   const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight(0xfffcf6,0xcac1aa,1.52)
