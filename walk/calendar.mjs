@@ -8,6 +8,15 @@ export const dateOf=(year,number)=>format(Date.UTC(year,0,number))
 export const dayOf=date=>(parse(date)-Date.UTC(+date.slice(0,4),0,1))/day+1
 export const valid=date=>/^\d{4}-\d\d-\d\d$/.test(date)&&!isNaN(parse(date))&&
   +date.slice(0,4)>=first&&+date.slice(0,4)<=last
+// First and last day of summer time: from the last Sunday of March up to the day
+// before the last Sunday of October.
+export function summer(year){
+  const sunday=month=>{
+    const end=new Date(Date.UTC(year,month,31))
+    return dayOf(format(end-end.getUTCDay()*day))
+  }
+  return [sunday(2),sunday(9)-1]
+}
 // Stops at the ends of the calendar.
 export function shift(date,days){
   const next=format(parse(date)+days*day)

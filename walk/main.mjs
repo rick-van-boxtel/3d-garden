@@ -14,7 +14,7 @@ import {route,eye} from './navigation.mjs'
 import {interior,openHouse,openUpper} from './house.mjs'
 import {skylight,front} from './house-plan.mjs'
 import {shadows} from './shadows.mjs'
-import {dateOf,dayOf,daysIn,first,last,long,shift,short,valid} from './calendar.mjs'
+import {dateOf,dayOf,daysIn,first,last,long,shift,short,summer,valid} from './calendar.mjs'
 import {drawPlan} from './plan.mjs'
 import {joystick} from './joystick.mjs'
 import {grass,contact,surfaces,skyDome} from './materials.mjs'
@@ -226,11 +226,17 @@ async function start(){
     slider.max=Math.floor(light.set/5)*5
     year.max=daysIn(+date.slice(0,4))
     year.value=dayOf(date)
+    // Mark summer time below the slider.
+    const [from,to]=summer(+date.slice(0,4))
+    $('#months b').style.cssText=`--from:${(from-1)/(year.max-1)};--to:${(to-1)/(year.max-1)}`
     $('#day').value=date
     write('#date span',long(date))
     write('output[for=year]',short(date))
     const top=light.position((light.rise+light.set)/2).altitude
-    write('#sun',`Zon ${timeText(light.rise)} tot ${timeText(light.set)}, hoogste stand ${Math.round(top)}°. ${light.offset>60?'Zomertijd':'Wintertijd'}.`)
+    write('#sun',`Zon ${timeText(light.rise)} tot ${timeText(light.set)}, hoogste stand ${Math.round(top)}°.`)
+    const now=light.offset>60
+    write('#zone',now?'zomertijd':'wintertijd')
+    $('#zone').classList.toggle('summer',now)
     write('#daylight',share<1?`Van het hemellicht dat nu binnenkomt, blijft in deze fase ongeveer ${Math.round(share*100)}% over.`:
       'Binnen zie je het daglicht zoals het nu is.')
   }
@@ -320,6 +326,7 @@ async function start(){
     date=next
     season()
     clock+=light.offset-before
+    if(light.offset!==before)message(light.offset>before?'Zomertijd: de klok gaat een uur vooruit.':'Wintertijd: de klok gaat een uur terug.')
   }
   function advance(time){
     if(playing.what==='day'){

@@ -7,7 +7,7 @@ import {placement} from './furniture.mjs'
 import {route} from './walk/navigation.mjs'
 import {grass} from './walk/materials.mjs'
 import {skylight} from './walk/house-plan.mjs'
-import {dateOf,dayOf,daysIn,long,shift,valid} from './walk/calendar.mjs'
+import {dateOf,dayOf,daysIn,long,shift,summer,valid} from './walk/calendar.mjs'
 import {simplify} from './walk/shadows.mjs'
 import {stage} from './vines.mjs'
 import {daylight} from './solar.mjs'
@@ -122,6 +122,12 @@ test('De kalender kent schrikkeljaren en stopt aan de randen',()=>{
   assert.equal(shift('2026-01-01',-1),'2026-01-01')
   assert.equal(shift('2045-12-31',1),'2045-12-31')
   assert.equal(long('2027-07-14'),'wo 14 juli 2027')
+})
+test('De zomertijd op de jaarschuif klopt met de klok, voor elk jaar',()=>{
+  for(let year=2026;year<=2045;year++){
+    const [from,to]=summer(year),offset=n=>daylight(dateOf(year,n)).offset
+    assert.deepEqual([from-1,from,to,to+1].map(offset),[60,120,120,60])
+  }
 })
 test('De lichte schaduwkopie houdt de vorm en laat dubbele hoekpunten weg',()=>{
   const {position,index}=simplify(new BoxGeometry(1,2,3),new Matrix4().makeTranslation(5,1,0))
