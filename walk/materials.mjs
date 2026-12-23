@@ -126,7 +126,8 @@ export function skyDome(clouds,sun){
       float y=clamp(d.y,0.,1.);
       float cosSun=max(0.,dot(d,sun));
       vec2 uv=vec2(atan(d.x,d.z)*.15915494+.5,y*.89+.03);
-      float density=smoothstep(.32,.85,texture2D(clouds,uv).r)*smoothstep(.0,.22,y)*(1.-smoothstep(.78,1.,y));
+      // A fixed level of detail, or a thin line shows where the panorama wraps around.
+      float density=smoothstep(.32,.85,textureLod(clouds,uv,0.).r)*smoothstep(.0,.22,y)*(1.-smoothstep(.78,1.,y));
       vec3 sky=mix(vec3(.86,.91,.94),vec3(.11,.38,.77),pow(y,.56));
       sky=mix(sky,vec3(.96,.97,1.),density*.81);
       // Low sun: a warm band around the horizon and a darker sky above it.

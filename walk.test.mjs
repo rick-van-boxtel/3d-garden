@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {layout} from './measurements.mjs'
+import {fitModel,layout} from './measurements.mjs'
 import {design} from './design.mjs'
 import {placement} from './furniture.mjs'
 import {route} from './walk/navigation.mjs'
@@ -9,6 +9,8 @@ import {grass} from './walk/materials.mjs'
 import {skylight} from './walk/house-plan.mjs'
 import {dateOf,dayOf,daysIn,long,shift,summer,valid} from './walk/calendar.mjs'
 import {simplify} from './walk/shadows.mjs'
+import {pack,unpack} from './walk/pack.mjs'
+import {durations,expected,span,steps} from './walk/loading.mjs'
 import {stage} from './vines.mjs'
 import {daylight} from './solar.mjs'
 import {BoxGeometry,Matrix4,Vector3} from 'three'
@@ -131,6 +133,71 @@ test('De zomertijd op de jaarschuif klopt met de klok, voor elk jaar',()=>{
     const [from,to]=summer(year),offset=n=>daylight(dateOf(year,n)).offset
     assert.deepEqual([from-1,from,to,to+1].map(offset),[60,120,120,60])
   }
+})
+test('Het compacte model geeft hetzelfde model terug, zonder de vervangen verdieping',()=>{
+  const glb=new Uint8Array(readFileSync('garden.glb'))
+  const read=buffer=>{
+    const view=new DataView(buffer),n=view.getUint32(12,true)
+    const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,n)))
+    const get=(i,type)=>{
+      const a=doc.accessors[i],v=doc.bufferViews[a.bufferView]
+      return new type(buffer.slice(28+n+(v.byteOffset||0),28+n+(v.byteOffset||0)+a.count*{VEC3:3,VEC2:2,SCALAR:1}[a.type]*type.BYTES_PER_ELEMENT))
+    }
+    const image=({bufferView})=>{
+      const {byteOffset=0,byteLength}=doc.bufferViews[bufferView]
+      return Buffer.from(buffer.slice(28+n+byteOffset,28+n+byteOffset+byteLength))
+    }
+    return {doc,get,image}
+  }
+  const before=read(glb.slice().buffer),packed=pack(glb),after=read(unpack(packed.slice().buffer))
+  const left=new Map(after.doc.nodes.map(node=>[node.name,node]))
+  let gone=0
+  for(const node of before.doc.nodes){
+    if(!left.has(node.name)){gone++;assert.match(node.name,/^Woning_/);continue}
+    const [a,b]=[before.doc.meshes[node.mesh],after.doc.meshes[left.get(node.name).mesh]].map(m=>m.primitives[0])
+    assert.equal(before.doc.materials[a.material].name,after.doc.materials[b.material].name)
+    const type=before.doc.accessors[a.indices].componentType===5123?Uint16Array:Uint32Array
+    assert.deepEqual(before.get(a.indices,type),after.get(b.indices,type))
+    for(const [key,limit] of [['POSITION',6e-5],['NORMAL',.005],['TEXCOORD_0',1.3e-4]]){
+      if(a.attributes[key]===undefined)continue
+      const p=before.get(a.attributes[key],Float32Array),q=after.get(b.attributes[key],Float32Array)
+      assert.equal(p.length,q.length)
+      let most=0
+      for(let i=0;i<p.length;i++)most=Math.max(most,Math.abs(p[i]-q[i]))
+      assert.ok(most<=limit,node.name+' '+key+' '+most)
+    }
+  }
+  assert.ok(gone>5&&gone<16)
+  // The pictures are the originals, byte for byte. The wood map is not used here.
+  assert.deepEqual(after.doc.images.map(i=>i.name).sort(),['dakgrind','gras','grond','klei','steen'])
+  for(const picture of after.doc.images){
+    const original=before.doc.images.find(i=>i.name===picture.name)
+    assert.equal(picture.mimeType,original.mimeType)
+    assert.ok(after.image(picture).equals(before.image(original)),picture.name)
+  }
+  // Edited measurements still apply.
+  assert.ok(fitModel(unpack(packed.slice().buffer),base,layout(base,{depth:8.9})).byteLength>1e7)
+})
+test('Het laadscherm loopt zonder sprongen terug van 0 naar 100%',()=>{
+  const names=Object.keys(steps),half=names.map((name,i)=>[name,i*100])
+  for(const times of [durations(null),durations('kapot'),durations(JSON.stringify(Object.fromEntries(half)))]){
+    let last=0
+    for(const name of names){
+      const [from,to]=span(name,times)
+      assert.ok(Math.abs(from-last)<1e-9&&to>from,name)
+      last=to
+    }
+    assert.ok(Math.abs(last-1)<1e-9)
+  }
+  // An incomplete or impossible measurement is ignored.
+  assert.deepEqual(durations('{"fetch":10}'),durations(null))
+  assert.deepEqual(durations(JSON.stringify(Object.fromEntries(names.map(n=>[n,-1])))),durations(null))
+  // Some servers send the packed file, others unpack it on the way.
+  const sizes={raw:15,zipped:4}
+  assert.equal(expected([0x1f,0x8b,8],sizes),4)
+  assert.equal(expected([120,3,0],sizes),15)
+  const source=readFileSync('walk/main.mjs','utf8')
+  for(const name of names.slice(1))assert.ok(source.includes(`progress.step('${name}')`),name)
 })
 test('De lichte schaduwkopie houdt de vorm en laat dubbele hoekpunten weg',()=>{
   const {position,index}=simplify(new BoxGeometry(1,2,3),new Matrix4().makeTranslation(5,1,0))
