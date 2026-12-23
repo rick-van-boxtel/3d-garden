@@ -19,6 +19,7 @@ import {drawPlan} from './plan.mjs'
 import {joystick} from './joystick.mjs'
 import {grass,contact,surfaces,skyDome} from './materials.mjs'
 import {headset} from './xr.mjs'
+import {unpack} from './pack.mjs'
 
 const $=selector=>document.querySelector(selector)
 const icons={map:Plan,back:ArrowLeft,
@@ -38,13 +39,25 @@ function failure(){
   $('#load div').innerHTML='<b>De wandeling kon niet starten</b><span>Controleer je verbinding en of je browser WebGL 2 ondersteunt.</span><a href="./#inrichting">Bekijk de vaste beelden</a>'
 }
 async function load(){
-  const url=typeof DecompressionStream==='function'?'garden.glb.gz':'garden.glb'
-  const response=await fetch(url)
+  const zipped=typeof DecompressionStream==='function'
+  const response=await fetch(zipped?'wandelen.bin.gz':'wandelen.bin')
   if(!response.ok)throw Error('Tuinmodel '+response.status)
-  const data=await response.arrayBuffer()
-  if(new DataView(data).getUint16(0)===0x1f8b)
-    return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  return data
+  // Show how much has arrived, when the server says how large the file is.
+  const total=response.headers.get('content-encoding')?0:Number(response.headers.get('content-length')),bar=$('#load progress')
+  const parts=[],reader=response.body.getReader()
+  let size=0
+  for(;;){
+    const {done,value}=await reader.read()
+    if(done)break
+    parts.push(value)
+    size+=value.length
+    if(total)bar.value=Math.min(1,size/total)
+  }
+  bar.removeAttribute('value')
+  let file=new Blob(parts)
+  if(new DataView(await file.slice(0,2).arrayBuffer()).getUint16(0)===0x1f8b)
+    file=new Response(file.stream().pipeThrough(new DecompressionStream('gzip')))
+  return unpack(await file.arrayBuffer())
 }
 
 async function start(){
