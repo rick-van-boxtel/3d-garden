@@ -189,6 +189,7 @@ async function loadModel(){
     if(m.name==='Metaal')m.metalness=.25
   })
   model=root
+  houses.attach(root)
   structures=designLayer(root,draw)
   if(edited())reshape()
   rebuildDesign()
@@ -224,7 +225,6 @@ function updateLayers(){
   context.group.visible=solar&&neighbors
   context.moveFence(L.D)
   houses.group.visible=housesVisible()
-  houses.home.visible=enabled.Woning
   houses.fit(L)
   $('houses').classList.toggle('active',showHouses)
   $('houses').setAttribute('aria-pressed',String(showHouses))
