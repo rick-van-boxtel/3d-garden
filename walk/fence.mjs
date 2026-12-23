@@ -47,15 +47,26 @@ export function fenceDetail(root,baseHeight,height){
   root.traverse(o=>{
     if(!o.isMesh||!/^(Buren|Achter)_Hout/.test(o.name))return
     const side=o.name.startsWith('Buren')
-    panels.push(...boards(o,side))
+    const front=boards(o,side)
+    panels.push(...front)
     // Darker wood near the ground and on the recessed second row.
-    const g=o.geometry,p=g.attributes.position
+    const g=o.geometry,{position:p,uv}=g.attributes
     const colors=new Float32Array(p.count*3)
     const face=g.boundingBox.min[side?'x':'z']
     for(let i=0;i<p.count;i++){
       const depth=(side?p.getX(i):p.getZ(i))-face
+      // Slide the seamless grain by the same amount at every corner of a
+      // plank, including its bevel. Knots no longer line up across a panel.
+      if(depth<.020&&uv){
+        const along=side?p.getZ(i):p.getX(i)
+        const board=front.find(({a,w})=>along>a-.004&&along<a+w+.004)
+        if(board){
+          const seed=Math.round(board.a*1000)
+          uv.setXY(i,uv.getX(i)+(seed*.618034)%1,uv.getY(i)+(seed*.414214)%1)
+        }
+      }
       const shade=(.78+.22*T.MathUtils.smoothstep(p.getY(i),.15,height(baseHeight)))*
-        (1-.34*T.MathUtils.smoothstep(depth,.015,.05))
+        (1-.42*T.MathUtils.smoothstep(depth,.015,.039))
       colors.set([shade,shade,shade],i*3)
     }
     g.setAttribute('color',new T.BufferAttribute(colors,3))
