@@ -45,8 +45,8 @@ function decode(bytes,n,target,factor){
   }
 }
 
-// images: smaller versions by name, as {bytes,mimeType}.
-export function pack(glb,images={}){
+// The images keep their original bytes.
+export function pack(glb){
   const {doc,data}=chunks(glb),parts=[]
   const old=doc.accessors,accessors=[],known=new Map(),views=[]
   const store=(bytes,extra)=>{
@@ -87,9 +87,9 @@ export function pack(glb,images={}){
     if(!needed.has(i)){delete m.pbrMetallicRoughness.baseColorTexture;return}
     const {source}=doc.textures[t.index]
     if(moved.has(source))return
-    const {bufferView,...rest}=doc.images[source],v=doc.bufferViews[bufferView],small=images[rest.name]
-    const bytes=small?.bytes??data.slice(v.byteOffset,v.byteOffset+v.byteLength)
-    moved.set(source,pictures.push({...rest,mimeType:small?.mimeType??rest.mimeType,bufferView:store(bytes)})-1)
+    const {bufferView,...rest}=doc.images[source],v=doc.bufferViews[bufferView]
+    const start=v.byteOffset||0
+    moved.set(source,pictures.push({...rest,bufferView:store(data.slice(start,start+v.byteLength))})-1)
   })
   doc.textures=doc.textures.map(t=>({...t,source:moved.get(t.source)??0}))
   Object.assign(doc,{nodes,meshes,accessors,images:pictures,bufferViews:views,buffers:[{}]})

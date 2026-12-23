@@ -122,8 +122,10 @@ async function start(){
   let shade=true
   const routes=[0,1,2].map(n=>route(L,plan,sets,{pergola:n>0,shelter:n>1}))
   const path=()=>routes[phase]
-  const best=1.55
-  let sharp=best,slow=16,restore=0
+  // At rest the picture uses every pixel of the screen. While moving, the resolution
+  // drops to a pace that the phone can keep up with.
+  const best=Math.min(3,devicePixelRatio),top=Math.min(2,best)
+  let pace=top,sharp=top,slow=16,restore=0
   let pose=path().pose('uitzicht'),spot='uitzicht',refresh,walk=null,height=pose.sit??eye
   const plan2d=drawPlan($('#map'),L)
   function move(){
@@ -511,14 +513,24 @@ async function start(){
       redraw()
     }
     // A slower phone gets a coarser picture while moving and a sharp one at rest.
-    const busy=!!(playing||walk||keys.size||stick().some(Boolean)||drag)
-    if(busy&&!immersive&&dirty&&passed<400){
-      slow=slow*.9+.1*passed
-      const lowest=playing?.8:1
-      if(slow>(playing?22:30)&&sharp>lowest){sharp=Math.max(lowest,sharp-.25);slow=16;resize()}
-    }else if(!busy&&sharp<best&&!immersive&&!dirty){
+    const busy=!!(playing||walk||keys.size||stick().some(Boolean)||drag&&drag.far>=8)
+    if(immersive)restore=0
+    else if(busy){
+      const lowest=Math.min(top,playing?.8:1)
+      if(dirty&&passed<400){
+        slow=slow*.9+.1*passed
+        if(slow>(playing||pace>1.5?22:30)&&pace>lowest){pace=Math.max(lowest,pace-.25);slow=16}
+      }
+      const wanted=Math.max(pace,lowest)
+      if(sharp!==wanted){sharp=wanted;resize()}
+    }else if(sharp<best&&!dirty){
       if(!restore)restore=t
-      if(t-restore>350){sharp=best;restore=0;resize()}
+      if(t-restore>350){
+        // Try a little more again next time.
+        pace=Math.min(top,pace+.25)
+        sharp=best;restore=0
+        resize()
+      }
     }
     if(busy)restore=0
     if(!dirty&&!immersive)return

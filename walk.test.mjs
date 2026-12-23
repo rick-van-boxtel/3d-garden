@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync,readdirSync} from 'node:fs'
+import {readFileSync} from 'node:fs'
 import {fitModel,layout} from './measurements.mjs'
 import {design} from './design.mjs'
 import {placement} from './furniture.mjs'
@@ -134,8 +134,7 @@ test('De zomertijd op de jaarschuif klopt met de klok, voor elk jaar',()=>{
   }
 })
 test('Het compacte model geeft hetzelfde model terug, zonder de vervangen verdieping',()=>{
-  const glb=new Uint8Array(readFileSync('garden.glb')),names=readdirSync('walk/maps/model')
-  const images=Object.fromEntries(names.map(name=>[name.replace('.webp',''),{bytes:readFileSync('walk/maps/model/'+name),mimeType:'image/webp'}]))
+  const glb=new Uint8Array(readFileSync('garden.glb'))
   const read=buffer=>{
     const view=new DataView(buffer),n=view.getUint32(12,true)
     const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,n)))
@@ -143,9 +142,13 @@ test('Het compacte model geeft hetzelfde model terug, zonder de vervangen verdie
       const a=doc.accessors[i],v=doc.bufferViews[a.bufferView]
       return new type(buffer.slice(28+n+(v.byteOffset||0),28+n+(v.byteOffset||0)+a.count*{VEC3:3,VEC2:2,SCALAR:1}[a.type]*type.BYTES_PER_ELEMENT))
     }
-    return {doc,get}
+    const image=({bufferView})=>{
+      const {byteOffset=0,byteLength}=doc.bufferViews[bufferView]
+      return Buffer.from(buffer.slice(28+n+byteOffset,28+n+byteOffset+byteLength))
+    }
+    return {doc,get,image}
   }
-  const before=read(glb.slice().buffer),packed=pack(glb,images),after=read(unpack(packed.slice().buffer))
+  const before=read(glb.slice().buffer),packed=pack(glb),after=read(unpack(packed.slice().buffer))
   const left=new Map(after.doc.nodes.map(node=>[node.name,node]))
   let gone=0
   for(const node of before.doc.nodes){
@@ -164,9 +167,13 @@ test('Het compacte model geeft hetzelfde model terug, zonder de vervangen verdie
     }
   }
   assert.ok(gone>5&&gone<16)
-  // Every picture that is left has a smaller copy, so none came along unnoticed.
-  assert.deepEqual(after.doc.images.map(i=>i.name+'.webp').sort(),names.sort())
-  assert.ok(after.doc.images.every(i=>i.mimeType==='image/webp'))
+  // The pictures are the originals, byte for byte. The wood map is not used here.
+  assert.deepEqual(after.doc.images.map(i=>i.name).sort(),['dakgrind','gras','grond','klei','steen'])
+  for(const picture of after.doc.images){
+    const original=before.doc.images.find(i=>i.name===picture.name)
+    assert.equal(picture.mimeType,original.mimeType)
+    assert.ok(after.image(picture).equals(before.image(original)),picture.name)
+  }
   // Edited measurements still apply.
   assert.ok(fitModel(unpack(packed.slice().buffer),base,layout(base,{depth:8.9})).byteLength>1e7)
 })
