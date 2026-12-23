@@ -28,3 +28,9 @@ const written=options=>{
 }
 export const short=written({day:'numeric',month:'short'})
 export const long=written({weekday:'short',day:'numeric',month:'long',year:'numeric'})
+
+// Hold UTC across a Dutch clock change, including the interpolated ray in the
+// year animation. Only a discrete seasonal comparison can opt into wall time.
+export function shiftedClock(minutes,fromOffset,toOffset,fixedClock=false){
+  return fixedClock?minutes:minutes+toOffset-fromOffset
+}

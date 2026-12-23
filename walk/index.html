@@ -31,62 +31,97 @@
     </div>
   </header>
   <div id="stick" aria-hidden="true"><span></span></div>
-  <div id="open">
-    <button aria-expanded="false" aria-controls="places"><i data-icon="map"></i><span>Plekken</span></button>
-    <button aria-expanded="false" aria-controls="light"><i data-icon="sun"></i><span id="when"></span></button>
-  </div>
-  <section id="places" class="sheet" aria-label="Plekken" hidden>
-    <button class="close" aria-label="Sluiten"><i data-icon="close"></i></button>
-    <svg id="map" aria-hidden="true"></svg>
-    <div>
-      <h2>Binnen</h2>
-      <button data-spot="bank">Op de bank</button>
-      <button data-spot="keuken">Keuken</button>
-      <h2>Buiten</h2>
-      <button data-spot="pui">Bij de deur</button>
-      <button data-spot="tafel">Aan tafel</button>
-      <button data-spot="lounge">Lounge</button>
-      <button data-spot="gazon">Gazon</button>
+  <nav id="open" aria-label="Wandeling">
+    <button aria-expanded="false" aria-controls="places"><i data-icon="map"></i>Plekken<i data-icon="later"></i></button>
+    <button aria-expanded="false" aria-controls="light"><i data-icon="sun"></i><span>Daglicht<small id="when"></small></span><i data-icon="later"></i></button>
+  </nav>
+  <button id="pause" hidden><i data-icon="pause"></i><span></span></button>
+  <section id="places" class="sheet" aria-labelledby="placesTitle" hidden>
+    <div class="heading">
+      <h2 id="placesTitle" tabindex="-1">Plekken</h2>
+      <button class="close" aria-label="Plekken sluiten"><i data-icon="close"></i></button>
+    </div>
+    <div class="destinations">
+      <svg id="map" aria-hidden="true"></svg>
+      <div>
+        <h3>Binnen</h3>
+        <button data-spot="uitzicht">Woonkamer</button>
+        <button data-spot="bank">Op de bank</button>
+        <button data-spot="keuken">Keuken</button>
+        <h3>Buiten</h3>
+        <button data-spot="pui">Bij de deur</button>
+        <button data-spot="tafel">Aan tafel</button>
+        <button data-spot="lounge">Lounge</button>
+        <button data-spot="gazon">Gazon</button>
+      </div>
     </div>
   </section>
-  <section id="light" class="sheet" aria-label="Seizoen, tijd en weer" hidden>
-    <button class="close" aria-label="Sluiten"><i data-icon="close"></i></button>
-    <div id="date" role="group" aria-label="Datum">
-      <button id="earlier" type="button" aria-label="Een dag eerder"><i data-icon="earlier"></i></button>
-      <label><span></span><input id="day" type="date" aria-label="Kies een datum"></label>
-      <button id="later" type="button" aria-label="Een dag later"><i data-icon="later"></i></button>
+  <section id="light" class="sheet" aria-labelledby="lightTitle" hidden>
+    <div class="heading">
+      <button id="return" aria-label="Terug naar Daglicht" hidden><i data-icon="back"></i></button>
+      <h2 id="lightTitle" tabindex="-1">Daglicht</h2>
+      <button class="close" aria-label="Daglicht sluiten"><i data-icon="close"></i></button>
     </div>
-    <div class="track">
-      <button id="playyear" class="play" type="button"></button>
-      <div>
-        <input id="year" type="range" min="1" max="365" step="1" aria-label="Dag van het jaar">
-        <div id="months" aria-hidden="true"><b></b><i>j</i><i>f</i><i>m</i><i>a</i><i>m</i><i>j</i><i>j</i><i>a</i><i>s</i><i>o</i><i>n</i><i>d</i></div>
+    <div id="quick" class="page">
+      <div class="choice seasons" role="group" aria-label="Kies een seizoen">
+        <button data-season="05-15" title="15 mei"><i data-icon="spring"></i>Lente</button>
+        <button data-season="06-21" title="21 juni"><i data-icon="sun"></i>Zomer</button>
+        <button data-season="10-21" title="21 oktober"><i data-icon="fall"></i>Herfst</button>
+        <button data-season="12-21" title="21 december"><i data-icon="winter"></i>Winter</button>
       </div>
-      <output for="year"></output>
-    </div>
-    <div class="track">
-      <button id="play" class="play" type="button"></button>
-      <div>
-        <input id="time" type="range" min="300" max="1350" step="5" value="780" aria-label="Lokale tijd in Kaatsheuvel">
-        <div id="sunlight" aria-hidden="true"><b></b><i></i><i></i></div>
+      <div id="quickTime">
+        <div id="timeTrack" class="track">
+          <div>
+            <input id="time" type="range" min="300" max="1350" step="5" value="780" aria-label="Lokale tijd in Kaatsheuvel">
+            <div id="sunlight" aria-hidden="true"><b></b><i></i><i></i></div>
+          </div>
+          <div class="clock"><output for="time"></output><small id="zone"></small></div>
+        </div>
       </div>
-      <div class="clock"><output for="time"></output><small id="zone"></small></div>
+      <div class="choice" role="group" aria-label="Weer">
+        <button data-weather="zon"><i data-icon="sun"></i>Zon</button>
+        <button data-weather="sluier"><i data-icon="haze"></i>Sluier</button>
+        <button data-weather="bewolkt"><i data-icon="cloud"></i>Bewolkt</button>
+      </div>
+      <div class="options">
+        <button aria-controls="calendar"><i data-icon="calendar"></i>Datum en afspelen<span id="dateText"></span><i data-icon="later"></i></button>
+        <button aria-controls="canopy"><i data-icon="fall"></i>Druif en lichtinval<span id="coverText"></span><i data-icon="later"></i></button>
+      </div>
     </div>
-    <div class="choice" role="group" aria-label="Weer">
-      <button data-weather="zon"><i data-icon="sun"></i>Zon</button>
-      <button data-weather="sluier"><i data-icon="haze"></i>Sluier</button>
-      <button data-weather="bewolkt"><i data-icon="cloud"></i>Bewolkt</button>
+    <div id="calendar" class="page" hidden>
+      <div id="date" role="group" aria-label="Datum">
+        <button id="earlier" type="button" aria-label="Een dag eerder"><i data-icon="earlier"></i></button>
+        <label><span></span><input id="day" type="date" aria-label="Kies een datum"></label>
+        <button id="later" type="button" aria-label="Een dag later"><i data-icon="later"></i></button>
+      </div>
+      <div class="track">
+        <div>
+          <input id="year" type="range" min="1" max="365" step="1" aria-label="Dag van het jaar">
+          <div id="months" aria-hidden="true"><b></b><i>j</i><i>f</i><i>m</i><i>a</i><i>m</i><i>j</i><i>j</i><i>a</i><i>s</i><i>o</i><i>n</i><i>d</i></div>
+        </div>
+        <output for="year"></output>
+      </div>
+      <div id="exactTime"></div>
+      <p id="sun"></p>
+      <div id="playback">
+        <button id="play" class="play" type="button"></button>
+        <button id="playyear" class="play" type="button"></button>
+      </div>
+      <label id="timeMode"><input id="fixedClock" type="checkbox" checked>Zelfde kloktijd bij seizoensknoppen</label>
     </div>
-    <div id="vine" role="group" aria-label="Bladgroei van de druif">
-      <span>Druif</span>
-      <div class="choice">
+    <div id="canopy" class="page" hidden>
+      <div id="vine" class="choice" role="group" aria-label="Bladgroei van de druif">
         <button data-cover="jong">Jong</button>
         <button data-cover="verwacht">Verwacht</button>
         <button data-cover="vol">Dicht</button>
       </div>
+      <p id="growth"></p>
+      <div id="estimate">
+        <div>Hemellicht via de pui <strong id="daylight"></strong></div>
+        <div class="meter" aria-hidden="true"><div></div></div>
+        <p>Bij bewolking, vergeleken met de tuin van nu. Directe zon valt buiten deze schatting.</p>
+      </div>
     </div>
-    <p id="sun"></p>
-    <p id="daylight"></p>
   </section>
   <div id="hint" role="status" hidden></div>
   <div id="load"><div>
@@ -96,16 +131,29 @@
   </div></div>
   <dialog aria-labelledby="title">
     <form method="dialog"><button aria-label="Sluiten"><i data-icon="close"></i></button></form>
-    <h1 id="title">Wandel door huis en tuin</h1>
-    <p><b>Kijken</b> doe je door te slepen. <b>Lopen</b> kan op twee manieren. Tik op de grond en je loopt erheen, of duw de ronde knop in de richting die je op wilt. Op een toetsenbord gebruik je de pijlen of WASD.</p>
-    <p>Onder <b>Plekken</b> kies je waar je naartoe gaat. Tik nog een keer op dezelfde plek om er direct te zijn. De tuindeur gaat vanzelf open.</p>
-    <p>Bovenin vergelijk je de fases. <b>Nu</b> is de tuin zoals die is, <b>Pergola</b> voegt de pergola met druif en de eettafel toe en <b>Compleet</b> ook de overkapping met de loungebank. Binnen verandert het daglicht mee.</p>
-    <p>Met de knop met de zon kies je elke gewenste dag en tijd. Tik op de datum voor de kalender, of schuif door het jaar. De bovenste afspeelknop laat een heel jaar voorbijkomen op hetzelfde tijdstip, de onderste een hele dag van zonsopkomst tot zonsondergang. De gele balk onder de tijd loopt van zonsopkomst tot zonsondergang. De blauwe streep onder de jaarschuif is de zomertijd. Gaat die in, dan schuift de klok een uur mee. Zo blijft de zon op zijn plek. Je kunt ondertussen rondkijken. </p>
-    <p>Kies zon, sluierbewolking of een dichte wolkenlucht. Bij <b>Druif</b> vergelijk je een jonge plant, de verwachte groei na zo’n vijf jaar en een dichte plant. In de winter is de druif kaal. Het percentage beschrijft alleen diffuus hemellicht via de pui ten opzichte van <b>Nu</b>. Directe zon valt daarbuiten. Het weer is een visuele impressie. De helderheid is niet in lux gemeten.</p>
-    <p>De wandeling gebruikt je opgeslagen maten en het compacte ontwerp met kabels. Ooghoogte is 1,61 m staand en ongeveer 1,20 m zittend. De keuken, de binnendeur en de meubels in huis zijn een schatting. Schaduw en materialen zijn indicatief. Bekijk voor de berekening de <a href="daglicht.html">daglichtstudie</a>.</p>
-    <h2>Quest 2 · proefversie</h2>
-    <p id="support">De VR-knop verschijnt in een browser met ondersteuning voor immersive WebXR. Open deze pagina via HTTPS in de Quest-browser.</p>
-    <p>Gebruik de bril binnen in een vrije ruimte met de veiligheidsgrens aan. Blijf op je plek. Wijs met je controller naar de grond en druk de trekker in bij een groene ring. Met de zijknop draai je per stap.</p>
+    <h1 id="title">Zo werkt de wandeling</h1>
+    <p>Sleep om rond te kijken. Tik op de grond om te lopen, gebruik de ronde knop of druk op de pijltjes of WASD.</p>
+    <details>
+      <summary>De tuin vergelijken</summary>
+      <p><b>Nu</b> toont je huidige tuin. <b>Pergola</b> voegt de pergola met druif en de eettafel toe. Bij <b>Compleet</b> zie je ook de overkapping met loungebank.</p>
+      <p>Kies bij <b>Plekken</b> een bestemming of tik op de plattegrond. Kies Woonkamer om terug te keren naar het beginbeeld. De tuindeur opent vanzelf.</p>
+    </details>
+    <details>
+      <summary>Seizoenen, weer en afspelen</summary>
+      <p>Open <b>Daglicht</b> en kies een seizoen, tijd en weertype. De gele balk geeft aan wanneer de zon boven de horizon staat.</p>
+      <p>Bij <b>Datum en afspelen</b> kun je een datum kiezen, een dag van zonsopkomst tot zonsondergang bekijken of een jaar afspelen. De blauwe streep geeft de zomertijd aan. Bij het schuiven en afspelen gaat de klok een uur mee bij de tijdwissel. Zo blijven de schaduwen vloeiend bewegen.</p>
+      <p>De vier seizoensknoppen vergelijken standaard dezelfde lokale tijd. Zet <b>Zelfde kloktijd</b> uit om ook hier de klok mee te laten schuiven.</p>
+    </details>
+    <details>
+      <summary>Hoe betrouwbaar is het licht?</summary>
+      <p>Onder <b>Druif en lichtinval</b> zie je een schatting van het hemellicht door de achterpui. De kamer is niet in lux gemeten. In de <a href="daglicht.html">daglichtstudie</a> vind je ook de berekening van de directe zon.</p>
+      <p>De wandeling gebruikt je opgeslagen maten en het compacte ontwerp met kabels. Ooghoogte is 1,61 m staand en ongeveer 1,20 m zittend. Keuken, binnendeur, meubels, schaduw en materialen zijn benaderingen.</p>
+    </details>
+    <details>
+      <summary>Quest 2 · proefversie</summary>
+      <p id="support">De VR-knop verschijnt bij ondersteuning voor immersive WebXR. Open deze pagina via HTTPS in de Quest-browser.</p>
+      <p>Gebruik de bril binnen in een vrije ruimte met de veiligheidsgrens aan. Blijf op je plek. Wijs met je controller naar de grond en druk de trekker in bij een groene ring. Met de zijknop draai je per stap.</p>
+    </details>
     <small>Huizen en zonstand volgen het tuinmodel. Kaartgegevens © OpenStreetMap-bijdragers. De tuin is een ontwerpschets.</small>
   </dialog>
   <script src="wandelen.js"></script>

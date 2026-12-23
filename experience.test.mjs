@@ -67,3 +67,21 @@ test('Alle 83 zichtbare planken houden hun beslag bij gewijzigde tuinmaten, de p
     }
   }
 })
+
+test('De jaarsimulatie houdt de zon op koers bij beide tijdwissels, ook in een schrikkeljaar',async()=>{
+  const {shiftedClock,summer,dateOf}=await import('./walk/calendar.mjs')
+  const {daylight,direction,facadeBearing}=await import('./solar.mjs')
+  for(let year=2026;year<=2045;year++){
+    const [spring,autumn]=summer(year)
+    for(const [day,change] of [[spring-1,60],[autumn,-60]]){
+      const a=daylight(dateOf(year,day)),b=daylight(dateOf(year,day+1))
+      const next=shiftedClock(780,a.offset,b.offset)
+      assert.equal(next,780+change)
+      assert.equal(shiftedClock(next,b.offset,a.offset),780)
+      assert.equal(shiftedClock(780,a.offset,b.offset,true),780)
+      const before=direction(a.position(780),facadeBearing),after=direction(b.position(next),facadeBearing)
+      const cos=before.reduce((sum,x,i)=>sum+x*after[i],0)
+      assert.ok(Math.acos(cos)*180/Math.PI<.5)
+    }
+  }
+})

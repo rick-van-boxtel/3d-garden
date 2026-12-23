@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
-import {createElement,Map as Plan,Sun,CloudSun,Cloud,Play,Pause,ArrowLeft,ChevronLeft,ChevronRight,Glasses,CircleHelp,X} from 'lucide'
+import {createElement,Map as Plan,Sun,CloudSun,Cloud,Sprout,Leaf,Snowflake,CalendarDays,Play,Pause,ArrowLeft,ChevronLeft,ChevronRight,Glasses,CircleHelp,X} from 'lucide'
 import base from '../layout.json'
 import {fitModel,layout,transforms} from '../measurements.mjs'
 import {design} from '../design.mjs'
@@ -17,7 +17,8 @@ import {fenceDetail} from './fence.mjs'
 import {grapeLeaves,gardenColors} from './foliage.mjs'
 import {skylight,front} from './house-plan.mjs'
 import {shadows} from './shadows.mjs'
-import {dateOf,dayOf,daysIn,first,last,long,shift,short,summer,valid} from './calendar.mjs'
+import {dateOf,dayOf,daysIn,first,last,long,shift,shiftedClock,short,summer,valid} from './calendar.mjs'
+import {panels} from './panels.mjs'
 import {drawPlan} from './plan.mjs'
 import {joystick} from './joystick.mjs'
 import {grass,contact,surfaces,skyDome} from './materials.mjs'
@@ -27,7 +28,7 @@ import {expected,loading,paint} from './loading.mjs'
 import {compile,settled,upload} from './warm.mjs'
 
 const $=selector=>document.querySelector(selector)
-const icons={map:Plan,back:ArrowLeft,
+const icons={map:Plan,back:ArrowLeft,spring:Sprout,fall:Leaf,winter:Snowflake,calendar:CalendarDays,pause:Pause,
   sun:Sun,haze:CloudSun,cloud:Cloud,earlier:ChevronLeft,later:ChevronRight,vr:Glasses,help:CircleHelp,close:X}
 for(const i of document.querySelectorAll('i[data-icon]')){
   i.replaceWith(createElement(icons[i.dataset.icon],{width:21,height:21,'aria-hidden':'true'}))
@@ -188,19 +189,13 @@ async function start(){
   }
   for(const b of document.querySelectorAll('[data-spot]'))b.onclick=()=>{
     const name=b.dataset.spot,end=path().pose(name)
-    if(walk&&spot===name){arrive(end);return}
+    if(walk&&spot===name){sheet(null);arrive(end);return}
     select(name)
     sheet(null)
     walkTo(end.x,end.z,end)
   }
-  function sheet(id){
-    for(const s of document.querySelectorAll('.sheet'))s.hidden=s.id!==id
-    for(const b of document.querySelectorAll('#open button'))b.setAttribute('aria-expanded',String(b.getAttribute('aria-controls')===id))
-    $('#open').hidden=$('#stick').hidden=!!id
-    if(id==='places'){plan2d.boxes(path().boxes);plan2d.here(pose)}
-  }
-  for(const b of document.querySelectorAll('#open button'))b.onclick=()=>sheet(b.getAttribute('aria-controls'))
-  for(const b of document.querySelectorAll('.sheet .close'))b.onclick=()=>sheet(null)
+  select(spot)
+  const sheet=panels(()=>{plan2d.boxes(path().boxes);plan2d.here(pose)})
   $('#map').onclick=e=>{
     const [x,z]=plan2d.point(e)
     select(null)
@@ -266,6 +261,12 @@ async function start(){
     $('#months b').style.cssText=`--from:${(from-1)/(year.max-1)};--to:${(to-1)/(year.max-1)}`
     $('#day').value=date
     write('#date span',long(date))
+    write('#dateText',short(date))
+    for(const b of document.querySelectorAll('[data-season]')){
+      b.setAttribute('aria-pressed',String(date.slice(5)===b.dataset.season))
+    }
+    write('[data-spot="tafel"]',p&&sets.dining.fits?'Aan tafel':'Terras')
+    write('[data-spot="lounge"]',s&&sets.lounge.fits?'Lounge':'Tuinhoek')
     write('output[for=year]',short(date))
     const top=light.position((light.rise+light.set)/2).altitude
     write('#sun',`De zon komt deze dag tot ${Math.round(top)}° hoog.`)
@@ -276,8 +277,15 @@ async function start(){
       b.disabled=!p
       b.setAttribute('aria-pressed',String(p&&b.dataset.cover===settings.cover))
     }
-    write('#daylight',p?`≈ ${Math.round(share*100)}% van het hemellicht via de pui blijft over bij bewolking, vergeleken met Nu.`:
-      'Nu is de referentie. Kies Pergola of Compleet om de invloed van de druif te zien.')
+    const percent=Math.round(share*100)
+    const vine={jong:'Jonge druif',verwacht:'Druif van circa vijf jaar',vol:'Dichtbegroeide druif'}
+    $('#vine').hidden=!p
+    $('#estimate').hidden=!p
+    write('#coverText',p?(plant.leaves?$('[data-cover="'+settings.cover+'"]').textContent:'Kaal'):'Geen pergola')
+    write('#growth',p?`${vine[settings.cover]} · ${short(date)}. ${plant.leaves?'':'De druif heeft nu geen blad.'}`:
+      'Kies bovenaan Pergola of Compleet om de bladgroei en het effect op het licht te bekijken.')
+    write('#daylight',`≈ ${percent}%`)
+    $('#estimate .meter div').style.width=percent+'%'
   }
   // What depends on the time. While a year plays, part is the elapsed share of the day,
   // so the sun glides from one date to the next.
@@ -286,7 +294,7 @@ async function start(){
     minutes=T.MathUtils.clamp(clock,+slider.min,+slider.max)
     ray.fromArray(direction(light.position(minutes),bearing))
     if(part){
-      const same=clock+tomorrow.offset-light.offset
+      const same=T.MathUtils.clamp(shiftedClock(clock,light.offset,tomorrow.offset),+slider.min,+slider.max)
       const later=corner.fromArray(direction(tomorrow.position(same),bearing))
       ray.lerp(later,part).normalize()
     }
@@ -378,21 +386,31 @@ async function start(){
     playing=what?{what,last:0,part:0,left:daysIn(+date.slice(0,4))}:null
     for(const [name,button] of Object.entries(buttons)){
       const on=name===what
-      button.replaceChildren(createElement(on?Pause:Play,{width:20,height:20,'aria-hidden':'true'}))
-      button.setAttribute('aria-label',on?'Pauzeren':name==='day'?'Dag afspelen':'Jaar afspelen')
+      const label=on?'Pauzeren':name==='day'?'Dag afspelen':'Jaar afspelen'
+      button.replaceChildren(createElement(on?Pause:Play,{width:17,height:17,'aria-hidden':'true'}),label)
+      button.setAttribute('aria-pressed',String(on))
     }
+    $('#pause').hidden=!what
+    write('#pause span',what==='day'?'Dag pauzeren':'Jaar pauzeren')
     redraw()
   }
   play(null)
+  $('#pause').onclick=()=>play(null)
+  for(const b of document.querySelectorAll('[data-season]'))b.onclick=()=>{
+    if(playing)play(null)
+    resume=false
+    go(date.slice(0,5)+b.dataset.season,$('#fixedClock').checked)
+    shine()
+  }
   for(const [name,button] of Object.entries(buttons))button.onclick=()=>play(playing?.what===name?null:name)
   // Keep the time of the sun when the clocks change. Otherwise the sun, and every
   // shadow with it, jumps back an hour between two days.
-  function go(next){
+  function go(next,fixedClock=false){
     const before=light.offset
     date=next
     season()
-    clock+=light.offset-before
-    if(light.offset!==before)message(light.offset>before?'Zomertijd: de klok gaat een uur vooruit.':'Wintertijd: de klok gaat een uur terug.')
+    clock=shiftedClock(fixedClock?minutes:clock,before,light.offset,fixedClock)
+    if(!fixedClock&&light.offset!==before)message(light.offset>before?'Zomertijd · klok één uur vooruit':'Wintertijd · klok één uur terug')
   }
   function advance(time){
     if(playing.what==='day'){
