@@ -5,7 +5,7 @@ import {Box3} from 'three'
 import {layout} from './measurements.mjs'
 import {design} from './design.mjs'
 import {conditions} from './walk/conditions.mjs'
-import {covers,opening,present,sag,shadeSet,sizes,stands} from './shade.mjs'
+import {blocked,covers,opening,present,sag,shadeSet,sizes,stands} from './shade.mjs'
 
 const base=JSON.parse(readFileSync('layout.json')),study=JSON.parse(readFileSync('model/light/shade.json'))
 const bounds=parts=>{
@@ -42,6 +42,12 @@ test('Het grote harmonicadoek vult de opening tot aan de gevelbalk',()=>{
   const plan=design(base,0,true,true),o=opening(plan)
   const {min,max}=bounds(shadeSet('harmonica',plan,1,'heel').filter(p=>p.material==='Doek'))
   for(const gap of [min.x-o.x,o.x1-max.x,min.z-o.z,o.z1-max.z])assert.ok(gap>=0&&gap<.06,String(gap))
+})
+test('Een groter of verder uitgetrokken doek houdt meer hemellicht tegen',()=>{
+  const plan=design(base,0,true,true),harmonica=(...a)=>blocked(plan,'harmonica',...a)
+  assert.ok(harmonica('dicht','heel')>harmonica('dicht','voor')&&harmonica('dicht','heel')<=.9)
+  assert.ok(harmonica('dicht','heel')>harmonica('half','heel')&&harmonica('open','heel')<.1)
+  assert.ok(blocked(plan,'spandoek','dicht','heel')>blocked(plan,'spandoek','dicht','voor'))
 })
 test('Doeken zijn in de winter opgeborgen',()=>{
   assert.ok(!present('harmonica','2027-03-31')&&present('harmonica','2027-04-01')&&!present('spandoek','2027-11-01'))

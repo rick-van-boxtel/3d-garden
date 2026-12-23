@@ -101,6 +101,15 @@ function spandoek(plan,whole){
   }
   return b.finish()
 }
+// Share of the light over the opening that a cover stops. The cloth itself passes about
+// 10%, as in model/light/shade-summary.py.
+export function blocked(plan,kind,position,size){
+  const o=opening(plan),width=o.x1-o.x,depth=o.z1-o.z,whole=size==='heel'
+  const area=kind==='harmonica'
+    ?(whole?width:accordion.length)*stands[position]*(whole?depth:accordion.width)
+    :whole?(width-sail.slack)*(depth-sail.slack):sail.length*sail.width
+  return .9*Math.min(1,area/(width*depth))
+}
 export function shadeSet(kind,plan,share=1,size='voor'){
   const whole=size==='heel'
   return {harmonica:()=>whole?harmonica(plan,share,9,9):harmonica(plan,share),
