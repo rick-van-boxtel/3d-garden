@@ -17,8 +17,12 @@ test('de moestuin past op de strook en niets staat in elkaar',()=>{
   // Only the last bed borders the blackberry, which has soil along the screen.
   for(const [i,b] of plot.beds.slice(1).entries())assert.ok(b.z0-plot.beds[i].z1>=.599)
   assert.ok(plot.strip.z0>plot.beds[2].z1&&plot.strip.z1-plot.strip.z0>=.44)
-  // The grey door swings open against the wall and needs a square metre.
-  assert.ok(plot.beds[0].z0>=1)
+  // The grey door, held by its stop, stays above the terrace. The rest of its swing would
+  // hit the rack against the wall.
+  const {door,trellis,pots}=plot
+  assert.ok(door.x>base.tx&&door.z<plot.beds[0].z0)
+  assert.ok(pots.every(p=>p.x+p.r<door.x)&&trellis.x1<door.x)
+  assert.ok(plot.beds[0].z0-trellis.z-.20>=.6)
   // Room to empty the compost bins and to wheel a container out.
   assert.ok(plot.containers[0].z-plot.containers[0].depth/2-plot.screen.end>=.899)
 })

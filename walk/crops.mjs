@@ -59,7 +59,8 @@ const cucumber={outline:serrate(plain([[.40,0],[.16,.16],[.06,.52],[.30,.92],[.6
       root:[.40,0],veins:[[1.94,0],[.86,.94],[.86,-.94],[.28,.80],[.28,-.80],[1.34,.52],[1.34,-.52]]}
 // Two plants share one picture, so a material serves both.
 export const pictures={
-  breed:pair('Komkommer',cucumber,cucumber,{strong:.6}),
+  breed:pair('Komkommer',cucumber,
+    {outline:plain([[0,0],[.02,.05],[.22,.09],[.50,.36],[.90,.50],[1.30,.44],[1.70,.22],[2,0]]),veins:[[1.94,0],[1.1,.42],[1.1,-.42]]},{strong:.6}),
   samengesteld:pair('Tomaat',
     {outline:compound(tomato,[1.42,.62,.27],lobed),veins:veinsOf(tomato,[1.42,.62])},
     {outline:compound(three,[.78,1.2,.44],[[.04,.12],[.12,.72],[.28,1],[.48,.86],[.72,.44],[.9,.12]]),veins:veinsOf(three,[.78,1.2])}),
@@ -80,7 +81,7 @@ export const pictures={
 
 const looks={
   bonen:['samengesteld',1,'467d32'],tomaten:['samengesteld',0,'3f7438'],komkommers:['breed',0,'4d7f36'],
-  aardbeien:['getand',0,'3a7033'],braam:['getand',1,'447238'],
+  aardbeien:['getand',0,'3a7033'],braam:['getand',1,'447238'],jasmijn:['breed',1,'2c5730'],
   sla:['krop',0,'93bd4c'],biet:['krop',1,'3f6b35'],wortel:['fijn',0,'44752f'],kruiden:['fijn',1,'6f9465']
 }
 export const look=crop=>{
@@ -89,7 +90,7 @@ export const look=crop=>{
 }
 const soil=bed.height-.015
 
-export function planting({beds,screen,strip,pots}){
+export function planting({beds,screen,strip,pots,trellis}){
   const random=seeded(1933),out={}
   for(let i=0;i<4;i++)random()
   for(const crop of Object.keys(looks))out[crop]={leaves:[],fruit:[],flowers:[],stems:[]}
@@ -181,7 +182,7 @@ export function planting({beds,screen,strip,pots}){
   }
   const [chard,spices]=halves(beans),[roots,heads]=halves(tomatoes)
   const red=['8ab548','55272b','9cc05e','6f9440']
-  rows(heads,2,3,(root,i)=>{
+  rows(heads,2,Math.max(2,Math.round((heads[3]-heads[2])/.27)),(root,i)=>{
     for(let k=0;k<26;k++){
       const t=k/25,a=k*2.4+i,tone=red[i%4]
       leaf('sla',root,[.012*Math.cos(a),.004+.02*t,.012*Math.sin(a)],a,.16+1.15*t,(.092-.040*t)*random(.9,1.1),
@@ -225,6 +226,24 @@ export function planting({beds,screen,strip,pots}){
     }
   })
   for(const [i,{x:px,z:pz}] of pots.entries())bush('kruiden',[px,.29,pz],20+i,56,.10,['8d9f96','5f9048'][i])
+  // Star jasmine on the rack against the wall: evergreen, with white stars in summer.
+  {
+    const {x0,x1,z,height}=trellis,wide=x1-x0
+    for(let i=0;i<5;i++){
+      const stem=[],u=random(-.05,.05),to=x0+wide*(i+.5)/5
+      for(let k=0;k<=20;k++){
+        const t=k/20
+        stem.push([(x0+x1)/2+u+(to-(x0+x1)/2-u)*Math.min(1,t*1.8)+.03*Math.sin(t*14+i),.03+t*(height-.08),z+.05*(1-Math.min(1,t*6))+.012*Math.cos(t*20+i)])
+      }
+      out.jasmijn.stems.push({points:stem,r:.005,tone:'5b4636',woody:true})
+    }
+    for(let i=0;i<wide*height*760;i++){
+      const h=.10+(height-.04)*random()**.92,low=Math.min(1,h/.45),x=(x0+x1)/2+(random()-.5)*(wide+.10)*(.35+.65*low),off=.02+.10*random()
+      const root=[x,h,z],turn=random(-.9,.9)
+      hanging('jasmijn',root,[0,0,off],[turn,.35+.7*random(),1],random(-1.1,1.1),.034+.016*random(),{order:random(0,.8),plant:i,tone:random()<.14?'6f9440':null})
+      if(i%26===3)for(let j=0;j<4;j++)out.jasmijn.flowers.push({root,at:[.022*Math.cos(j*2.1),.018*j-.02,off+.022+.010*Math.sin(j*3)],size:.0125,order:random(),turn:j+i,tip:1.1})
+    }
+  }
   // One thornless blackberry in the middle of the long side of the screen. Its canes fan
   // out over that side and stay low, or they would take the sun from the strawberries.
   const ground=.02,high=1.20,wall=screen.z-.045,middle=(strip.x0+strip.x1)/2,stool=[middle,ground,wall-.12]

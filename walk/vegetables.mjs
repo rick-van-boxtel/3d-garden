@@ -219,9 +219,15 @@ function timberwork(plot,style,bare){
     if(!bare)plank(s.x1,s.x1+.016,y,y+.045,plot.hide.z0,plot.hide.z1)
   }
   if(!bare)for(const z of [plot.hide.z0+w/2,plot.hide.z1-w/2])post(s.x1-w/2,z,w,.01,compost.screen+.02)
-  // The paths. Along the ivy the layer thins out into the soil.
-  const g=plot.ground,path=(x,z)=>.046+.005*bumps(x*.5,z*.5)-.05*Math.max(0,1-(x-g.x0)/.10)
-  for(const [x1,z,z1] of [[g.terrace,g.z0,g.turn],[g.x1,g.turn,plot.strip.z0],[g.x1,plot.strip.z1,g.z1]]){
+  // A rack of its own in front of the wall, so nothing is drilled into the brick.
+  const t=plot.trellis
+  for(const x of [t.x0,t.x1])post(x,t.z,.045,.01,t.height)
+  for(const y of [.32,t.height-.045])plank(t.x0,t.x1,y,y+.045,t.z-.014,t.z+.014)
+  for(let y=.62;y<t.height-.1;y+=.29)rod('Draad',V(t.x0,y,t.z),V(t.x1,y,t.z),.0014,4)
+  for(let x=t.x0+.19;x<t.x1-.05;x+=.19)rod('Draad',V(x,.34,t.z),V(x,t.height-.04,t.z),.0014,4)
+  // The paths and all the ground around the plants.
+  const g=plot.ground,path=(x,z)=>.046+.005*bumps(x*.5,z*.5)
+  for(const [x1,z,z1] of [[g.terrace,g.z0,g.turn],[g.x1,g.turn,g.z1]]){
     const m=mound(g.x0,x1,z,z1,path,.05),uv=m.attributes.uv,p=m.attributes.position
     for(let i=0;i<uv.count;i++)uv.setXY(i,p.getX(i)/.8,p.getZ(i)/.8)
     add('Pad',m)
@@ -311,7 +317,7 @@ const produce={
   aardbeien:{shape:()=>lathe([[0,-.017],[.006,-.013],[.012,-.002],[.0125,.006],[.007,.012],[0,.013]]),from:'c9cf8a',to:'c4161c',rough:.4},
   braam:{shape:drupes,far:()=>new T.IcosahedronGeometry(1,1),from:'a8323a',to:'1d1022',rough:.35}
 }
-const blooms={aardbeien:'fbfaf2',braam:'f6ecf0'}
+const blooms={aardbeien:'fbfaf2',jasmijn:'fdfcf6',braam:'f6ecf0'}
 
 export function vegetables(L,root,textures,cloth,look='hout',bare=false){
   const style=styles[look],plot=vegetablePlot(L,look),group=new T.Group(),solids=[]
@@ -335,7 +341,7 @@ export function vegetables(L,root,textures,cloth,look='hout',bare=false){
     return m
   })
   const path=loose(style.path)
-  const materials={Pad:plain(0xffffff,.95,{...path,normalScale:new T.Vector2(.9,.9)}),Wit:plain(0xe6e2d7,.7,{normalMap:nerf,roughnessMap:mat,normalScale:new T.Vector2(.35,-.35)}),
+  const materials={Pad:plain(0xffffff,.95,{...path,normalScale:new T.Vector2(.9,.9)}),
     Stuc:plain(0xebe5d8,.95,{normalMap:korrel,normalScale:new T.Vector2(.5,-.5)}),Deksteen:plain(0xcfc0a4,.8,{normalMap:korrel,roughnessMap:mat,normalScale:new T.Vector2(.25,-.25)}),Plank0:wood[0],Plank1:wood[1],Plank2:wood[2],Kops:plain(0xcdb79a,.9,{map:cloth.kops}),Schroef:plain(0xaeb2b0,.4,{metalness:.7}),
     Grond:ground([.50,.46,.43]),Vers:ground([.72,.62,.44]),Rijp:ground([.36,.32,.29]),Bamboe:plain(0xb9a064,.6),Draad:plain(0x3c4a3f,.6),
     Groenblad:plain(0x5f7f33,.8,two),Oudblad:plain(0x6d4a28,.95,two),Stro:plain(0xb79d5e,.9,two),Schil:plain(0xa8642c,.7,two),
@@ -401,7 +407,7 @@ export function vegetables(L,root,textures,cloth,look='hout',bare=false){
     parts.push({crop,leaves,shades,depth,mesh,g,low,form,lines,hung,sphere})
   }
 
-  const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),turn=new T.Quaternion(),up=new T.Vector3(0,1,0),scale=new T.Vector3(),matrix=new T.Matrix4(),hue=new T.Color()
+  const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),turn=new T.Quaternion(),spin=new T.Quaternion(),up=new T.Vector3(0,1,0),front=new T.Vector3(1,0,0),scale=new T.Vector3(),matrix=new T.Matrix4(),hue=new T.Color()
   const autumn=[new T.Color('#c99a26'),new T.Color('#8a4a24')]
   let shown=''
   function grow(date){
@@ -419,7 +425,7 @@ export function vegetables(L,root,textures,cloth,look='hout',bare=false){
         let s=size(o.plant,o.onset)
         if(o.onset===null){
           // A blackberry keeps the size of its leaves and drops them, the others shrink.
-          if(crop==='braam')s=clamp((now.size-o.order)*6)
+          if(crop==='braam'||crop==='jasmijn')s=clamp((now.size-o.order)*6)
           else s*=clamp((s*1.5-o.order*.9)*5)
         }
         sizes[i]=s
@@ -457,7 +463,9 @@ export function vegetables(L,root,textures,cloth,look='hout',bare=false){
           if(s<.05)continue
           const grown=f.onset===undefined?now.size:1
           spot.set(f.root[0]+f.at[0]*grown,f.root[1]+f.at[1]*grown,f.root[2]+f.at[2]*grown)
-          matrix.compose(spot,turn.setFromAxisAngle(up,f.turn),scale.setScalar(f.size*s))
+          if(f.tip)turn.setFromAxisAngle(front,f.tip).multiply(spin.setFromAxisAngle(up,f.turn))
+          else turn.setFromAxisAngle(up,f.turn)
+          matrix.compose(spot,turn,scale.setScalar(f.size*s))
           o.setMatrixAt(k,matrix)
           // Tomatoes turn orange before they are red. Beans and cucumbers simply stay green.
           const ripe=clamp(now.ripe*1.7-f.order*.7)
