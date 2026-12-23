@@ -5,78 +5,137 @@ import seen from './neighborhood.json' with {type:'json'}
 // The houses, sheds, fences and streets around the garden. Volumes follow the same
 // surroundings.json as the shadows and renders, details follow neighborhood.json.
 const colors={
-  kader:0xe9e4d8,glas:0x3c4b5c,staal:0x2c3338,grijs:0x59626a,zink:0x9a9fa1,beton:0xb9b8b1,paal:0x55585a,
-  paneel:0x141a26,cel:0x1f2b44,wit:0xe6e6e2,groen:0x4f6636,
+  kader:0xe9e4d8,glas:0x49586a,staal:0x2c3338,grijs:0x59626a,zink:0x8d9294,alu:0xb4b7b6,beton:0xb9b8b1,paal:0x55585a,
+  paneel:0x141a26,cel:0x1c2740,wit:0xe6e6e2,groen:0xffffff,pan:0x343638,lamel:0x5a636b,deur:0x59626a,
   weg:0x86716a,stoep:0xb9b4aa,tegel:0xaaa59d,gras:0x7f9354,perk:0x6d5a48,vlonder:0x9a7050,
   // Tints of the brick, timber and gravel textures.
-  grind:0xcabda3,rood:0xf4e4dc,bruin:0x9a8f8c,donker:0xc4b1a9,plank:0xc2b19b,delen:0xe8dcc6
+  grind:0xcabda3,rood:0xffffff,bruin:0xffffff,donker:0xf2ded6,plank:0xf6ecdc,delen:0xffffff
 }
 const tint=Object.fromEntries(Object.entries(colors).map(([k,c])=>[k,new T.Color(c)]))
-const surface={rood:'brick',bruin:'brick',donker:'brick',plank:'wood',delen:'wood',pan:'tiles',grind:'grit'}
+const surface={rood:'red',bruin:'brown',donker:'brown',plank:'wood',delen:'wood',dak:'tiles',grind:'grit',glas:'glass',cel:'glass',lamel:'slats',groen:'leaves'}
 const ground={lawn:[0xe6ebe1,0x8b9a62],path:[0xd6dad1,0x9d9891]}
+// Sizes follow our own house: bricks of 22 by 6,25 cm and pantiles of 25,5 by 32 cm.
+const course={wide:8*.255,long:8*.32}
 
-function repeating(width,height,paint){
+function repeating(width,height,paint,data=false){
   if(typeof document==='undefined')return null
   const c=document.createElement('canvas')
   c.width=width
   c.height=height
   paint(c.getContext('2d'))
   const map=new T.CanvasTexture(c)
-  map.colorSpace=T.SRGBColorSpace
+  if(!data)map.colorSpace=T.SRGBColorSpace
   map.wrapS=map.wrapT=T.RepeatWrapping
   map.anisotropy=8
   return map
 }
-// Four stretchers by sixteen courses. The tile covers 0,88 by 0,99 m.
-const brickMap=()=>repeating(256,256,g=>{
-  g.fillStyle='#b7aca0'
-  g.fillRect(0,0,256,256)
-  const shades=['#93523f','#80483a','#8d5b49','#724539','#9a5f48','#654843']
-  for(let j=0;j<16;j++)for(let i=-1;i<4;i++){
-    g.fillStyle=shades[(i*7+j*11+((i*j)&3)+7)%6]
-    g.fillRect(i*64+(j%2)*32+1.5,j*16+1.5,61,13)
-    if(i<0&&j%2)g.fillRect(3*64+32+1.5,j*16+1.5,61,13)
+// The patterns are fixed, not random.
+const series=seed=>()=>{
+  seed=seed+0x6d2b79f5|0
+  let t=Math.imul(seed^seed>>>15,1|seed)
+  t=t+Math.imul(t^t>>>7,61|t)^t
+  return ((t^t>>>14)>>>0)/4294967296
+}
+// Sixteen stretchers by 64 courses, 3,52 by 4 m, so that no repeat is visible in a facade.
+const brickMap=(joint,shades,seed)=>repeating(1024,1024,g=>{
+  const next=series(seed)
+  g.fillStyle=joint
+  g.fillRect(0,0,1024,1024)
+  for(let j=0;j<64;j++)for(let i=0;i<16;i++){
+    const color=shades[Math.floor(next()**1.7*shades.length)],marks=Array.from({length:4},()=>[next()*50,next()*9,4+next()*14,1.5+next()*3,next()])
+    for(const x of i===15&&j%2?[i*64+32,-32]:[i*64+j%2*32]){
+      g.fillStyle=color
+      g.fillRect(x+1.3,j*16+1.4,61.4,13.4)
+      for(const [u,v,w,h,k] of marks){
+        g.fillStyle=k<.5?'rgba(30,18,14,.16)':'rgba(255,228,205,.13)'
+        g.fillRect(x+2+u,j*16+2+v,Math.min(w,60-u),h)
+      }
+    }
   }
 })
-// Six courses of pantiles, each with a hollow, a roll and a shadow below the lap. 1,8 by 2,1 m.
-const tileMap=()=>repeating(256,256,g=>{
-  const wave=g.createLinearGradient(0,0,32,0)
-  for(const [at,color] of [[0,'#24262a'],[.18,'#393c41'],[.5,'#44474d'],[.72,'#5b5f66'],[.88,'#3d4045'],[1,'#1c1e21']])wave.addColorStop(at,color)
+// Height of a pantile across its width, and the rise to the lap over the next course.
+const roll=[0,.015,.04,.05,.029,.011,0,0,0]
+const tileHeight=(x,y)=>{
+  const k=(x-Math.floor(x))*8,i=Math.floor(k),t=k-i
+  return roll[i]+(roll[(i+1)%9]-roll[i])*t*t*(3-2*t)+(y-Math.floor(y))*.028
+}
+const tileMap=()=>repeating(512,512,g=>{
+  const image=g.createImageData(512,512)
+  for(let y=0;y<512;y++)for(let x=0;x<512;x++){
+    const down=y/64%1,tile=Math.floor(x/64)*5+Math.floor(y/64)*3
+    // The gutter of a tile and the strip below a lap catch less light.
+    let light=.72+tileHeight(x/64,0)*7+(tile*7%5-2)*.018
+    light*=down<.16?.34+down*4.1:1
+    if(down>.96)light*=1.25
+    const i=(y*512+x)*4
+    image.data.set([52*light,54*light,57*light,255],i)
+  }
+  g.putImageData(image,0,0)
+})
+const tileRelief=()=>repeating(512,512,g=>{
+  const image=g.createImageData(512,512),n=new T.Vector3()
+  for(let y=0;y<512;y++)for(let x=0;x<512;x++){
+    const d=.25/64,across=(tileHeight(x/64+d,0)-tileHeight(x/64-d,0))/(2*d*.255)
+    n.set(-across,y%64>61?-1.6:.028/.32,1).normalize()
+    image.data.set([(n.x+1)*127.5,(n.y+1)*127.5,(n.z+1)*127.5,255],(y*512+x)*4)
+  }
+  g.putImageData(image,0,0)
+},true)
+// Eight boards, 1,56 m wide and 2 m long.
+const woodMap=()=>repeating(512,512,g=>{
+  const next=series(11),shades=['#a98c69','#9b7f5e','#b39672','#94795a','#a58763','#bb9f7b','#8f7354','#ad906c']
+  g.fillStyle='#33291f'
+  g.fillRect(0,0,512,512)
   for(let i=0;i<8;i++){
     g.save()
-    g.translate(i*32,0)
-    g.fillStyle=wave
-    g.fillRect(0,0,32,256)
+    g.beginPath()
+    g.rect(i*64+3,0,58,512)
+    g.clip()
+    g.fillStyle=shades[i]
+    g.fillRect(i*64,0,64,512)
+    for(let k=0;k<16;k++){
+      g.fillStyle=k%3?`rgba(70,48,30,${.06+next()*.14})`:`rgba(255,236,208,${.05+next()*.1})`
+      g.fillRect(i*64+next()*62,0,1+next()*3,512)
+    }
+    for(let k=0;k<4;k++){
+      g.fillStyle='rgba(72,46,28,.55)'
+      g.beginPath()
+      g.ellipse(i*64+10+next()*44,16+next()*480,2+next()*2.5,3+next()*3.5,0,0,7)
+      g.fill()
+    }
     g.restore()
   }
-  for(let j=0;j<6;j++){
-    const y=j*256/6,lap=g.createLinearGradient(0,y,0,y+256/6)
-    lap.addColorStop(0,'rgba(0,0,0,.55)')
-    lap.addColorStop(.12,'rgba(0,0,0,.12)')
-    lap.addColorStop(1,'rgba(255,255,255,.06)')
-    g.fillStyle=lap
-    g.fillRect(0,y,256,256/6)
+})
+// Shutter slats of 5,5 cm, eight per tile.
+const slatMap=()=>repeating(8,128,g=>{
+  for(let j=0;j<8;j++){
+    const shine=g.createLinearGradient(0,j*16,0,j*16+16)
+    for(const [at,color] of [[0,'#777'],[.15,'#e6e6e6'],[.55,'#fff'],[.86,'#b5b5b5'],[.9,'#444'],[1,'#444']])shine.addColorStop(at,color)
+    g.fillStyle=shine
+    g.fillRect(0,j*16,8,16)
   }
 })
-// Eight boards of 14,5 cm with narrow gaps, 1,28 m wide.
-const woodMap=()=>repeating(256,128,g=>{
-  g.fillStyle='#4a4038'
-  g.fillRect(0,0,256,128)
-  const shades=['#b9a78f','#ab9880','#c0ae97','#a6937b','#b4a28b']
-  for(let i=0;i<8;i++){
-    g.fillStyle=shades[(i*3)%5]
-    g.fillRect(i*32+1.5,0,29,128)
-    g.fillStyle='rgba(70,52,38,.18)'
-    for(let k=0;k<3;k++)g.fillRect(i*32+5+k*8+(i*5+k*3)%4,0,1.4,128)
+// Dense foliage, 1 m wide.
+const leafMap=()=>repeating(512,512,g=>{
+  const next=series(23),greens=['#2f4a24','#3d5c2c','#4a6d33','#5b7f3d','#6f9549','#36532a']
+  g.fillStyle='#1c2c17'
+  g.fillRect(0,0,512,512)
+  for(let i=0;i<2600;i++){
+    const x=next()*512,y=next()*512,r=6+next()*7,turn=next()*3
+    g.fillStyle=greens[Math.min(5,Math.floor(i/2600*4+next()*2.4))]
+    for(const dx of [0,512])for(const dy of [0,512]){
+      g.beginPath()
+      g.ellipse(x+(x<256?dx:-dx),y+(y<256?dy:-dy),r,r*.55,turn,0,7)
+      g.fill()
+    }
   }
 })
 
-// Light speckles for gravel and grass, 1,6 m wide. The pattern is fixed, not random.
+// Light speckles for gravel and grass, 1,6 m wide.
 const speckle=(g,size,range)=>{
   g.fillStyle='#d0d0d0'
   g.fillRect(0,0,256,256)
-  let seed=7
-  const next=()=>(seed=(seed*16807)%2147483647)/2147483647
+  const next=series(7)
   for(let i=0;i<256*256/size/size*1.4;i++){
     const light=Math.round(205-range+next()*range*1.25)
     g.fillStyle=`rgb(${light},${light},${light})`
@@ -85,7 +144,7 @@ const speckle=(g,size,range)=>{
     g.fill()
   }
 }
-const gritMap=()=>repeating(256,256,g=>speckle(g,6,95))
+const gritMap=()=>repeating(256,256,g=>speckle(g,4,70))
 const grassMap=()=>repeating(256,256,g=>speckle(g,3,60))
 // Paving of 30 by 30 cm, 1,2 m wide.
 const pavingMap=()=>repeating(256,256,g=>{
@@ -99,25 +158,57 @@ const pavingMap=()=>repeating(256,256,g=>{
   }
 })
 
+// Parts of [from,to] that none of the given intervals cover.
+function rest(from,to,taken){
+  const out=[]
+  for(const [a,b] of [...taken].sort((p,q)=>p[0]-q[0])){
+    if(a>from+.01)out.push([from,Math.min(a,to)])
+    from=Math.max(from,b)
+  }
+  if(from<to-.01)out.push([from,to])
+  return out.filter(([a,b])=>b>a)
+}
+// The part of a polygon of [u,y] points below the line through (u1,t1) and (u2,t2).
+function below(points,u1,t1,u2,t2){
+  const over=([u,y])=>y-(t1+(t2-t1)*(u-u1)/(u2-u1)),out=[]
+  points.forEach((p,i)=>{
+    const q=points[(i+1)%points.length],a=over(p),b=over(q)
+    if(a<=1e-6)out.push(p)
+    if((a>1e-6)!==(b>1e-6)&&Math.abs(a)>1e-6&&Math.abs(b)>1e-6){
+      const t=a/(a-b)
+      out.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t])
+    }
+  })
+  return out
+}
+const recess=.12
+
 // Collects flat faces per surface, so that a building takes a few draw calls.
 class Building{
   constructor(){
-    this.lists={brick:[],tiles:[],wood:[],grit:[],paint:[]}
+    this.lists={red:[],brown:[],tiles:[],wood:[],grit:[],slats:[],leaves:[],glass:[],paint:[]}
     this.boxes=[]
+    this.walls=[]
+    this.holes=[]
   }
-  face(points,color){
-    const [a,b,c]=points
-    const n=new T.Vector3().crossVectors(new T.Vector3(...b).sub(new T.Vector3(...a)),new T.Vector3(...c).sub(new T.Vector3(...a))).normalize()
-    const kind=surface[color]||'paint'
-    const uv=p=>{
-      const along=Math.abs(n.x)>.7?p[2]:p[0]
-      if(kind==='tiles')return [(Math.abs(n.z)>.1?p[0]:p[2])/1.8,p[1]/1.3]
-      if(kind==='grit')return [p[0]/1.6,p[2]/1.6]
-      if(kind==='brick')return [along/.88,p[1]/.99]
-      return color==='delen'?[p[1]/1.28,along]:[along/1.28,p[1]]
+  // out points away from the building, shade darkens a point from 1 to 0.
+  face(points,color,{out,uv,shade}={}){
+    const v=points.map(p=>new T.Vector3(...p)),n=new T.Vector3().crossVectors(v[1].clone().sub(v[0]),v[2].clone().sub(v[0])).normalize()
+    if(out&&n.dot(new T.Vector3(...out))<0){
+      n.negate()
+      points=[...points].reverse()
     }
-    for(let i=1;i<points.length-1;i++)for(const p of [a,points[i],points[i+1]])
-      this.lists[kind].push({p,n,uv:kind==='paint'?null:uv(p),color:tint[color]})
+    const kind=surface[color]||'paint'
+    const place=uv||(p=>{
+      const along=Math.abs(n.x)>.7?p[2]+1.3:p[0]
+      if(kind==='grit')return [p[0]/1.6,p[2]/1.6]
+      if(kind==='leaves')return Math.abs(n.y)>.7?[p[0],p[2]]:[along,p[1]]
+      if(kind==='slats')return [along,p[1]/.44]
+      if(kind==='wood')return color==='delen'?[p[1]/1.2,along/2]:[along/1.56,p[1]/2]
+      return [along/3.52,p[1]/4]
+    })
+    for(let i=1;i<points.length-1;i++)for(const p of [points[0],points[i],points[i+1]])
+      this.lists[kind].push({p,n,uv:kind==='paint'||kind==='glass'?null:place(p),color:tint[color],light:shade?shade(p):1})
   }
   box(x1,x2,z1,z2,y1,y2,color){
     const v=(x,y,z)=>[x?x2:x1,y?y2:y1,z?z2:z1]
@@ -128,105 +219,231 @@ class Building{
     this.face([v(0,1,1),v(1,1,1),v(1,1,0),v(0,1,0)],color)
     this.face([v(0,0,0),v(1,0,0),v(1,0,1),v(0,0,1)],color)
   }
+  // A closed profile of [q,y] points between two positions along x, z or y.
+  beam(axis,from,to,profile,color){
+    const at=(s,[q,y])=>axis==='x'?[s,y,q]:axis==='z'?[q,y,s]:[q,s,y]
+    const middle=profile.reduce((m,p)=>[m[0]+p[0]/profile.length,m[1]+p[1]/profile.length],[0,0])
+    const way=(q,y)=>axis==='x'?[0,y,q]:axis==='z'?[q,y,0]:[q,0,y],end=axis==='x'?[1,0,0]:axis==='z'?[0,0,1]:[0,1,0]
+    profile.forEach((p,i)=>{
+      const q=profile[(i+1)%profile.length]
+      this.face([at(from,p),at(to,p),at(to,q),at(from,q)],color,{out:way((p[0]+q[0])/2-middle[0],(p[1]+q[1])/2-middle[1])})
+    })
+    this.face(profile.map(p=>at(from,p)),color,{out:end.map(v=>-v)})
+    this.face(profile.map(p=>at(to,p)),color,{out:end})
+  }
+  pipe(x,z,y1,y2,r,color){
+    this.beam('y',y1,y2,Array.from({length:8},(_,i)=>[x+r*Math.cos(i*Math.PI/4),z+r*Math.sin(i*Math.PI/4)]),color)
+  }
   solid(x1,x2,z1,z2,h){
     this.boxes.push(new T.Box3(new T.Vector3(x1,0,z1),new T.Vector3(x2,h,z2)))
   }
-  extension(x1,x2,z1,z2,h,wall='bruin',edge='kader',top='grind'){
+  // A wall across z (axis 'z') or x. The top is a height, or a function with a bend.
+  wall(axis,plane,side,u1,u2,y1,top,color,{bend,eave}={}){
+    this.walls.push({axis,plane,side,u1,u2,y1,top,color,bend,eave})
+  }
+  raise({axis,plane,side,u1,u2,y1,top,color,bend,eave}){
+    const at=(u,y,deep=0)=>axis==='z'?[u,y,plane-side*deep]:[plane-side*deep,y,u]
+    const out=axis==='z'?[0,0,side]:[side,0,0],height=typeof top==='number'?()=>top:top
+    const holes=this.holes.filter(h=>h.axis===axis&&h.side===side&&Math.abs(h.plane-plane)<.01&&h.u1>u1-.01&&h.u2<u2+.01&&h.y2<Math.max(height(h.u1),height(h.u2)))
+    const sorted=list=>[...new Set(list)].sort((a,b)=>a-b)
+    const us=sorted([u1,u2,...(bend?[bend]:[]),...holes.flatMap(h=>[h.u1,h.u2])]),high=Math.max(...us.map(height))
+    const ys=sorted([y1,high,...holes.flatMap(h=>[h.y1,h.y2]),...(y1<.4?[.4]:[]),...(eave?[eave-.7,eave-.25]:[])]).filter(y=>y>=y1&&y<=high)
+    // Soft shade below the eaves and at the foot of the wall.
+    const shade=p=>{
+      const y=p[1]
+      let light=y1<.4&&y<.4?.78+.22*Math.max(0,y)/.4:1
+      if(eave)light*=y>eave-.25?.62:y>eave-.7?1-.38*(y-eave+.7)/.45:1
+      return light
+    }
+    for(let i=1;i<us.length;i++)for(let j=1;j<ys.length;j++){
+      const [a,b,c,d]=[us[i-1],us[i],ys[j-1],ys[j]],u=(a+b)/2,y=(c+d)/2
+      if(holes.some(h=>u>h.u1&&u<h.u2&&y>h.y1&&y<h.y2))continue
+      const part=below([[a,c],[b,c],[b,d],[a,d]],a,height(a),b,height(b))
+      if(part.length>2)this.face(part.map(p=>at(...p)),color,{out,shade})
+    }
+    for(const h of holes){
+      h.used=true
+      const dark=k=>({out:k,shade:()=>.55}),{u1:a,u2:b,y1:c,y2:d}=h,across=axis==='z'?[1,0,0]:[0,0,1]
+      this.face([at(a,c),at(a,d),at(a,d,recess),at(a,c,recess)],color,dark(across))
+      this.face([at(b,c),at(b,d),at(b,d,recess),at(b,c,recess)],color,dark(across.map(v=>-v)))
+      this.face([at(a,d),at(b,d),at(b,d,recess),at(a,d,recess)],color,dark([0,-1,0]))
+      this.face([at(a,c),at(b,c),at(b,c,recess),at(a,c,recess)],color,dark([0,1,0]))
+    }
+  }
+  // mates are extensions with the same roof, which need no trim in between.
+  extension(x1,x2,z1,z2,h,wall='bruin',edge='kader',top='grind',mates=[]){
     this.solid(x1,x2,z1,z2,h)
-    this.box(x1,x2,z1,z2,-.06,h-.1,wall)
-    // A raised trim around the roof covering.
-    this.box(x1-.03,x2+.03,z1-.03,z2+.03,h-.1,h-.05,edge)
-    for(const [a,b,c,d] of [[x1-.03,x2+.03,z1-.03,z1+.12],[x1-.03,x2+.03,z2-.12,z2+.03],[x1-.03,x1+.12,z1,z2],[x2-.12,x2+.03,z1,z2]])
-      this.box(a,b,c,d,h-.05,h,edge)
-    this.box(x1+.12,x2-.12,z1+.12,z2-.12,h-.05,h-.02,top)
+    for(const [axis,plane,side,a,b] of [['z',z1,-1,x1,x2],['z',z2,1,x1,x2],['x',x1,-1,z1,z2],['x',x2,1,z1,z2]])
+      this.wall(axis,plane,side,a,b,-.06,h-.08,wall,{eave:h-.02})
+    this.box(x1,x2,z1,z2,h-.12,h-.04,top)
+    const near=.08,meets=(p,q)=>Math.abs(p-q)<near
+    const taken=[
+      mates.filter(m=>meets(m[3],z1)||m[2]<z1-near&&m[3]>z1+near).map(m=>[m[0]-near,m[1]+near]),
+      mates.filter(m=>meets(m[2],z2)||m[2]<z2-near&&m[3]>z2+near).map(m=>[m[0]-near,m[1]+near]),
+      mates.filter(m=>meets(m[1],x1)).map(m=>[m[2],m[3]]),
+      mates.filter(m=>meets(m[0],x2)).map(m=>[m[2],m[3]])
+    ]
+    const strip=(a,b,c,d)=>{
+      this.box(a,b,c,d,h-.13,h-.015,edge)
+      this.box(a-.008,b+.008,c-.008,d+.008,h-.015,h,edge==='kader'?'alu':edge)
+    }
+    for(const [a,b] of rest(x1-.03,x2+.03,taken[0]))strip(a,b,z1-.03,z1+.05)
+    for(const [a,b] of rest(x1-.03,x2+.03,taken[1]))strip(a,b,z2-.05,z2+.03)
+    for(const [a,b] of rest(z1+.05,z2-.05,taken[2]))strip(x1-.03,x1+.05,a,b)
+    for(const [a,b] of rest(z1+.05,z2-.05,taken[3]))strip(x2-.05,x2+.03,a,b)
   }
   // An opening in a wall across z (axis 'z') or x, on the side the wall faces (-1 or 1).
-  opening(axis,wall,side,u1,u2,y1,y2,kind,n=1){
+  opening(axis,plane,side,u1,u2,y1,y2,kind,n=1){
+    // On a wall that cannot be cut, the frame stands in front.
+    if(this.closed)plane+=side*(recess+.015)
     const put=(a,b,c,d,near,far,color)=>{
-      const p=wall+side*near,q=wall+side*far,low=Math.min(p,q),high=Math.max(p,q)
+      const p=plane+side*near,q=plane+side*far,low=Math.min(p,q),high=Math.max(p,q)
       if(axis==='z')this.box(a,b,low,high,c,d,color)
       else this.box(low,high,a,b,c,d,color)
     }
-    if(kind==='garage'){
-      put(u1-.06,u2+.06,y1,y2+.06,0,.03,'staal')
-      const rows=5,h=(y2-y1)/rows
-      for(let i=0;i<rows;i++)put(u1,u2,y1+h*i+.012,y1+h*(i+1)-.012,.03,.05,'grijs')
-      return
+    const ring=(a,b,c,d,size,near,far,color)=>{
+      put(a,a+size,c,d,near,far,color)
+      put(b-size,b,c,d,near,far,color)
+      put(a+size,b-size,c,c+size,near,far,color)
+      put(a+size,b-size,d-size,d,near,far,color)
     }
+    const pane=(a,b,c,d,deep)=>{
+      const at=(u,y)=>axis==='z'?[u,y,plane-side*deep]:[plane-side*deep,y,u],out=axis==='z'?[0,0,side]:[side,0,0]
+      put(a,b,c,d,-recess-.01,-deep-.006,'staal')
+      // The upper part mirrors a lighter piece of the sky.
+      this.face([at(a+.012,c+.012),at(b-.012,c+.012),at(b-.012,d-.012),at(a+.012,d-.012)],'glas',{out,shade:p=>p[1]>(c+d)/2?.95:.5})
+    }
+    // Shutters hang in front of the wall.
     if(kind==='rolluik'){
-      put(u1-.05,u2+.05,y1,y2,0,.05,'staal')
-      const rows=9,h=(y2-y1)/rows
-      for(let i=0;i<rows;i++)put(u1,u2,y1+h*i+.01,y1+h*(i+1)-.01,.05,.06,'grijs')
-      put(u1-.07,u2+.07,y2-.02,y2+.16,0,.19,'staal')
+      put(u1,u2,y1,y2,0,.03,'lamel')
+      put(u1-.05,u1,y1,y2,0,.055,'staal')
+      put(u2,u2+.05,y1,y2,0,.055,'staal')
+      put(u1,u2,y1,y1+.05,.03,.045,'staal')
+      this.beam(axis==='z'?'x':'z',u1-.07,u2+.07,[[0,.17],[.09,.17],[.19,.06],[.19,-.01],[0,-.01]].map(([q,y])=>[plane+side*q,y2+y]),'staal')
       put(u1-.05,u2+.05,y1-.06,y1,0,.09,'beton')
       return
     }
-    put(u1-.03,u2+.03,y1-.03,y2+.03,0,.03,kind==='deur'?'staal':'kader')
-    if(kind==='deur'){
-      put(u1+.04,u2-.04,y1,y2-.04,.03,.05,'grijs')
-      put((u1+u2)/2-.16,(u1+u2)/2+.16,y1+1.05,y2-.4,.05,.055,'glas')
+    if(!this.closed)this.holes.push({axis,plane,side,u1,u2,y1,y2})
+    if(kind==='garage'){
+      ring(u1,u2,y1,y2,.05,-recess,-.05,'staal')
+      const rows=5,h=(y2-y1-.1)/rows
+      put(u1+.05,u2-.05,y1+.05,y2-.05,-recess-.01,-.1,'staal')
+      for(let i=0;i<rows;i++)put(u1+.05,u2-.05,y1+.05+h*i+.008,y1+.05+h*(i+1)-.008,-.1,-.08,'grijs')
       return
     }
-    if(kind==='raam')put(u1-.05,u2+.05,y1-.09,y1-.03,0,.09,'beton')
-    const width=(u2-u1)/n
+    if(kind==='deur'){
+      ring(u1,u2,y1,y2,.06,-recess,-.05,'kader')
+      put(u1+.06,u2-.06,y1+.06,y2-.06,-recess-.01,-.075,'deur')
+      const m=(u1+u2)/2
+      put(m-.17,m+.17,y1+1.03,y2-.36,-.075,-.068,'staal')
+      put(m-.14,m+.14,y1+1.06,y2-.39,-.068,-.064,'glas')
+      put(u2-.17,u2-.13,y1+.95,y1+1.2,-.075,-.03,'zink')
+      put(u1-.03,u2+.03,y1-.08,y1+.02,-.05,.08,'beton')
+      return
+    }
+    ring(u1,u2,y1,y2,.06,-recess,-.045,'kader')
+    if(kind==='raam')put(u1-.03,u2+.03,y1-.07,y1,-.05,.05,'beton')
+    // Tall windows are divided by transoms.
+    if(y2-y1>3)for(const t of [.38,.72])put(u1+.06,u2-.06,y1+(y2-y1)*t-.03,y1+(y2-y1)*t+.03,-recess,-.045,'kader')
+    const width=(u2-u1-.06)/n
     for(let i=0;i<n;i++){
-      const a=u1+width*i+.045,b=u1+width*(i+1)-.045
-      put(a,b,y1+.05,y2-.05,.03,.036,'glas')
+      const a=u1+.03+width*i+.03,b=u1+.03+width*(i+1)-.03
+      if(i)put(a-.06,a,y1+.06,y2-.06,-recess,-.045,'kader')
       // Opening lights have a second frame, set slightly forward.
-      if(i===(kind==='pui'?n-2:0)&&(n>1||kind==='pui')){
-        for(const [c,d,e,f] of [[a,a+.05,y1+.05,y2-.05],[b-.05,b,y1+.05,y2-.05],[a,b,y1+.05,y1+(kind==='pui'?.2:.1)],[a,b,y2-.1,y2-.05]])
-          put(c,d,e,f,.036,.05,'kader')
-      }
+      const turns=i===(kind==='pui'?n-2:0)&&(n>1||kind==='pui'),size=turns?.065:0
+      if(turns)ring(a-.012,b+.012,y1+.05,y2-.05,.065,-.09,-.03,'kader')
+      pane(a+size,b-size,y1+.06+size*.8,y2-.06-size*.8,.085)
+      if(turns)put(b-.04,b-.02,(y1+y2)/2-.1,(y1+y2)/2+.03,-.03,-.005,kind==='pui'?'staal':'zink')
     }
   }
-  house([x1,x2,z1,z2],[a1,a2,c1,c2],eave,ridge,alongX,wall='donker',gutters=true){
+  // joint is the neighbouring roof that this one runs into: [end, position of the valley at the eaves].
+  // gaps are parts of the eaves at the high side that lie inside a neighbour.
+  house([x1,x2,z1,z2],[a1,a2,c1,c2],eave,ridge,alongX,{wall='donker',verge='kader',gutters=true,joint,gaps=[[],[]]}={}){
     this.solid(x1,x2,z1,z2,eave)
     this.solid(...(alongX?[a1,a2,c1+(c2-c1)*.25,c2-(c2-c1)*.25]:[a1+(a2-a1)*.25,a2-(a2-a1)*.25,c1,c2]),(eave+ridge)/2)
-    this.box(x1,x2,z1,z2,-.06,eave,wall)
-    this.box(x1-.012,x2+.012,z1-.012,z2+.012,-.06,.32,'bruin')
-    const thick=.16,at=(p,q,y)=>alongX?[p,y,q]:[q,y,p]
+    const thick=.16,at=(p,q,y)=>alongX?[p,y,q]:[q,y,p],along=alongX?'x':'z'
     const [p1,p2,q1,q2]=alongX?[a1,a2,c1,c2]:[c1,c2,a1,a2]
-    const [w1,w2]=alongX?[x1,x2]:[z1,z2],middle=(q1+q2)/2
-    const put=(points,color,flip)=>this.face((flip!==alongX)?points:[...points].reverse(),color)
-    const bar=(p,q,r,s,y1,y2,color)=>alongX?this.box(p,q,r,s,y1,y2,color):this.box(r,s,p,q,y1,y2,color)
-    // Walls run up to the underside of the tiles.
-    put([at(w1,q1,eave),at(w1,q2,eave),at(w1,middle,ridge-thick)],wall,false)
-    put([at(w2,q1,eave),at(w2,q2,eave),at(w2,middle,ridge-thick)],wall,true)
-    // Where a roof runs into its neighbour, the gutter stops at the wall.
-    const g1=p1<w1-1?w1:p1,g2=p2>w2+1?w2:p2
-    for(const [q,flip] of [[q1,true],[q2,false]]){
-      put([at(p1,q,eave),at(p2,q,eave),at(p2,middle,ridge),at(p1,middle,ridge)],'pan',flip)
-      put([at(p1,q,eave-thick),at(p2,q,eave-thick),at(p2,middle,ridge-thick),at(p1,middle,ridge-thick)],'kader',!flip)
-      put([at(p1,q,eave-thick),at(p2,q,eave-thick),at(p2,q,eave),at(p1,q,eave)],'kader',flip)
-      put([at(p1,q,eave-thick),at(p1,q,eave),at(p1,middle,ridge),at(p1,middle,ridge-thick)],'kader',flip)
-      put([at(p2,q,eave-thick),at(p2,q,eave),at(p2,middle,ridge),at(p2,middle,ridge-thick)],'kader',!flip)
-      if(gutters)bar(g1,g2,Math.min(q,q+(flip?-.12:.12)),Math.max(q,q+(flip?-.12:.12)),eave-.13,eave-.02,'zink')
+    const [w1,w2,v1,v2]=alongX?[x1,x2,z1,z2]:[z1,z2,x1,x2],middle=(q1+q2)/2
+    const steep=(ridge-eave)/((q2-q1)/2),top=q=>ridge-steep*Math.abs(q-middle),flat=eave-thick
+    const [side,gable]=alongX?['z','x']:['x','z']
+    this.wall(side,v1,-1,w1,w2,-.06,flat,wall,{eave:flat})
+    this.wall(side,v2,1,w1,w2,-.06,flat,wall,{eave:flat})
+    // Gables run up to the underside of the tiles. An end inside the neighbour has none.
+    if(joint?.[0]!==1)this.wall(gable,w1,-1,v1,v2,-.06,q=>top(q)-thick,wall,{bend:middle})
+    if(joint?.[0]!==2)this.wall(gable,w2,1,v1,v2,-.06,q=>top(q)-thick,wall,{bend:middle})
+    // Ends of the roof at the eaves. The valley runs from there to the end of the ridge.
+    const e1=joint?.[0]===1?joint[1]:p1,e2=joint?.[0]===2?joint[1]:p2
+    const slant=Math.hypot(1,steep),uv=p=>{
+      const [q,s]=alongX?[p[2],p[0]]:[p[0],p[2]]
+      return [s/course.wide,-Math.abs(q-middle)*slant/course.long]
     }
-    bar(p1,p2,middle-.1,middle+.1,ridge-.05,ridge+.045,'staal')
+    for(const [k,q,v] of [[0,q1,v1],[1,q2,v2]]){
+      const way=k?1:-1,outward=alongX?[0,1,way]:[way,1,0],under=outward.map(n=>-n),level=alongX?[0,0,way]:[way,0,0]
+      this.face([at(e1,q,eave),at(e2,q,eave),at(p2,middle,ridge),at(p1,middle,ridge)],'dak',{out:outward,uv})
+      this.face([at(e1,q,flat),at(e2,q,flat),at(p2,middle,ridge-thick),at(p1,middle,ridge-thick)],'kader',{out:under,shade:()=>.6})
+      for(const [a,b] of rest(e1,e2,gaps[k])){
+        // Boxed eaves with a half-round gutter in front.
+        this.face([at(a,q,flat),at(b,q,flat),at(b,q,eave),at(a,q,eave)],'kader',{out:level})
+        this.face([at(a,q,flat),at(b,q,flat),at(b,v,flat),at(a,v,flat)],'kader',{out:[0,-1,0],shade:()=>.7})
+        for(const [p,end] of [[a,-1],[b,1]])this.face([at(p,q,flat),at(p,v,flat),at(p,v,top(v)-.03),at(p,q,eave-.03)],'kader',{out:alongX?[end,0,0]:[0,0,end]})
+        // The eaves are closed towards the wall as well, where they pass a gable.
+        for(const [f,t] of [[a,w1],[w2,b]])if(t-f>.05)this.face([at(f,v,flat),at(t,v,flat),at(t,v,top(v)-.02),at(f,v,top(v)-.02)],'kader',{out:level.map(n=>-n),shade:()=>.6})
+        if(gutters)this.beam(along,a,b,Array.from({length:7},(_,i)=>[q+way*(.07-.075*Math.cos(i*Math.PI/6)),eave-.015-.095*Math.sin(i*Math.PI/6)]),'zink')
+      }
+      // A board along the gable with the edge of every course of tiles above it.
+      for(const [p,end,open] of [[p1,-1,joint?.[0]!==1],[p2,1,joint?.[0]!==2]]){
+        if(!open)continue
+        const face=alongX?[end,0,0]:[0,0,end],o=p+end*.035
+        const slab=(near,far,low,high,color,from,to)=>{
+          const h=(s,y)=>[q+(middle-q)*s,eave+(ridge-eave)*s+y],[a,b,c,d]=[h(from,low),h(to,low),h(to,high),h(from,high)]
+          this.face([a,b,c,d].map(v=>at(far,...v)),color,{out:face})
+          this.face([a,b].flatMap((v,i)=>i?[at(far,...v),at(near,...v)]:[at(near,...v),at(far,...v)]),color,{out:under})
+          this.face([d,c].flatMap((v,i)=>i?[at(far,...v),at(near,...v)]:[at(near,...v),at(far,...v)]),color,{out:outward})
+        }
+        slab(p-end*.02,p,-thick,-.02,verge,0,1)
+        const rows=Math.round(Math.hypot(q-middle,ridge-eave)/.32)
+        for(let i=0;i<rows;i++){
+          const [s,t]=[i/rows,(i+1)/rows],h=(w,y)=>[q+(middle-q)*w,eave+(ridge-eave)*w+y]
+          // Every tile lies a little higher at its lower edge.
+          const [a,b,c,d]=[h(s,-.055),h(t,-.055),h(t,.035),h(s,.062)]
+          this.face([a,b,c,d].map(v=>at(o,...v)),'pan',{out:face})
+          this.face([at(p-end*.1,...d),at(o,...d),at(o,...c),at(p-end*.1,...c)],'pan',{out:outward})
+          this.face([at(p-end*.1,...a),at(o,...a),at(o,...d),at(p-end*.1,...d)],'pan',{out:level})
+        }
+      }
+    }
+    const r1=joint?.[0]===1?p1:p1-.04,r2=joint?.[0]===2?p2:p2+.04
+    this.beam(along,r1,r2,[[-.13,-.11],[-.1,-.02],[-.045,.02],[.045,.02],[.1,-.02],[.13,-.11]].map(([q,y])=>[middle+q,ridge+y]),'pan')
   }
-  // A flat sheet on a roof whose ridge runs along x.
+  // A flat sheet on a roof whose ridge runs along x, with its edges.
   sheet(x1,x2,z1,z2,slope,raise,color){
-    this.face([[x1,slope(z2)+raise,z2],[x2,slope(z2)+raise,z2],[x2,slope(z1)+raise,z1],[x1,slope(z1)+raise,z1]],color)
+    const at=(x,z,y)=>[x,slope(z)+y,z]
+    this.face([at(x1,z2,raise),at(x2,z2,raise),at(x2,z1,raise),at(x1,z1,raise)],color,{out:[0,1,0]})
+    for(const [a,b,out] of [[[x1,z1],[x2,z1],[0,0,-1]],[[x1,z2],[x2,z2],[0,0,1]],[[x1,z1],[x1,z2],[-1,0,0]],[[x2,z1],[x2,z2],[1,0,0]]])
+      this.face([at(...a,0),at(...b,0),at(...b,raise),at(...a,raise)],color==='cel'||color==='glas'?'staal':color,{out})
   }
   panels([x1,x2,z1,z2],slope){
     const n=Math.max(1,Math.round((x2-x1)/1.08)),m=Math.max(1,Math.round((z2-z1)/1.33)),w=(x2-x1)/n,d=(z2-z1)/m
-    this.sheet(x1,x2,z1,z2,slope,.07,'paneel')
+    this.sheet(x1,x2,z1,z2,slope,.1,'paneel')
     for(let i=0;i<n;i++)for(let j=0;j<m;j++)
-      this.sheet(x1+w*i+.025,x1+w*(i+1)-.025,z1+d*j+.02,z1+d*(j+1)-.02,slope,.085,'cel')
+      this.sheet(x1+w*i+.016,x1+w*(i+1)-.016,z1+d*j+.013,z1+d*(j+1)-.013,slope,.115,'cel')
   }
   skylight([x1,x2,z1,z2],slope){
-    this.sheet(x1-.07,x2+.07,z1-.07,z2+.07,slope,.09,'staal')
-    this.sheet(x1,x2,z1,z2,slope,.105,'glas')
+    this.sheet(x1-.08,x2+.08,z1-.07,z2+.07,slope,.09,'staal')
+    this.sheet(x1,x2,z1,z2,slope,.1,'glas')
   }
   // side is the direction of the street or garden the dormer looks at.
   dormer([x1,x2],front,top,panes,slope,middle){
     const side=Math.sign(front-middle)
     let back=front
-    while(slope(back)<top-.2)back-=side*.05
-    const low=slope(front)-.1
-    this.box(x1,x2,Math.min(front,back),Math.max(front,back),low,top-.14,'staal')
-    this.box(x1-.1,x2+.1,Math.min(front+side*.15,back),Math.max(front+side*.15,back),top-.14,top,'kader')
-    this.opening('z',front,side,x1+.1,x2-.1,low+.35,top-.22,'raam',panes)
+    while(slope(back)<top-.1)back-=side*.05
+    const low=slope(front)-.05,near=Math.min(front,back),far=Math.max(front,back)
+    this.wall('z',front,side,x1,x2,low,top-.2,'staal')
+    this.wall('x',x1,-1,near,far,low,top-.2,'staal')
+    this.wall('x',x2,1,near,far,low,top-.2,'staal')
+    this.box(x1-.12,x2+.12,Math.min(front+side*.18,back),Math.max(front+side*.18,back),top-.2,top-.02,'kader')
+    this.box(x1-.13,x2+.13,Math.min(front+side*.19,back),Math.max(front+side*.19,back),top-.02,top,'zink')
+    this.opening('z',front,side,x1+.06,x2-.06,low+.3,top-.24,'raam',panes)
   }
   fence(x1,z1,x2,z2,h=1.95){
     const alongX=Math.abs(x2-x1)>Math.abs(z2-z1),from=alongX?x1:z1,to=alongX?x2:z2,line=alongX?z1:x1
@@ -241,14 +458,17 @@ class Building{
     }
   }
   mesh(sources){
+    for(const wall of this.walls)this.raise(wall)
+    const lost=this.holes.find(h=>!h.used)
+    if(lost)throw Error(`Opening outside its wall: ${JSON.stringify(lost)}`)
     const group=new T.Group(),materials=[]
     for(const [name,list] of Object.entries(this.lists)){
       if(!list.length)continue
       const g=new T.BufferGeometry(),set=(attribute,size,get)=>g.setAttribute(attribute,new T.Float32BufferAttribute(list.flatMap(get),size))
       set('position',3,v=>v.p)
       set('normal',3,v=>v.n.toArray())
-      if(name!=='paint')set('uv',2,v=>v.uv)
-      if(name!=='tiles')set('color',3,v=>v.color.toArray())
+      if(name!=='paint'&&name!=='glass')set('uv',2,v=>v.uv)
+      if(name!=='tiles')set('color',3,v=>v.color.toArray().map(c=>c*v.light))
       const m=sources[name].clone()
       materials.push(m)
       group.add(new T.Mesh(g,m))
@@ -292,11 +512,16 @@ function streets(){
 
 export function neighborhood(b){
   const group=new T.Group(),{houses,extensions,gardenHouse,canopy,sheds,outbuildings,row,nextRow,eave,ridge}=data
+  const relief=(map,bumpScale,roughness=.9)=>new T.MeshStandardMaterial({map,bumpMap:map,bumpScale,vertexColors:true,roughness})
   const sources={
-    brick:new T.MeshStandardMaterial({map:brickMap(),vertexColors:true,roughness:.95}),
-    tiles:new T.MeshStandardMaterial({map:tileMap(),roughness:.7}),
-    wood:new T.MeshStandardMaterial({map:woodMap(),vertexColors:true,roughness:.95}),
-    grit:new T.MeshStandardMaterial({map:gritMap(),vertexColors:true,roughness:1}),
+    red:relief(brickMap('#665951',['#824d3b','#774637','#8b5542','#6e4335','#925e49','#694138','#7f5848','#97705f'],5),.008),
+    brown:relief(brickMap('#5d534b',['#675046','#5f493f','#705749','#584439','#775e4e','#644940','#7a6658','#8e7d71'],9),.008),
+    tiles:new T.MeshStandardMaterial({map:tileMap(),normalMap:tileRelief(),roughness:.7}),
+    wood:relief(woodMap(),.012),
+    grit:relief(gritMap(),.02),
+    slats:relief(slatMap(),.006,.6),
+    leaves:relief(leafMap(),.05),
+    glass:new T.MeshStandardMaterial({vertexColors:true,roughness:.12,metalness:.24}),
     paint:new T.MeshStandardMaterial({vertexColors:true,roughness:.75})
   }
   const buildings=[],add=(make,parent=group,fades=true)=>{
@@ -317,16 +542,27 @@ export function neighborhood(b){
 
   // Five houses behind the garden.
   const {behind}=seen
-  houses.forEach(({walls,roof,ridge:axis},i)=>add(part=>{
+  const pairs=houses.map((h,i)=>[h,i]).reduce((all,v)=>{
+    const last=all.at(-1)
+    if(last?.at(-1)[0].walls[1]===v[0].walls[0])last.push(v)
+    else all.push([v])
+    return all
+  },[])
+  // Houses under one roof fade together.
+  for(const pair of pairs)add(part=>pair.forEach(([{walls,roof,ridge:axis},i])=>{
     const [x1,x2,z1,z2]=walls
-    part.house(walls,roof,eave,ridge,axis==='x')
+    // Two houses share an L-shaped roof: one runs into the other along a valley.
+    const mate=houses.find(h=>h.ridge!==axis&&(h.walls[0]===x2||h.walls[1]===x1)),after=mate&&mate.walls[0]===x2
+    const joint=mate&&axis==='x'&&(after?[2,mate.roof[0]]:[1,mate.roof[1]])
+    const inside=mate&&axis==='z'?[mate.roof.slice(2)]:[]
+    part.house(walls,roof,eave,ridge,axis==='x',{joint,gaps:after?[[],inside]:[inside,[]]})
     for(const [at,...v] of behind.rear)if(at===i)part.opening('z',z1,-1,...v)
     for(const [at,...v] of behind.front)if(at===i)part.opening('z',z2,1,...v)
     for(const [at,side,...v] of behind.gables)if(at===i)part.opening('x',side<0?x1:x2,side,...v,'raam',1)
     if(axis==='x')furnish(part,i,pitch(roof[2],roof[3],eave,ridge),(roof[2]+roof[3])/2)
   }))
   extensions.forEach((v,i)=>add(part=>{
-    part.extension(...v)
+    part.extension(...v,'donker','kader','grind',extensions.filter(m=>m!==v))
     for(const [at,a,c] of behind.ground)if(at===i)part.opening('z',v[2],-1,a,c,.08,2.5,'pui',4)
     for(const [at,a,c] of behind.garages)if(at===i)part.opening('z',v[3],1,a,c,.05,2.35,'garage')
   }))
@@ -350,14 +586,14 @@ export function neighborhood(b){
   const slope=pitch(rear-10.05,rear+.45,b.gutter,b.ridge),origin=b.sideX-.13
   const terraced=(part,name,[x1,x2],shift,first)=>{
     const own=x=>x+origin+shift<x1
-    part.house([x1,x2,street,rear],[x1+(first?.12:-.35),x2+.4,street-.45,rear+.45],b.gutter,b.ridge,true,'rood')
+    part.house([x1,x2,street,rear],[x1+(first?.12:-.35),x2+.4,street-.45,rear+.45],b.gutter,b.ridge,true,{wall:'rood',verge:'pan'})
     const [g1,g2]=terrace.gable.x.map(x=>x+origin+shift)
-    part.house([g1,g2,street-.3,rear-4.8],[g1-.42,g2+.42,street-.72,rear-4.8],b.gutter,b.ridge-.03,false,'rood',false)
+    part.house([g1,g2,street-.3,rear-4.8],[g1-.42,g2+.42,street-.72,rear-4.8],b.gutter,b.ridge-.03,false,{wall:'rood',verge:'pan',joint:[2,street-.45]})
     for(const [a,c,...v] of terrace.gable.openings)part.opening('z',street-.3,-1,a+origin+shift,c+origin+shift,...v)
     for(const [a,c,...v] of terrace.front)if(!own(a))part.opening('z',street,-1,a+origin+shift,c+origin+shift,...v)
     for(const [,a,c,...v] of [...terrace.rear,...(first?[]:terrace.rearFirst.slice(0,2))])part.opening('z',rear,1,a+origin+shift,c+origin+shift,...v)
-    for(const x of terrace.pipes)part.box(x+origin+shift-.04,x+origin+shift+.04,rear,rear+.1,b.H,b.gutter-.2,'wit')
-    for(const x of terrace.vents)if(!own(x))part.box(x+origin+shift-.14,x+origin+shift+.14,rear-5.35,rear-5.05,9.7,10.42,'staal')
+    for(const x of terrace.pipes)part.pipe(x+origin+shift,rear+.06,b.H,b.gutter-.1,.04,'wit')
+    for(const x of terrace.vents)if(!own(x))part.pipe(x+origin+shift,rear-5.2,9.7,10.42,.1,'staal')
     furnish(part,name,slope,rear-4.8)
   }
   const patio=(part,x1,x2,z,shift,first)=>{
@@ -389,6 +625,16 @@ export function neighborhood(b){
     })
   })
 
+  // The model of our own house has plain walls on the street side.
+  const home=add(part=>{
+    part.closed=true
+    const z=street-.012
+    part.wall('z',z,-1,b.sideX,b.W,-.06,b.gutter-.1,'rood',{eave:b.gutter-.1})
+    for(const [a,c,...v] of terrace.front)if(c+origin<b.W)part.opening('z',z,-1,a+origin,c+origin,...v)
+    part.wall('z',-b.garage-.012,-1,0,b.sideX,-.06,b.H-.08,'bruin',{eave:b.H-.02})
+    part.opening('z',-b.garage-.012,-1,.45,b.sideX-.4,.05,2.35,'garage')
+  },group,false)
+
   // Fences and the hedge. The line behind our own garden follows its depth.
   const line=new T.Group()
   group.add(line)
@@ -417,6 +663,7 @@ export function neighborhood(b){
   let plot=b
   return {
     group,
+    home,
     fit(L){
       plot=L
       const [x1,x2,z1,z2]=[L.left-.05,L.X+.05,L.cut,L.D+.05]

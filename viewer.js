@@ -224,6 +224,7 @@ function updateLayers(){
   context.group.visible=solar&&neighbors
   context.moveFence(L.D)
   houses.group.visible=housesVisible()
+  houses.home.visible=enabled.Woning
   houses.fit(L)
   $('houses').classList.toggle('active',showHouses)
   $('houses').setAttribute('aria-pressed',String(showHouses))
