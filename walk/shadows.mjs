@@ -86,24 +86,31 @@ export async function shadows(renderer,sun,{fixed,moving,layers},pass=()=>{}){
   const size=([o])=>o.geometry.attributes.position.count,all=jobs.reduce((n,job)=>n+size(job),0)
   let ready=0
   for(const job of jobs){
-    const [o,grid]=job,{side}=o.material
+    // The simple ivy of the model only counts for the sky light. Its leaves in view cast
+    // the shadow of the sun themselves.
+    const [o,grid]=job,side=o.userData.replaced?'replaced':o.material.side
     if(!batches.has(side))batches.set(side,[])
     batches.get(side).push(simplify(o.userData.shadow??o.geometry,o.matrixWorld,grid))
     ready+=size(job)
     await pass(ready/all)
   }
-  for(const [side,parts] of batches)scene.add(toMesh(parts,side))
+  for(const [side,parts] of batches){
+    const mesh=toMesh(parts,side==='replaced'?T.DoubleSide:side)
+    mesh.visible=side!=='replaced'
+    scene.add(mesh)
+  }
   // Parts that turn or disappear follow their original.
   const pairs=[]
   function follow(o,geometry){
-    const mesh=new T.Mesh(geometry,material(o.material.side))
-    if(o.userData.shadowMaterial)mesh.customDepthMaterial=o.userData.shadowMaterial
+    const {shadowMaterial,shadowPicture}=o.userData
+    const mesh=new T.Mesh(geometry,shadowPicture??material(o.material.side))
+    if(shadowMaterial)mesh.customDepthMaterial=shadowMaterial
     mesh.castShadow=true
     mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
     scene.add(mesh)
     pairs.push([o,mesh])
   }
-  for(const root of moving)root.traverse(o=>{if(o.isMesh&&o.castShadow)follow(o,o.geometry)})
+  for(const root of moving)root.traverse(o=>{if(o.isMesh&&o.castShadow)follow(o,o.userData.shadow??o.geometry)})
   const known=new Set()
   function sync(){
     // Furniture is built when its phase is first shown.

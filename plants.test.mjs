@@ -11,6 +11,7 @@ import {grapeOutline} from './vines.mjs'
 import {area,shapes} from './walk/leaf-maps.mjs'
 import {depths,frame,leafShapes,readIvy} from './walk/plants.mjs'
 import {breeze} from './walk/breeze.mjs'
+import {gusts} from './walk/wind.mjs'
 
 const layer=designLayer(new Group())
 layer.rebuild(design(layout(base,{}),0,true,true),'druif')
@@ -25,11 +26,12 @@ const surface=(p,list)=>{
 }
 
 test('Het getekende blad is even groot als het blad van de lichtstudie',()=>{
-  assert.ok(Math.abs(area(shapes.grape.outline)/area(grapeOutline)-1)<.05)
+  assert.ok(Math.abs(area(shapes.grape.outlines[0])/area(grapeOutline)-1)<.05)
+  assert.ok(Math.abs(area(shapes.grape.outlines[1])/area(grapeOutline)-1)<.05)
   // The outline has to fit in the triangles that carry the picture.
-  for(const {outline,hull} of Object.values(shapes)){
+  for(const {outlines,hull} of Object.values(shapes)){
     const edge=[...hull,...hull.slice(1).reverse().map(([u,v])=>[u,-v])]
-    for(const [u,v] of outline)edge.forEach(([a,b],i)=>{
+    for(const [u,v] of outlines.flat())edge.forEach(([a,b],i)=>{
       const [c,d]=edge[(i+1)%edge.length]
       assert.ok((c-a)*(v-b)-(d-b)*(u-a)>-1e-6)
     })
@@ -89,23 +91,37 @@ test('De klimop houdt al zijn bladeren en blijft aan het hek',async()=>{
 })
 test('De wind geeft stap voor stap toe op een langzaam toestel en blijft gelijk op een vlot toestel',()=>{
   const run=(gap,n)=>{
-    const air=breeze(3,2)
+    const air=breeze(2)
     let moved=0
     for(let i=1;i<=n;i++)moved+=air.drew(i*gap,true)
     return {air,moved}
   }
   const quick=run(33.4,400)
   assert.equal(quick.air.level,0)
-  assert.equal(quick.air.sharp,3)
+  assert.equal(quick.air.sharp,2)
   assert.equal(quick.moved,200)
-  const slow=run(90,400).air
-  assert.ok(!slow.blows)
-  assert.equal(slow.sharp,3)
-  // Pictures while walking or after a break do not count.
-  const air=breeze(3,2)
+  assert.ok(!run(90,400).air.blows)
+  // Pictures while walking or after a break do not count, nor does one hiccup.
+  const air=breeze(2)
   for(let i=1;i<400;i++)air.drew(i*90,false)
   for(let i=1;i<400;i++)air.drew(1e5+i*3000,true)
-  // One hiccup in a smooth picture neither.
   for(let i=1,t=1e7;i<400;i++)air.drew(t+=i%25?33:900,true)
   assert.equal(air.level,0)
+  // The next visit starts where this one ended, but always gives the wind a chance.
+  assert.equal(breeze(2,3).level,3)
+  assert.ok(breeze(2,99).blows)
+})
+test('De wind komt in vlagen met rust ertussen',()=>{
+  let seed=7
+  const wind=gusts(()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296))
+  const spells=[]
+  for(let i=0,last=null;i<600*30;i++){
+    const blows=wind.step(1/30)
+    if(blows!==last)spells.push([last=blows,0])
+    spells.at(-1)[1]+=1/30
+  }
+  const calm=spells.filter(([b])=>!b).map(([,s])=>s),busy=spells.filter(([b])=>b).map(([,s])=>s)
+  assert.ok(busy.length>20)
+  assert.ok(calm.slice(0,-1).every(s=>s>3.9&&s<13.2))
+  assert.ok(busy.slice(0,-1).every(s=>s>7&&s<18))
 })

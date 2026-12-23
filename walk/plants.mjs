@@ -7,7 +7,7 @@ import {swaying,swayingShadow,windCode,windUniforms} from './wind.mjs'
 
 // The climber and the ivy, drawn with one well shaped leaf that is repeated. Every leaf
 // keeps the place, size and direction that vines.mjs or garden.glb gives it. Those simple
-// leaves still decide the growth, the light figures and the shadow.
+// leaves still decide the growth and the light figures.
 
 // --- Shape of a single leaf ---------------------------------------------------------
 
@@ -108,62 +108,92 @@ export function depths(leaves,cell=.07){
 
 // --- Material -----------------------------------------------------------------------
 
-// sun points towards the sun, fresh and gold follow the calendar, amount is the share of
-// the leaves that is drawn. unfold holds that share, its soft edge in spring and the age.
+// amount is the share of the leaves that is drawn. unfold holds that share, its soft edge
+// in spring and the age. fresh and gold follow the calendar.
 export const leafUniforms={sunRay:{value:new T.Vector3(0,1,0)}}
-function foliage({maps,roughness,name='',calm=1,glow=1,offset=.03}){
+const placed=calm=>`
+  ${windCode}
+  uniform vec3 unfold;
+  attribute vec4 leafAt,leafAlong,leafAcross,leafTone;
+  attribute float leafRank;
+  vec3 leafNormal,leafPlace;
+  void leaf(vec3 p,vec3 n){
+    vec3 along=leafAlong.xyz,across=leafAcross.xyz;
+    float seed=leafAt.w,lu=length(along),lv=length(across),curl=.6+1.*fract(seed*7.13),bend=leafAcross.w;
+    // The blade turns around its stalk. A gust lifts it and lets it flutter.
+    float g=gust(leafAt.xz)*${calm.toFixed(2)},beat=windTime*(2.6+2.2*seed)+seed*41.;
+    float nod=g*(.16*sin(beat)+.08*sin(beat*2.1+1.)+.10),roll=g*(.20*sin(beat*1.27+2.)+.07*sin(beat*2.7));
+    vec3 upward=normalize(cross(across,along));
+    along=along*cos(nod)+upward*lu*sin(nod);
+    upward=normalize(cross(across,along));
+    across=across*cos(roll)+upward*lv*sin(roll);
+    upward=normalize(cross(across,along));
+    leafNormal=normalize(along/(lu*lu)*(n.x*curl+2.*p.x*bend*n.z)+across/(lv*lv)*n.y*curl+upward/lv*n.z);
+    // Young leaves are small, in spring and at the tip of a growing shoot.
+    float size=clamp((unfold.z-leafTone.w)*7.+.25,0.,1.);
+    if(unfold.y>0.)size*=clamp((unfold.x-leafRank)/unfold.y+.25,0.,1.);
+    leafPlace=leafAt.xyz+${calm<1?'':'sway(leafAt.xyz)+'}size*(along*p.x+across*p.y+upward*lv*(p.z*curl-bend*p.x*p.x));
+  }`
+// Every other leaf uses the second outline of its plant.
+const variant=`#include <uv_vertex>
+  #ifdef USE_MAP
+    float half2=step(.5,fract(leafAt.w*3.71));
+    vMapUv.x=(vMapUv.x+half2)*.5;
+  #endif
+  #ifdef USE_NORMALMAP
+    vNormalMapUv.x=(vNormalMapUv.x+half2)*.5;
+  #endif`
+
+function foliage({maps,roughness,name='',calm=1,glow=1,spots=false}){
   const uniforms={fresh:{value:0},gold:{value:0},amount:{value:1},unfold:{value:new T.Vector3(1,0,1e6)},thick:{value:1}}
   const m=new T.MeshStandardMaterial({side:T.DoubleSide,roughness,...maps})
   m.name=name
+  m.defines={...m.defines,...spots&&{SPOTS:''}}
   if(maps){
     m.alphaTest=.5
     m.alphaToCoverage=true
+    // The edge covers part of a pixel. Keep the picture itself opaque there, or the light
+    // page behind the canvas shines through as a glowing rim.
+    Object.assign(m,{blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.ZeroFactor,
+      blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
     m.normalScale.set(.75,.75)
   }
   m.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms,windUniforms,leafUniforms)
     shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
-      ${windCode}
+      ${placed(calm)}
       uniform float fresh,gold,amount;
-      uniform vec3 unfold,sunRay;
-      attribute vec4 leafAt,leafAlong,leafAcross,leafTone;
-      attribute float leafRank;
-      varying vec4 vLeaf;
-      vec3 along,across,upward;`)
-      .replace('#include <beginnormal_vertex>',`
-        along=leafAlong.xyz;across=leafAcross.xyz;
-        float seed=leafAt.w,lu=length(along),lv=length(across),curl=.65+.8*fract(seed*7.13),bend=leafAcross.w;
-        // The blade turns around its stalk: a slow nod and a quicker flutter in a gust.
-        float g=gust(leafAt.xz)*${calm.toFixed(2)},beat=windTime*(1.7+1.6*seed)+seed*41.;
-        float nod=g*(.10*sin(beat)+.05*sin(beat*2.3+1.)),roll=g*(.13*sin(beat*1.27+2.)+.05*sin(beat*3.1));
-        upward=normalize(cross(across,along));
-        along=along*cos(nod)+upward*lu*sin(nod);
-        upward=normalize(cross(across,along));
-        across=across*cos(roll)+upward*lv*sin(roll);
-        upward=normalize(cross(across,along));
-        vec3 objectNormal=normalize(along/(lu*lu)*(normal.x*curl+2.*position.x*bend*normal.z)+
-          across/(lv*lv)*normal.y*curl+upward/lv*normal.z);`)
+      uniform vec3 sunRay;
+      varying vec4 vLeaf;`)
+      .replace('#include <uv_vertex>',variant)
+      .replace('#include <beginnormal_vertex>','leaf(position,normal);vec3 objectNormal=leafNormal;')
       .replace('#include <begin_vertex>',`
-        // Young leaves are small, in spring and at the tip of a growing shoot.
-        float size=clamp((unfold.z-leafTone.w)*7.+.25,0.,1.);
-        if(unfold.y>0.)size*=clamp((unfold.x-leafRank)/unfold.y+.25,0.,1.);
-        vec3 transformed=leafAt.xyz+sway(leafAt.xyz)*${calm.toFixed(2)}+
-          size*(along*position.x+across*position.y+upward*lv*(position.z*curl-bend*position.x*position.x));
-        vec3 tone=leafTone.rgb*mix(vec3(1.12,1.1,1.),vec3(1.85,1.55,1.12),fresh);
+        float seed=leafAt.w,sort=fract(seed*17.3)-.5,warm=fract(seed*29.7)-.5;
+        vec3 transformed=leafPlace;
+        // No two leaves have quite the same green.
+        vec3 tone=leafTone.rgb*(1.+.34*sort)*vec3(1.+.26*warm,1.,1.-.3*warm)*mix(vec3(1.02,1.12,1.05),vec3(1.75,1.55,1.15),fresh);
         vec3 amber=mix(vec3(.48,.086,.013),vec3(.95,.62,.06),seed);
         tone=mix(tone,amber,smoothstep(.55*seed,.45+.55*seed,gold));
         vLeaf=vec4(tone,exp(-leafAlong.w*amount));`)
-      // The shadow is cast by the simple leaf. Look just above it, or a leaf would
-      // throw spots on itself.
+      // The leaf casts its own shadow. Look just above it, not at the leaf itself.
       .replace('#include <shadowmap_vertex>',`#ifdef USE_SHADOWMAP
-        worldPosition.xyz+=sunRay*${offset.toFixed(3)};
+        worldPosition.xyz+=sunRay*.016;
         #endif
         #include <shadowmap_vertex>`)
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vLeaf;')
       .replace('#include <map_fragment>',`#include <map_fragment>
         diffuseColor.rgb*=vLeaf.rgb;
+        #ifdef SPOTS
+          // A yellow leaf keeps some green near the stalk and gets brown spots.
+          if(vLeaf.r>vLeaf.g*1.2){
+            vec2 at=vec2(fract(vMapUv.x*2.),vMapUv.y);
+            diffuseColor.rgb=mix(vec3(.16,.19,.03),diffuseColor.rgb,smoothstep(.05,.42,distance(at,vec2(.22,.42))));
+            float spot=min(distance(at,vec2(.38,.62)),min(distance(at,vec2(.52,.44))*1.5,distance(at,vec2(.30,.33))*1.8));
+            diffuseColor.rgb=mix(vec3(.07,.028,.012),diffuseColor.rgb,smoothstep(.022,.045,spot));
+          }
+        #endif
         // The underside is paler and duller.
-        if(!gl_FrontFacing)diffuseColor.rgb=mix(diffuseColor.rgb,dot(diffuseColor.rgb,vec3(.3,.6,.1))*vec3(1.05,1.22,.74),.42);`)
+        if(!gl_FrontFacing)diffuseColor.rgb=mix(diffuseColor.rgb,dot(diffuseColor.rgb,vec3(.3,.6,.1))*vec3(.98,1.22,.80),.42);`)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         if(!gl_FrontFacing)roughnessFactor=.95;`)
       .replace('#include <lights_fragment_begin>',`#include <lights_fragment_begin>
@@ -172,15 +202,22 @@ function foliage({maps,roughness,name='',calm=1,glow=1,offset=.03}){
         #ifdef USE_NORMALMAP
           thin*=1.-.6*texture2D(normalMap,vNormalMapUv).a;
         #endif
-        vec3 passed=diffuseColor.rgb*vec3(1.12,.95,.34)*thin*RECIPROCAL_PI;
+        vec3 passed=diffuseColor.rgb*vec3(1.02,1.02,.30)*thin*RECIPROCAL_PI;
         #if NUM_HEMI_LIGHTS > 0
           // Leaves in the heart of the plant see other leaves instead of the sky.
           vec3 out3=inverseTransformDirection(geometryNormal,viewMatrix);
           float up=.5+.5*out3.y,open=vLeaf.a;
-          vec3 above=hemisphereLights[0].skyColor*mix(vec3(.13,.19,.05),vec3(1.),open);
-          vec3 below=hemisphereLights[0].groundColor*mix(vec3(.20,.27,.09),vec3(.62),open);
+          vec3 above=hemisphereLights[0].skyColor*mix(vec3(.10,.16,.04),vec3(1.),open);
+          vec3 below=hemisphereLights[0].groundColor*mix(vec3(.16,.23,.07),vec3(.58),open);
           irradiance=mix(below,above,up);
           reflectedLight.indirectDiffuse+=mix(above,below,up)*passed*.75;
+          // The waxy upper side mirrors a little of the sky, most at a glancing angle.
+          if(gl_FrontFacing){
+            float glance=pow(1.-saturate(dot(geometryNormal,geometryViewDir)),4.);
+            vec3 mirrored=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);
+            reflectedLight.indirectSpecular+=hemisphereLights[0].skyColor*vec3(.80,.92,1.05)*open*open*
+              smoothstep(-.1,.6,mirrored.y)*(.022+.20*glance)*(1.25-roughnessFactor);
+          }
         #endif
         #if NUM_DIR_LIGHTS == 1
           // One sun. Its light is already shadowed here and shines through the back.
@@ -188,8 +225,18 @@ function foliage({maps,roughness,name='',calm=1,glow=1,offset=.03}){
         #endif
       }`)
   }
-  m.customProgramCacheKey=()=>['leaf',!!maps,calm,glow,offset].join()
-  return {m,uniforms}
+  m.customProgramCacheKey=()=>['leaf',!!maps,calm,glow,spots].join()
+  // The same leaf in the shadow map of the sun, with its outline and in the same wind.
+  const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
+  depth.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,uniforms,windUniforms)
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\n'+placed(calm))
+      .replace('#include <uv_vertex>',variant)
+      .replace('#include <begin_vertex>','leaf(position,vec3(0.,0.,1.));vec3 transformed=leafPlace;')
+  }
+  depth.customProgramCacheKey=()=>['leaf shadow',!!maps,calm].join()
+  const picture=new T.MeshBasicMaterial({side:T.DoubleSide,map:maps?.map??null,alphaTest:maps?.5:0})
+  return {m,uniforms,cast:o=>Object.assign(o.userData,{shadowMaterial:depth,shadowPicture:picture})}
 }
 
 // --- Many leaves --------------------------------------------------------------------
@@ -213,6 +260,15 @@ function repeated(shape,leaves,bounds){
   g.boundingSphere=bounds
   return g
 }
+// The same leaves with a plainer shape, for the shadow. Shares all numbers.
+function plainer(g,far){
+  const copy=new T.InstancedBufferGeometry()
+  copy.index=far??g.index
+  Object.assign(copy.attributes,g.attributes)
+  copy.boundingSphere=g.boundingSphere
+  copy.instanceCount=g.instanceCount
+  return copy
+}
 
 // Frame of one leaf of vines.mjs, in the axes of the walk.
 export function frame({at:[x,z,y],a,tilt,drop,size}){
@@ -227,23 +283,25 @@ const kinds={
   // Wisteria turns a clear yellow as a whole.
   blauweregen:{shape:'wisteria',roughness:.7,glow:1.1,area:.9,seed:rank=>.6+.4*((rank*997.13)%1)}
 }
-// Takes over the leaves of the design layer. The mesh keeps the simple leaves as shadow.
+// Takes over the leaves of the design layer. Its simple leaves stay the bookkeeping: they
+// decide which leaves there are and what the light study counts.
 export function climber(layer,mesh,species){
   const simple=mesh.geometry,kind=kinds[species]
   const items=simple.userData.items.filter(o=>o.frame)
   const leaves=items.map(({frame:f,rank,onset,color})=>({...frame(f),rank,onset,tone:color.toArray(),
     seed:kind.seed(rank),area:kind.area*f.size**2}))
   simple.computeBoundingSphere()
-  const g=repeated(leafShapes[kind.shape](),leaves,simple.boundingSphere.clone())
+  const shape=leafShapes[kind.shape](),g=repeated(shape,leaves,simple.boundingSphere.clone()),low=plainer(g,shape.userData.far)
   g.boundingSphere.radius+=.2
-  const {m,uniforms}=foliage({...kind,maps:kind.maps&&leafMaps(kind.maps)})
-  mesh.userData.shadow=simple
+  const {m,uniforms,cast}=foliage({...kind,maps:kind.maps&&leafMaps(kind.maps)})
+  cast(mesh)
+  mesh.userData.shadow=low
   mesh.geometry=g
   mesh.material=m
   const woods=layer.root.children.filter(o=>o.userData.vine&&o.userData.species===species&&o!==mesh)
-  const inside=woods.map(o=>plain(o,uniforms))
-  const cast=swayingShadow()
-  for(const o of [mesh,...woods])o.userData.shadowMaterial=cast
+  const inside=woods.map(o=>plain(o,uniforms,species==='druif'?items:[]))
+  const hanging=swayingShadow()
+  for(const o of woods)o.userData.shadowMaterial=hanging
   const attributes=Object.keys(sizes).map(name=>g.attributes[name]),full=attributes.map(a=>a.array.slice())
   let young=false
   // Follow what the design layer shows: the drawn share and the age of the plant.
@@ -267,7 +325,7 @@ export function climber(layer,mesh,species){
       }
       while(n<items.length&&items[n].rank<shown)n++
     }
-    g.instanceCount=n
+    g.instanceCount=low.instanceCount=n
     uniforms.amount.value=n/items.length
     const spring=date.slice(5)<'07-01'?.14*(1-growth):0
     uniforms.unfold.value.set(shown,spring,Number.isFinite(reach)?reach:1e6)
@@ -278,9 +336,10 @@ export function climber(layer,mesh,species){
 
 // The straight pieces of wood from design-layer.mjs as one smooth cane through the same
 // points. `ring` holds the way from the heart to the bark, and when the piece grows.
-function bent(simple){
+// `extra` holds loose curves in the same form: tendrils of the grape.
+function bent(simple,extra=[]){
   const {centre,radial,items}=simple.userData,at=(a,i)=>new T.Vector3().fromArray(a,3*i)
-  const position=[],ring=[],normal=[],index=[],sides=6,cut=3
+  const position=[],ring=[],normal=[],index=[],sides=6,cut=3,canes=[...extra]
   for(let i=0;i<items.length;){
     const points=[at(centre,12*i)],radius=[],onset=[]
     do{
@@ -288,6 +347,9 @@ function bent(simple){
       radius.push(at(radial,12*i).length())
       onset.push(items[i++].onset)
     }while(i<items.length&&at(centre,12*i).distanceTo(points.at(-1))<1e-5)
+    canes.push({points,radius,onset})
+  }
+  for(const {points,radius,onset} of canes){
     const n=points.length-1,ends=[points[0].clone().multiplyScalar(2).sub(points[1]),...points,points[n].clone().multiplyScalar(2).sub(points[n-1])]
     const side=new T.Vector3(1,0,0),first=position.length/3
     for(let k=0;k<=n*cut;k++){
@@ -317,13 +379,28 @@ function bent(simple){
   return g
 }
 
+// Curly tendrils opposite some of the leaves, in the open air below and beside the canes.
+function tendrils(items){
+  const out=[]
+  items.forEach(({frame:f,onset},i)=>{
+    if(i%14)return
+    const [x,z,y]=f.at,turn=f.a+Math.PI,long=.07+.07*((i*.618)%1),points=[]
+    for(let k=0;k<=16;k++){
+      const t=k/16,coil=Math.max(0,t-.45)/.55,r=.012*(1-.5*coil)*Math.min(1,coil*4),a=coil*15
+      points.push(new T.Vector3(x+Math.cos(turn)*long*t+r*Math.cos(a),y-long*.8*t*t+r*Math.sin(a),z+Math.sin(turn)*long*t+r*Math.sin(a*.7)))
+    }
+    out.push({points,radius:points.slice(1).map((_,k)=>.0014*(1-.5*k/16)),onset:points.slice(1).map(()=>onset)})
+  })
+  return out
+}
+
 // Wood, grapes and flowers. They stand in the shade of the same leaves. This year's canes
 // start green and turn brown towards winter.
-function plain(o,{amount,unfold,thick}){
+function plain(o,{amount,unfold,thick},starts=null){
   const annual=!!o.userData.annual,wood=!o.geometry.attributes.color
   if(wood){
     o.userData.shadow=o.geometry
-    o.geometry=bent(o.geometry)
+    o.geometry=bent(o.geometry,annual?tendrils(starts):[])
   }
   const m=swaying(o.material.clone()),before=m.onBeforeCompile,key=m.customProgramCacheKey()
   m.onBeforeCompile=(shader,renderer)=>{
@@ -362,6 +439,7 @@ export function readIvy(root){
     const p=o.geometry.attributes.position,twig=o.name.startsWith('Haag_Tak'),n=twig?30:14
     if(p.count%n){fits=false;return}
     hidden.push(o)
+    if(!twig)o.userData.replaced=true
     const get=i=>v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld).clone()
     for(let i=0;i<p.count;i+=n){
       if(twig){
@@ -387,15 +465,151 @@ export function readIvy(root){
   return fits&&leaves.length?{leaves,chains,hidden}:null
 }
 
+// Colours of ivy by age: old leaves are a dark blue green, young ones a fresh light green.
+// Here and there an old leaf turns yellow before it drops.
+const ages=['9fc64c','82ac43','61893c','4b723b','3d6140','355546'].map(hex=>new T.Color('#'+hex))
+const yellow=new T.Color('#e0a31e')
+function ivyTone(age,chance,light){
+  // The picture of the leaf is darker, so its pale veins stand out.
+  light*=1.7
+  const k=Math.min(4.999,Math.max(0,age)*5),i=Math.floor(k)
+  const c=chance<.012&&age>.4?yellow:ages[i].clone().lerp(ages[i+1],k-i)
+  return [c.r*light,c.g*light,c.b*light]
+}
+const random=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+
+// The leaves of garden.glb point in all directions and are all alike. Real ivy turns its
+// leaves to the light, away from the fence, with the tip down, in many sizes.
+function settle(leaves){
+  const rand=random(29),out=new T.Vector3(),along=new T.Vector3(),across=new T.Vector3()
+  for(const leaf of leaves){
+    along.fromArray(leaf.along)
+    across.fromArray(leaf.across)
+    const size=.48+.75*rand()**1.5,u=along.length()*size,v=across.length()*size
+    out.crossVectors(across,along).normalize().multiplyScalar(.55)
+    out.x+=(rand()<.72?1:-1)*.95
+    out.y+=.3
+    out.normalize()
+    along.normalize().multiplyScalar(.7).y-=.8
+    along.addScaledVector(out,-along.dot(out)).normalize()
+    across.crossVectors(along,out).normalize()
+    leaf.along=along.multiplyScalar(u).toArray()
+    leaf.across=across.multiplyScalar(v).toArray()
+    leaf.area*=size*size
+    leaf.tone=ivyTone(.55*size+.6*rand()-.1,rand(),.9+.35*rand())
+  }
+}
+// Near the house the fence is overgrown, further on you look through it. Extra stems
+// close the gaps in the first bay and thin out after that.
+function climbers(curves){
+  const rand=random(5),box=new T.Box3(),out=[]
+  for(const curve of curves)for(const p of curve.points)box.expandByPoint(p)
+  const {min,max}=box,x=(min.x+max.x)/2
+  for(let z=min.z+.05;z<min.z+3.4;z+=.05+.06*rand()){
+    if(rand()<(z-min.z-1.6)/2)continue
+    const top=min.y+(max.y-min.y)*(.62+.36*rand()),points=[]
+    let sway=z
+    for(let y=min.y;y<top;y+=.16){
+      points.push(new T.Vector3(x+.035*(rand()-.5),y,sway))
+      sway+=.09*(rand()-.5)
+    }
+    out.push(new T.CatmullRomCurve3(points,false,'centripetal'))
+  }
+  return out
+}
+
+// Loose young shoots that stick out above the fence and into the garden.
+function runners(curves){
+  const rand=random(77),out=[]
+  for(const curve of curves){
+    const n=1+Math.floor(rand()*2.4)
+    for(let i=0;i<n;i++){
+      const t=i?.45+.5*rand():.97,p=curve.getPointAt(t),long=.12+.26*rand()*rand()
+      const x=rand()<.75?.35+.6*rand():-.3-.4*rand(),z=(rand()-.5)*1.5,points=[p]
+      // First away from the fence, then bending down under its own weight.
+      for(let k=1;k<=4;k++){
+        const s=k/4*long
+        points.push(new T.Vector3(p.x+x*s*.8,p.y+s*(.75-1.5*s)+.008*(rand()-.5),p.z+z*s+.012*(rand()-.5)))
+      }
+      const shoot=new T.CatmullRomCurve3(points,false,'centripetal')
+      shoot.young=true
+      out.push(shoot)
+    }
+  }
+  return out
+}
+// Ivy on a fence lies over its own stems like roof tiles. The leaves of garden.glb leave
+// the stems bare, so add small ones along them, facing the light on both sides.
+function cover(curves){
+  const rand=random(511),leaves=[]
+  const out=new T.Vector3(),along=new T.Vector3(),across=new T.Vector3()
+  for(const curve of curves){
+    const {young}=curve,length=curve.getLength(),n=Math.max(3,Math.round(length/(young?.036:.040)))
+    for(let i=1;i<=n;i++){
+      const t=young?i/n:(i-rand()*.6)/n,p=curve.getPointAt(t),side=young?(i%2?1:-1):rand()<.68?1:-1
+      if(young)out.set(.7+.3*rand(),.5+.4*rand(),side*.6).normalize()
+      else out.set(side*(.8+.3*rand()),.12+.5*rand(),(rand()-.5)*1.1).normalize()
+      // The tip hangs down, turned a little to either side.
+      along.set((rand()-.5)*.3,young?-.7:-1,young?side*(.6+.6*rand()):(rand()-.5)*1.5)
+      along.addScaledVector(out,-along.dot(out)).normalize()
+      across.crossVectors(along,out).normalize()
+      // Leaves get smaller and lighter towards the young end of the shoot.
+      const big=rand(),s=young?(.021+.008*big)*(1-.6*t):(.017+.034*big*big)*(1-.35*t),reach=young?.012:.018+.034*rand()
+      p.addScaledVector(out,reach)
+      p.y+=young?0:.01
+      const age=young?.32*(1-t)+.12*rand():.02+.95*rand()-.4*t*t*rand()
+      leaves.push({at:p.toArray(),along:along.clone().multiplyScalar(s).toArray(),across:across.clone().multiplyScalar(s*.86).toArray(),
+        seed:rand(),tone:ivyTone(age,rand(),.85+.3*rand()),area:1.8*s*s*.86})
+    }
+  }
+  return leaves
+}
+// A thin stalk from every leaf to the nearest stem.
+function petioles(leaves,curves){
+  const cells=new Map(),cell=.12,key=(y,z)=>Math.floor(y/cell)*1000+Math.floor(z/cell)
+  for(const curve of curves)for(const p of curve.getSpacedPoints(curve.points.length*8)){
+    const k=key(p.y,p.z)
+    if(!cells.has(k))cells.set(k,[])
+    cells.get(k).push(p)
+  }
+  const position=[],index=[],a=new T.Vector3(),b=new T.Vector3(),mid=new T.Vector3(),wide=new T.Vector3()
+  for(const {at,along} of leaves){
+    a.fromArray(at).addScaledVector(b.fromArray(along),.17)
+    let best=null,near=.013
+    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)for(const p of cells.get(key(a.y+j*cell,a.z+i*cell))??[]){
+      const d=p.distanceToSquared(a)
+      if(d<near){near=d;best=p}
+    }
+    if(!best)continue
+    mid.copy(a).add(best).multiplyScalar(.5).y+=.012
+    wide.copy(a).sub(best).cross(b.set(1,.3,0)).normalize().multiplyScalar(.0011)
+    const k=position.length/3
+    for(const p of [best,mid,a])for(const s of [-1,1])position.push(p.x+s*wide.x,p.y+s*wide.y,p.z+s*wide.z)
+    index.push(k,k+1,k+2,k+2,k+1,k+3,k+2,k+3,k+4,k+4,k+3,k+5)
+  }
+  const g=new T.BufferGeometry().setIndex(index)
+  g.setAttribute('position',new T.Float32BufferAttribute(position,3))
+  g.computeVertexNormals()
+  return g
+}
+
 export function ivy(root){
   const found=readIvy(root),group=new T.Group()
   if(!found)return {group,materials:[],near(){}}
   const {leaves,chains,hidden}=found
+  const curves=chains.filter(c=>c.length>2).map(c=>new T.CatmullRomCurve3(c,false,'centripetal'))
+  settle(leaves)
+  curves.push(...climbers(curves))
+  curves.push(...runners(curves))
+  leaves.push(...cover(curves))
   // The light copy for the shadows keeps the original shapes.
   for(const o of hidden)o.visible=false
   const box=new T.Box3()
   for(const {at} of leaves)box.expandByPoint(new T.Vector3(...at))
-  const {m}=foliage({maps:leafMaps(shapes.ivy),roughness:.42,name:'Blad',calm:.55,glow:.55,offset:.025})
+  const {m,cast}=foliage({maps:leafMaps(shapes.ivy),roughness:.5,name:'Blad',calm:.6,glow:.45,spots:true})
+  // Ivy has smooth leaves.
+  m.normalScale.set(.35,.35)
+  const stem=new T.MeshStandardMaterial({color:0x8a8350,roughness:.8,side:T.DoubleSide}),parts=[]
   // Bays of the fence, so the graphics chip can skip those out of view.
   const bays=4,step=(box.max.z-box.min.z)/bays+1e-6,shape=leafShapes.ivy()
   for(let i=0;i<bays;i++){
@@ -406,19 +620,28 @@ export function ivy(root){
     const sphere=ball.getBoundingSphere(new T.Sphere())
     sphere.radius+=.15
     const mesh=new T.Mesh(repeated(shape,part,sphere),m)
-    mesh.receiveShadow=true
-    group.add(mesh)
+    mesh.castShadow=mesh.receiveShadow=true
+    cast(mesh)
+    mesh.userData.shadow=plainer(mesh.geometry,shape.userData.far)
+    // The stalks are two millimetres thick. Nobody sees them from further away.
+    const stalks=new T.Mesh(petioles(part,curves),stem)
+    stalks.receiveShadow=true
+    parts.push({mesh,stalks})
+    group.add(mesh,stalks)
   }
   // Twigs bend from point to point and taper towards the tip.
-  const position=[],index=[],sides=5
-  for(const chain of chains){
-    if(chain.length<3)continue
-    const curve=new T.CatmullRomCurve3(chain,false,'centripetal'),n=chain.length*3
+  const position=[],index=[],colour=[]
+  const bark=new T.Color('#8d7a63'),soft=new T.Color('#7c8a45'),mixed=new T.Color()
+  for(const curve of curves){
+    const n=curve.points.length*2,sides=curve.young?3:5
     const frames=curve.computeFrenetFrames(n,false),first=position.length/3
     for(let i=0;i<=n;i++){
-      const c=curve.getPointAt(i/n),r=.0062*(1-.72*i/n)
+      const c=curve.getPointAt(i/n),r=curve.young?.0021*(1-.6*i/n):.0085*(1-.76*i/n)
+      // Old wood is grey brown, the young end is green.
+      mixed.copy(bark).lerp(soft,curve.young?.75+.25*i/n:(i/n)**3*.7)
       for(let k=0;k<sides;k++){
         const a=2*Math.PI*k/sides
+        colour.push(mixed.r,mixed.g,mixed.b)
         position.push(...c.clone().addScaledVector(frames.normals[i],r*Math.cos(a)).addScaledVector(frames.binormals[i],r*Math.sin(a)).toArray())
         if(i===n)continue
         const p=first+i*sides+k,q=first+i*sides+(k+1)%sides
@@ -428,14 +651,19 @@ export function ivy(root){
   }
   const twigs=new T.BufferGeometry()
   twigs.setAttribute('position',new T.Float32BufferAttribute(position,3))
+  twigs.setAttribute('color',new T.Float32BufferAttribute(colour,3))
   twigs.setIndex(index)
   twigs.computeVertexNormals()
-  const wood=new T.Mesh(twigs,new T.MeshStandardMaterial({color:0x4b3a29,roughness:.92}))
-  wood.receiveShadow=true
+  const wood=new T.Mesh(twigs,new T.MeshStandardMaterial({vertexColors:true,roughness:.92}))
+  wood.castShadow=wood.receiveShadow=true
   group.add(wood)
-  const eye=new T.Vector3(),parts=group.children.filter(o=>o!==wood)
+  const eye=new T.Vector3()
   return {group,materials:[m],near(x,y,z){
     eye.set(x,y,z)
-    for(const {geometry:g} of parts)g.setIndex(g.boundingSphere.distanceToPoint(eye)>3.2?shape.userData.far:shape.index)
+    for(const {mesh,stalks} of parts){
+      const g=mesh.geometry,far=g.boundingSphere.distanceToPoint(eye)
+      g.setIndex(far>2.6?shape.userData.far:shape.index)
+      stalks.visible=far<3.5
+    }
   }}
 }

@@ -71,7 +71,7 @@ export function lawn(L,shelter){
         float high=place.w*(.037+.016*patchy)*smoothstep(keep+.02,keep-.08,order);
         vec2 at=place.xy+spin*position.xz+edge*max(1.,far*.42)/sqrt(keep)+tip*high*.75;
         float g=gust(place.xy);
-        at+=t*t*g*vec2(.0052+.0024*sin(windTime*2.6+place.x*4.+place.y*3.),.0034+.0020*sin(windTime*3.1+place.y*5.));
+        at+=t*t*g*vec2(.0125+.0040*sin(windTime*3.2-place.x*4.+place.y*3.),.0032*sin(windTime*2.7+place.y*5.));
         vec3 transformed=vec3(at.x,.043+position.y*high,at.y);
         vBlade=vec4(t,tint.y*(.86+.28*patchy),tint.z,patchy);`)
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vBlade;')

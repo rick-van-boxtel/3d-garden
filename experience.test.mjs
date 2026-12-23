@@ -28,7 +28,7 @@ test('Een dichtere druif dempt meer hemellicht in de zomer, na de snoei zijn de 
   assert.ok(seasonalTint('2026-10-24').gold>seasonalTint('2026-09-24').gold)
 })
 test('De bladnerf loopt naar de punt en gazon en haag kleuren met het seizoen heen en weer',()=>{
-  const {outline,veins}=shapes.grape,[u]=veins[0],tip=Math.max(...outline.map(p=>p[0]))
+  const {outlines:[outline],veins}=shapes.grape,[u]=veins[0],tip=Math.max(...outline.map(p=>p[0]))
   assert.ok(Math.abs(u-tip)<.12)
   assert.ok(place(shapes.grape,tip,0).every(v=>v>0&&v<1))
   const m=new MeshStandardMaterial(),original=m.color.clone()
