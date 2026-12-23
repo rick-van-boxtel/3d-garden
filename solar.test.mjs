@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {daylight,direction,timeText} from './solar.mjs'
 import {readFileSync} from 'node:fs'
 import {surroundings} from './sun-shadows.mjs'
-import {Box3,Raycaster,Vector3} from 'three'
+import {neighborhood} from './neighbors.mjs'
+import {Box3,OrthographicCamera,PerspectiveCamera,Raycaster,Vector3} from 'three'
 
 test('Zonnewendes in Brabant, lokale tijd en daglengte',()=>{
   const june=daylight('2026-06-21'), dec=daylight('2026-12-21')
@@ -63,4 +64,35 @@ test('Huizen achter de tuin volgen de tekening: kopgevel links, dakvlak ernaast'
   near(height(20,22),3.31)
   assert.equal(height(20,28),0)
   near(height(3,19),3.31)
+})
+
+const plot=JSON.parse(readFileSync(new URL('./layout.json',import.meta.url),'utf8'))
+test('De zichtbare huizen hebben dezelfde omtrek als de huizen die schaduw geven',()=>{
+  const {group}=surroundings(plot),shown=neighborhood(plot)
+  shown.fit(plot)
+  for(const g of [group,shown.group])g.updateMatrixWorld(true)
+  const ray=new Raycaster(),down=new Vector3(0,-1,0)
+  const height=(g,x,z)=>{
+    ray.set(new Vector3(x,30,z),down)
+    return Math.max(0,ray.intersectObjects(g.children,true)[0]?.point.y??0)
+  }
+  for(const [x,z] of [[8,25],[6,28],[14,26],[14,22],[30,24],[8,19],[20,20],[3,11],[13,12],[14,7],[14,-7.2],[12,-1.8],[50,26],[2,14]])
+    assert.ok(Math.abs(height(group,x,z)-height(shown.group,x,z))<.05,`${x}, ${z}: ${height(group,x,z)} en ${height(shown.group,x,z)}`)
+})
+test('Alleen een huis tussen de camera en de tuin wordt doorzichtig',()=>{
+  const shown=neighborhood(plot)
+  shown.fit(plot)
+  const faded=()=>shown.group.children.filter(o=>o.userData.boxes&&o.userData.materials.some(m=>m.transparent)).length
+  const eye=new PerspectiveCamera()
+  eye.position.set(5,1.6,1)
+  shown.look(eye)
+  assert.equal(faded(),0)
+  const above=new OrthographicCamera()
+  above.position.set(8,18,40)
+  above.lookAt(5,0,4)
+  above.updateMatrixWorld()
+  shown.look(above)
+  assert.ok(faded()>=1)
+  shown.look(eye)
+  assert.equal(faded(),0)
 })

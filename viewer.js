@@ -2,9 +2,10 @@ import {rainPanel,bindRain,rainImages,frontImages,syncRain} from './rain-panel.m
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import {createElement, ChevronLeft, ChevronRight, RotateCw, Orbit, Images, Undo2, Check, Pencil, ArrowRight, Upload, ClipboardList, RotateCcw, Box, Grid3x3, Ruler, RulerDimensionLine, PanelsTopLeft, Sun, Layers, Download, ChevronDown, Plus, Minus, Scan, Maximize2, CircleHelp, X, Image as ImageIcon, FileBox, FileDown} from 'lucide'
+import {createElement, ChevronLeft, ChevronRight, RotateCw, Orbit, Images, Undo2, Check, Pencil, ArrowRight, Upload, ClipboardList, RotateCcw, Box, Grid3x3, Ruler, RulerDimensionLine, PanelsTopLeft, Sun, House, Layers, Download, ChevronDown, Plus, Minus, Scan, Maximize2, CircleHelp, X, Image as ImageIcon, FileBox, FileDown} from 'lucide'
 import {daylight,direction,timeText,facadeBearing} from './solar.mjs'
 import {hiddenHouse,surroundings} from './sun-shadows.mjs'
+import {neighborhood} from './neighbors.mjs'
 import {stage,sampleDates} from './vines.mjs'
 import {openStudy,plants} from './study.mjs'
 import {design,steppingStones} from './design.mjs'
@@ -41,7 +42,7 @@ import views from './views.json'
 
 const $ = id=>document.getElementById(id)
 const on = (id,fn)=>$(id).onclick=fn
-const icons={ChevronLeft,ChevronRight,RotateCw,Orbit,Images,Undo2,Check,Pencil,ArrowRight,Upload,ClipboardList,RotateCcw,Box,Grid3x3,Ruler,RulerDimensionLine,PanelsTopLeft,Sun,Layers,Download,ChevronDown,Plus,Minus,Scan,Maximize2,CircleHelp,X,ImageIcon,FileBox,FileDown}
+const icons={ChevronLeft,ChevronRight,RotateCw,Orbit,Images,Undo2,Check,Pencil,ArrowRight,Upload,ClipboardList,RotateCcw,Box,Grid3x3,Ruler,RulerDimensionLine,PanelsTopLeft,Sun,House,Layers,Download,ChevronDown,Plus,Minus,Scan,Maximize2,CircleHelp,X,ImageIcon,FileBox,FileDown}
 function decorate(){
   document.querySelectorAll('i[data-icon]').forEach(i=>i.replaceWith(createElement(icons[i.dataset.icon],{'aria-hidden':'true'})))
 }
@@ -76,7 +77,12 @@ let homeTarget,homeRotation,live=false,changed=false,grid=false,dimensions=true,
 const mapBearing=facadeBearing, bearingKey='tuin33.tuinrichting'
 const context=surroundings(base), background=new T.Color(0xc8d7e2)
 context.group.visible=false
-scene.add(context.group)
+const houses=neighborhood(base),housesKey='tuin33.huizen'
+let showHouses=true
+try{showHouses=localStorage.getItem(housesKey)!=='uit'}catch{ /* Visible by default. */ }
+scene.add(context.group,houses.group)
+// The plan and the measuring views stay free of the surroundings.
+const housesVisible=()=>showHouses&&!plan&&!group
 let houseShadow, neighbors=true, manual=false, bearing=mapBearing
 let minutes=924,solar=false,date='2026-09-25',day=daylight(date)
 try{
@@ -217,6 +223,11 @@ function updateLayers(){
   if(houseShadow)houseShadow.visible=solar&&!enabled.Woning
   context.group.visible=solar&&neighbors
   context.moveFence(L.D)
+  houses.group.visible=housesVisible()
+  houses.fit(L)
+  $('houses').classList.toggle('active',showHouses)
+  $('houses').setAttribute('aria-pressed',String(showHouses))
+  $('houses').disabled=plan||!!group
   model?.traverse(o=>{
     if(o.isMesh)o.visible=group==='facade'?o.userData.layer==='Gevel':enabled[o.userData.layer]!==false
   })
@@ -267,7 +278,7 @@ function go(name,category='',focus=''){
   const [eye,target]=detail||views[name]
   const centre=vector(target)
   controls?.dispose()
-  camera=ortho?new T.OrthographicCamera(-1,1,1,-1,.05,110):new T.PerspectiveCamera(54,1,.025,100)
+  camera=ortho?new T.OrthographicCamera(-1,1,1,-1,-90,140):new T.PerspectiveCamera(54,1,.025,100)
   if(detail)camera.userData.focus=focus
   camera.position.copy(vector(eye))
   if(plan)camera.position.z+=.0001
@@ -362,7 +373,9 @@ function paint(){
   const imageName=sketchRender?(growth==='summer'?'schets':'winter'):view
   if(still.getAttribute('src')!==renderURL(imageName))still.src=renderURL(imageName)
   still.alt=sketchRender?'Tuin met open pergola en overkapping':names[view]|| (plan?'Plattegrond':'Achtergevel')
-  live=!!model&&(dynamicDesign||edited()||(!group&&((changed&&!aligned)||solar||custom)))&&!modelError
+  // The studio renders of these two views show the garden without its surroundings.
+  const around=housesVisible()&&ortho
+  live=!!model&&(around||dynamicDesign||edited()||(!group&&((changed&&!aligned)||solar||custom)))&&!modelError
   if(live){
     try{
       if(!renderer){
@@ -374,6 +387,7 @@ function paint(){
         renderer.shadowMap.needsUpdate=true
         renderer.shadowMap.type=T.PCFSoftShadowMap
       }
+      if(houses.group.visible)houses.look(camera)
       renderer.setClearColor(background,ortho?0:1)
       renderer.render(scene,camera)
     }catch(error){
@@ -600,6 +614,13 @@ on('full',async()=>{
   if(document.fullscreenElement)await document.exitFullscreen()
   else try{await document.documentElement.requestFullscreen()}catch{panel('full','Volledig scherm','<p>Deze browser ondersteunt geen volledig scherm. Open het bestand in een apart browservenster.</p>')}
 })
+function setHouses(value){
+  showHouses=value
+  try{localStorage.setItem(housesKey,value?'aan':'uit')}catch{ /* The choice lasts until the page closes. */ }
+  updateLayers()
+  draw()
+}
+on('houses',()=>setHouses(!showHouses))
 on('grid',()=>{grid=!grid;$('grid').classList.toggle('active',grid);draw()})
 on('measure',()=>{
   exitSun()
@@ -1388,6 +1409,7 @@ function showSun(startDate=date){
       <input id="time" aria-label="Nederlandse tijd" type="range" step="1">
     </div>
     <div class="dayEnds"><span>Op <b id="rise"></b></span><span id="alt"></span><span>Onder <b id="set"></b></span></div>
+    <label class="row">Huizen eromheen <small>in 3D</small><input type="checkbox" id="seeHouses" ${showHouses?'checked':''}></label>
     <label class="row">Schaduw van buren<input type="checkbox" id="neighbors" ${neighbors?'checked':''}></label>
     <div class="structures">${switches()}</div>
     <p id="foliage"></p>
@@ -1411,6 +1433,7 @@ function showSun(startDate=date){
     else e.target.value=date
   }
   $('time').oninput=e=>{minutes=Number(e.target.value);updateSun()}
+  $('seeHouses').onchange=e=>setHouses(e.target.checked)
   $('neighbors').onchange=e=>{neighbors=e.target.checked;updateLayers();draw()}
   function setBearing(value){
     manual=value!==null
@@ -1441,6 +1464,7 @@ on('guide',()=>panel('guide','Bediening',`
   ${row('Draaien','Slepen')}${row('Verschuiven','Rechtermuisknop')}
   ${row('Zoomen','Scrollen of knijpen')}${row('Onderdeel bekijken','Aanklikken')}
   <p>Kies bij Inmeten een groep en tik op een maat. Oranje met ≈ betekent geschat. Gebruik de pijl bovenaan om je laatste wijziging terug te draaien.</p>
+  <p>De knop met het huisje toont of verbergt de huizen eromheen. Staat een huis voor de tuin, dan wordt het doorzichtig.</p>
   <p>Bij gewijzigde afmetingen zie je het interactieve model. Beelden bevat de oorspronkelijke renders. De bomen aan de horizon zijn een sfeerindicatie.</p>
   <p>Op de plattegrond verschuif je met één vinger. Kies Afstand meten en tik op twee punten voor een horizontale modelmaat. Druk op Esc of tik nogmaals op het gereedschap om te stoppen.</p>
   <p>Elk camerastandpunt opent met een Blender-render. Tijdens het bewegen zie je het interactieve model. Met Herstel beeld keer je terug naar het vaste standpunt.</p>
