@@ -53,6 +53,7 @@
         <button data-spot="tafel">Aan tafel</button>
         <button data-spot="lounge">Lounge</button>
         <button data-spot="gazon">Gazon</button>
+        <button data-spot="moestuin">Moestuin</button>
       </div>
     </div>
   </section>
@@ -87,6 +88,7 @@
         <button aria-controls="calendar"><i data-icon="calendar"></i>Datum en afspelen<span id="dateText"></span><i data-icon="later"></i></button>
         <button aria-controls="canopy"><i data-icon="fall"></i>Klimplant<span id="coverText"></span><i data-icon="later"></i></button>
         <button aria-controls="cover"><i data-icon="shade"></i>Tijdelijke schaduw<span id="shadeText"></span><i data-icon="later"></i></button>
+        <button aria-controls="garden"><i data-icon="spring"></i>Moestuin<span id="gardenText"></span><i data-icon="later"></i></button>
       </div>
     </div>
     <div id="calendar" class="page" hidden>
@@ -139,6 +141,14 @@
       </div>
       <p id="shadeNote" aria-live="polite"></p>
     </div>
+    <div id="garden" class="page" hidden>
+      <div id="beds" class="choice covers" role="group" aria-label="Bakken en paden van de moestuin">
+        <button data-garden="stuc-schors">Wit stuc met boomschors</button>
+        <button data-garden="stuc">Wit stuc met split</button>
+        <button data-garden="hout">Hout met boomschors</button>
+      </div>
+      <p id="gardenNote" aria-live="polite"></p>
+    </div>
     <div id="canopy" class="page" hidden>
       <div id="vine">
         <div class="choice covers" role="group" aria-label="Klimplant">
@@ -182,7 +192,7 @@
     <p>Sleep om rond te kijken. Tik op de grond om te lopen, gebruik de ronde knop of druk op de pijltjes of WASD.</p>
     <details>
       <summary>De tuin vergelijken</summary>
-      <p><b>Nu</b> toont je huidige tuin. <b>Pergola</b> voegt de pergola met klimplant en de eettafel toe. Bij <b>Compleet</b> zie je ook de overkapping met loungebank.</p>
+      <p><b>Nu</b> toont je huidige tuin. <b>Pergola</b> voegt de pergola met klimplant en de eettafel toe. Bij <b>Compleet</b> zie je ook de overkapping met loungebank en de moestuin langs de hedera.</p>
       <p>Kies bij <b>Plekken</b> een bestemming of tik op de plattegrond. Kies Woonkamer om terug te keren naar het beginbeeld. De tuindeur opent vanzelf.</p>
     </details>
     <details>
