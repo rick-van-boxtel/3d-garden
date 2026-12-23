@@ -23,6 +23,7 @@ import {gusts,tieDown,windUniforms} from './wind.mjs'
 import {breeze} from './breeze.mjs'
 import {skylight,front} from './house-plan.mjs'
 import {temporaryShade} from './cover.mjs'
+import {vegetables} from './vegetables.mjs'
 import {blocked,covers as shades} from '../shade.mjs'
 import study from '../model/light/shade.json'
 import {shadows} from './shadows.mjs'
@@ -110,7 +111,7 @@ async function start(){
   const layer=designLayer(root,redraw,craft(textures,cloth)),plan=design(L,0,true,true)
   const sets=placement(L,plan)
   layer.rebuild(plan,'druif',{...sets,styles:{pergola:'zwart',shelter:'zwart'}})
-  const temporary=temporaryShade(plan)
+  const temporary=temporaryShade(plan),plot=vegetables(L,root,textures,cloth)
   await progress.step('street')
   const context=surroundings(base),houses=neighborhood(base)
   context.moveFence(L.D)
@@ -132,7 +133,7 @@ async function start(){
   const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight(0xfffcf6,0xcac1aa,1.52)
   const ray=new T.Vector3()
   const sky=skyDome(lucht,ray)
-  scene.add(root,room.group,layer.root,temporary.root,houses.group,sun,sun.target,ambient,sky,hedge.group,...blades.meshes)
+  scene.add(root,room.group,layer.root,temporary.root,plot.group,houses.group,sun,sun.target,ambient,sky,hedge.group,...blades.meshes)
   scene.fog=new T.FogExp2(0xd3e0e6,.012)
   sun.target.position.set((L.X+L.left)/2,1.3,(L.D-front)/2)
   sun.castShadow=true
@@ -144,13 +145,13 @@ async function start(){
   renderer.shadowMap.type=T.PCFSoftShadowMap
   await progress.step('light')
   room.group.userData.shadowGrid=.02
-  const cast=await shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door,hedge.group],layers:[layer.root,temporary.root]},progress.pass)
+  const cast=await shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door,hedge.group],layers:[layer.root,temporary.root,plot.group]},progress.pass)
   // Light from the sky, the windows and the surroundings. See bake.mjs.
   const outdoor=gardenLight(L),relight=bounce(renderer,sun,L,outdoor.uniforms,room.uniforms)
   let baked=false
   const drawShade=()=>{cast.draw();relight()}
   let shade=true
-  const routes=[0,1,2].map(n=>route(L,plan,sets,{pergola:n>0,shelter:n>1}))
+  const routes=[0,1,2].map(n=>route(L,plan,sets,{pergola:n>0,shelter:n>1,vegetables:n>1}))
   const path=()=>routes[phase]
   // At rest the picture uses every pixel of the screen. While moving, the resolution
   // drops to a pace that the phone can keep up with.
@@ -210,6 +211,7 @@ async function start(){
     if(walk&&spot===name){sheet(null);arrive(end);return}
     select(name)
     sheet(null)
+    if(name==='moestuin'&&(phase<2||!plot.plot.valid))message(plot.plot.valid?'Kies bovenaan Compleet om de moestuin te zien.':'De moestuin past niet binnen je opgeslagen maten.')
     walkTo(end.x,end.z,end)
   }
   select(spot)
@@ -284,6 +286,7 @@ async function start(){
     layer.grow(size)
     layer.display(p,s,plant.leaves*density(size,species),false,false,plant.clusters*crop,plant.buds*crop,{}, {},plant.canes)
     foliage[species](date,plant.growth,size)
+    plot.show(date,phase>1)
     // Sky light through the glazing, relative to the garden without pergola.
     share=skylight(s?2:p?1:0,size===Infinity?plant:{leaves:layer.cover(),canes:plant.canes&&size>2},species)
     // The cover takes its share of what the vine lets through.
@@ -727,7 +730,7 @@ async function start(){
     if(!dirty&&!immersive&&!(blowing&&air.due(t)))return
     dirty=false
     if(shade){shade=false;drawShade()}
-    if(!immersive){blades.near(pose.x,height,pose.z);hedge.near(pose.x,height,pose.z)}
+    if(!immersive){blades.near(pose.x,height,pose.z);hedge.near(pose.x,height,pose.z);plot.near(pose.x,height,pose.z)}
     renderer.render(scene,camera)
     // While a day or year plays, the shadows are drawn for every picture already.
     if(blowing&&!immersive){
@@ -751,6 +754,10 @@ async function start(){
     outdoor.apply(o.material)
     if(!/^Gazon/.test(o.name))inGarden.push(o)
   })
+  for(const o of plot.solids){
+    outdoor.apply(o.material)
+    inGarden.push(o)
+  }
   outdoor.apply(blades.meshes[0].material,true)
   baked=await bake(renderer,{L,plan,garden:inGarden,room:room.group.children,casters:cast.casters(),
     outdoor:outdoor.uniforms,indoor:room.uniforms},progress.part)
@@ -770,7 +777,7 @@ async function start(){
   await progress.finish()
   renderer.setAnimationLoop(frame)
   window.wandeling={get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},renderer,scene,door,cast,drawShade,air,
-    wind(time,strength=1){windUniforms.windTime.value=time;windUniforms.gustB.value.set(0,4,strength,1);blades.near(pose.x,height,pose.z);hedge.near(pose.x,height,pose.z)},
+    wind(time,strength=1){windUniforms.windTime.value=time;windUniforms.gustB.value.set(0,4,strength,1);blades.near(pose.x,height,pose.z);hedge.near(pose.x,height,pose.z);plot.near(pose.x,height,pose.z)},
     get vine(){return {species,age,size:grown??reach(age,date,species),share}},
     get light(){return {...settings,date,minutes,share,ray:ray.toArray()}}}
   if(!plan.pergola.valid||!plan.shelter.valid)warning='Een constructie past niet binnen je opgeslagen maten en is verborgen.'

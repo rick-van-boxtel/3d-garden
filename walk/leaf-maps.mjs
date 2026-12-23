@@ -10,7 +10,7 @@ export const area=points=>Math.abs(points.reduce((sum,[x,y],i)=>{
   return sum+x*v-u*y
 },0)/2)
 // Teeth on the outside of each edge, pointing towards the tip.
-function serrate(points,step,depth){
+export function serrate(points,step,depth){
   return points.flatMap(([x,y],i)=>{
     const [u,v]=points[(i+1)%points.length],length=Math.hypot(u-x,v-y),n=Math.max(1,Math.round(length/step))
     const down=y+v<0?-1:1,out=[]
@@ -56,7 +56,7 @@ export const shapes={
 // Place in the picture for a point (u, v) of the leaf.
 export const place=({box:[x,y,size]},u,v)=>[(u-x)/size,(v-y)/size]
 
-function painted({base='#d9d9d9',veins,root,width,strong,stalk,box:[x,y,size]},n,relief){
+function painted({base='#d9d9d9',ink='255,255,225',veins,root,width,strong,stalk,box:[x,y,size]},n,relief){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=n
   const c=canvas.getContext('2d',{willReadFrequently:true})
@@ -80,7 +80,7 @@ function painted({base='#d9d9d9',veins,root,width,strong,stalk,box:[x,y,size]},n
       c.lineWidth=w*1.3;c.strokeStyle='#30303099';c.stroke()
     }else{
       c.lineWidth=w*3;c.strokeStyle=`rgba(40,60,30,${.16*depth})`;c.stroke()
-      c.lineWidth=w;c.strokeStyle=`rgba(255,255,225,${strong*[.35,.6,1][depth]})`;c.stroke()
+      c.lineWidth=w;c.strokeStyle=`rgba(${ink},${strong*[.35,.6,1][depth]})`;c.stroke()
     }
     if(!depth)return
     const dx=p-a,dy=q-b
@@ -119,12 +119,19 @@ function net(n,cells){
 // The second picture holds the relief and, as alpha, where the veins stop the light.
 // Both outlines of a plant lie side by side.
 export function leafMaps(shape,n=512){
-  const {outlines,root,stalk,smooth=1,box:[x,y,size]}=shape,wide=2*n
-  const colour=painted(shape,n,false),height=painted(shape,n,true),half=n/2,fine=net(half,34)
+  const {outlines,smooth=1,box:[x,y,size]}=shape,wide=2*n,half=n/2,fine=net(half,34)
   const map=new Uint8Array(wide*n*4),relief=new Uint8Array(wide*n*4)
   const clamp=(v,m)=>Math.min(m-1,Math.max(0,v))
+  // `each` holds veins of its own for each outline, when two plants share a picture.
+  let root,stalk,colour,height
   const at=(i,j)=>{i=clamp(i,n);j=clamp(j,n);return height[4*(j*n+i)]-20*smooth*fine[(j>>1)*half+(i>>1)]}
   outlines.forEach((outline,kind)=>{
+    if(!kind||shape.each){
+      const own={...shape,...shape.each?.[kind]}
+      ;({root,stalk}=own)
+      colour=painted(own,n,false)
+      height=painted(own,n,true)
+    }
     const distance=new Float32Array(half*half)
     for(let j=0;j<half;j++)for(let i=0;i<half;i++){
       const u=x+size*(i+.5)/half,v=y+size*(j+.5)/half

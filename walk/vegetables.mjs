@@ -1,0 +1,391 @@
+import * as T from 'three'
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import {bed,compost,head,rack,season,vegetablePlot} from '../vegetable-plan.mjs'
+import {V,board,kit,seeded} from './cloth.mjs'
+import {look,pictures,planting} from './crops.mjs'
+import {leafMaps} from './leaf-maps.mjs'
+import {broad,foliage,plainer,repeated} from './plants.mjs'
+
+// The vegetable garden in the walk: beds, climbing racks, compost and wheelie bins, and
+// crops that follow the calendar. Sizes come from vegetable-plan.mjs. How the timber is
+// put together is an illustration, not a building plan.
+
+// Rounded boxes and round pots: rings of [height, width, depth, shift to the back].
+function loft(rings,{square=.42,n=40,closed=true}={}){
+  const position=[],index=[],bent=v=>Math.sign(v)*Math.abs(v)**square
+  for(const [y,w,d,dz=0] of rings)for(let i=0;i<n;i++){
+    const a=2*Math.PI*i/n
+    position.push(bent(Math.cos(a))*w/2,y,bent(Math.sin(a))*d/2+dz)
+  }
+  for(let k=0;k<rings.length-1;k++)for(let i=0;i<n;i++){
+    const j=(i+1)%n,p=k*n
+    index.push(p+i,p+n+i,p+j,p+j,p+n+i,p+n+j)
+  }
+  if(closed){
+    const [y,,,dz=0]=rings.at(-1),p=(rings.length-1)*n
+    position.push(0,y,dz)
+    for(let i=0;i<n;i++)index.push(p+i,rings.length*n,p+(i+1)%n)
+  }
+  const g=new T.BufferGeometry().setIndex(index)
+  g.setAttribute('position',new T.Float32BufferAttribute(position,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(position.length/3*2),2))
+  g.computeVertexNormals()
+  return g
+}
+// Uneven ground: a grid whose height comes from `height`, up to its edge.
+function mound(x0,x1,z0,z1,height,step=.04){
+  const nx=Math.ceil((x1-x0)/step),nz=Math.ceil((z1-z0)/step),position=[],uv=[],index=[]
+  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
+    const x=x0+(x1-x0)*i/nx,z=z0+(z1-z0)*j/nz
+    position.push(x,height(x,z),z)
+    uv.push(x/1.15,z/1.15)
+    if(i<nx&&j<nz){
+      const p=j*(nx+1)+i
+      index.push(p,p+nx+1,p+1,p+1,p+nx+1,p+nx+2)
+    }
+  }
+  const g=new T.BufferGeometry().setIndex(index)
+  g.setAttribute('position',new T.Float32BufferAttribute(position,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.computeVertexNormals()
+  return g
+}
+const bumps=(x,z)=>.5*Math.sin(x*37+z*11)*Math.sin(z*41-x*7)+.3*Math.sin(x*83+1)*Math.sin(z*71)+.2*Math.sin(x*151+z*97)
+
+function timberwork(plot){
+  const {add,rod,finish}=kit(),random=seeded(907)
+  for(let i=0;i<4;i++)random()
+  function plank(x,x1,y,y1,z,z1){
+    const [sides,ends]=board(x1-x,y1-y,z1-z,{ease:.0025,offset:[random(),random()]}),at=[(x+x1)/2,(y+y1)/2,(z+z1)/2]
+    add('Plank'+Math.floor(random(0,2.999)),sides.translate(...at))
+    add('Kops',ends.translate(...at))
+  }
+  const post=(x,z,w,y,y1)=>plank(x-w/2,x+w/2,y,y1,z-w/2,z+w/2)
+  const screw=(x,y,z,nx,nz)=>add('Schroef',new T.CircleGeometry(.0042,8)
+    .applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0,0,1),V(nx,0,nz))).translate(x+nx*.0008,y,z+nz*.0008))
+  const thick=.028,low=.01
+  for(const o of plot.beds){
+    const h=(bed.height-low)/2
+    for(let k=0;k<2;k++){
+      const y=low+k*h,y1=y+h-.002
+      for(const [x,s] of [[o.x0,1],[o.x1,-1]]){
+        plank(Math.min(x,x+s*thick),Math.max(x,x+s*thick),y,y1,o.z0,o.z1)
+        for(const z of [o.z0+.045,o.z1-.045])for(const f of [.25,.75])screw(x,y+h*f,z,-s,0)
+      }
+      for(const [z,s] of [[o.z0,1],[o.z1,-1]])plank(o.x0+thick,o.x1-thick,y,y1,Math.min(z,z+s*thick),Math.max(z,z+s*thick))
+    }
+    for(const x of [o.x0+thick+.022,o.x1-thick-.022])for(const z of [o.z0+thick+.022,o.z1-thick-.022])post(x,z,.044,low,bed.height-.02)
+    add('Grond',mound(o.x0+thick,o.x1-thick,o.z0+thick,o.z1-thick,(x,z)=>bed.height-.030+.010*bumps(x,z)))
+    // The rack stands inside the bed, on the side of the ivy.
+    const x=o.x0+.10,end=Math.min(o.z1-.06,o.z0+1.14)
+    for(const z of [o.z0+.06,end])post(x,z,.045,.05,rack)
+    plank(x-.0225,x+.0225,rack,rack+.035,o.z0+.02,end+.04)
+    if(o.kind==='komkommers'){
+      for(let y=.38;y<rack-.05;y+=.15)rod('Draad',V(x,y,o.z0+.08),V(x,y,end-.02),.0012,4)
+      for(let z=o.z0+.16;z<end-.03;z+=.15)rod('Draad',V(x,.34,z),V(x,rack,z),.0012,4)
+    }else{
+      const canes=o.kind==='bonen'?6:3
+      for(let i=0;i<canes;i++){
+        const z=canes===6?o.z0+.12+.96*i/5:o.z0+.21+.39*i
+        rod('Bamboe',V(x,.2,z),V(x,rack-.002,z),.0058,8,.0045)
+        for(let y=.42+.05*(i%3);y<rack-.1;y+=.29)rod('Bamboe',V(x,y,z),V(x,y+.008,z),.0074,8)
+      }
+    }
+  }
+  // Slatted compost bins. The front boards slide out, the bin in use is lower there.
+  for(const [i,o] of plot.bins.entries()){
+    const w=.045,h=.092,gap=.022,n=Math.floor(compost.height/(h+gap))
+    for(const x of [o.x0+w/2,o.x1-w/2])for(const z of [o.z0+w/2,o.z1-w/2])post(x,z,w,.01,compost.height+.01)
+    for(let k=0;k<n;k++){
+      const y=.03+k*(h+gap)
+      for(const x of [o.x0-.018,o.x1])plank(x,x+.018,y,y+h,o.z0,o.z1)
+      plank(o.x0,o.x1,y,y+h,o.z0-.018,o.z0)
+      if(k<(i?n-1:4)){
+        plank(o.x0+.002,o.x1-.002,y,y+h,o.z1,o.z1+.018)
+        for(const x of [o.x0+w/2,o.x1-w/2])for(const f of [.28,.72])screw(x,y+h*f,o.z1+.018,0,1)
+      }
+    }
+    const top=i?.66:.42,cx=(o.x0+o.x1)/2,cz=(o.z0+o.z1)/2
+    const heap=(x,z)=>top+.10*(1-((x-cx)/.36)**2)*(1-((z-cz)/.36)**2)+.022*bumps(x*.8,z*.8)
+    add(i?'Rijp':'Vers',mound(o.x0+.012,o.x1-.012,o.z0+.004,o.z1-.004,heap,.03))
+    // Loose leaves, straw and peelings on top.
+    const mixed=i?['Oudblad','Oudblad','Stro']:['Groenblad','Oudblad','Stro','Oudblad','Groenblad','Stro','Oudblad','Schil','Stro']
+    for(let k=0;k<(i?70:260);k++){
+      const x=random(o.x0+.05,o.x1-.05),z=random(o.z0+.05,o.z1-.05),name=mixed[k%mixed.length]
+      const [l,b]=name==='Stro'?[random(.05,.12),.004]:[random(.03,.06),random(.015,.032)]
+      const g=new T.PlaneGeometry(l,b,3,1),p=g.attributes.position
+      for(let j=0;j<p.count;j++)p.setXYZ(j,p.getX(j),p.getY(j)*(1-(2*p.getX(j)/l)**2*.75),.35*l*(p.getX(j)/l)**2*4*.4)
+      g.computeVertexNormals()
+      add(name,g.rotateX(-Math.PI/2+random(-.5,.5)).rotateY(random(0,6.3)).translate(x,heap(x,z)+.010,z))
+    }
+  }
+  // Screen around the compost: laths with narrow gaps, for the blackberry to climb.
+  const s=plot.screen,w=.055
+  for(const x of [s.x0+w/2,(s.x0+s.x1)/2,s.x1-w/2])post(x,s.z,w,.01,compost.screen+.02)
+  post(s.x1-w/2,s.end-w/2,w,.01,compost.screen+.02)
+  for(let y=.08;y<compost.screen-.02;y+=.078){
+    plank(s.x0,s.x1,y,y+.045,s.z-w/2-.016,s.z-w/2)
+    plank(s.x1,s.x1+.016,y,y+.045,s.z-w/2,s.end)
+  }
+  for(const {x,z,r} of plot.pots){
+    add('Terracotta',loft([[.02,1.28*r,1.28*r],[.24,1.86*r,1.86*r],[.24,2*r,2*r],[.295,2*r,2*r],[.300,1.96*r,1.96*r],[.298,1.82*r,1.82*r],[.26,1.78*r,1.78*r]],{square:1,closed:false}).translate(x,0,z))
+    add('Grond',mound(x-r*.62,x+r*.62,z-r*.62,z+r*.62,(u,v)=>.272+.006*bumps(u,v)),
+      new T.CircleGeometry(r*.92,24).rotateX(-Math.PI/2).translate(x,.268,z))
+  }
+  // Wheelie bins with the handle against the fence.
+  for(const [i,{x,z,width:w,depth:d}] of plot.containers.entries()){
+    const y=.05,body=i?'Bak':'Groenbak',lid=['Groenbak','Bak','Blauwbak'][i],put=g=>g.translate(x,y,z)
+    add(body,put(loft([[.05,.72*w,.66*d,.03],[.052,.76*w,.70*d,.03],[.90,.95*w,.92*d],[.905,w,.97*d],[.955,w,.97*d],[.96,.96*w,.93*d]],{square:.30})))
+    add(lid,put(loft([[.962,w*1.01,d,-.004],[.995,w*1.01,d,-.004],[1.012,w*.97,d*.95,0],[1.035,w*.80,d*.74,0],[1.04,w*.70,d*.64,0]],{square:.30})))
+    // Front recess, hinge bar and wheels.
+    add(body,put(new T.BoxGeometry(w*.34,.035,.03).translate(0,.93,-d*.49)))
+    rod(body,V(x-w*.36,y+.985,z+d*.52),V(x+w*.36,y+.985,z+d*.52),.013,12)
+    for(const s of [-1,1]){
+      rod('Band',V(x+s*w*.33,y+.10,z+d*.34),V(x+s*w*.45,y+.10,z+d*.34),.10,24)
+      rod('Naaf',V(x+s*w*.45,y+.10,z+d*.34),V(x+s*(w*.45+.004),y+.10,z+d*.34),.055,20)
+    }
+  }
+  return finish()
+}
+
+// Stalks and stems: thin tubes with three sides, relative to the root of their leaf.
+function tubes(items){
+  const rel=[],root=[],owner=[],colour=[],index=[],c=new T.Color()
+  const side=new T.Vector3(),other=new T.Vector3(),axis=new T.Vector3()
+  items.forEach(({root:from,points,r,tone,thin=.7},i)=>{
+    c.set('#'+tone)
+    const n=points.length-1
+    for(let k=0;k<=n;k++){
+      axis.fromArray(points[Math.min(n,k+1)]).sub(side.fromArray(points[Math.max(0,k-1)])).normalize()
+      side.set(axis.y,axis.z,axis.x).cross(axis).normalize()
+      other.crossVectors(axis,side)
+      const wide=r*(1-(1-thin)*k/n),first=rel.length/3
+      for(let s=0;s<3;s++){
+        const a=s*2*Math.PI/3,u=wide*Math.cos(a),v=wide*Math.sin(a),p=points[k]
+        rel.push(p[0]+side.x*u+other.x*v,p[1]+side.y*u+other.y*v,p[2]+side.z*u+other.z*v)
+        root.push(...from)
+        owner.push(i)
+        colour.push(c.r,c.g,c.b)
+        if(k===n)continue
+        const q=first+(s+1)%3
+        index.push(first+s,q,first+s+3,q,q+3,first+s+3)
+      }
+    }
+  })
+  const g=new T.BufferGeometry().setIndex(index)
+  g.setAttribute('position',new T.Float32BufferAttribute(rel.map((v,i)=>v+root[i]),3))
+  g.setAttribute('color',new T.Float32BufferAttribute(colour,3))
+  g.computeVertexNormals()
+  g.computeBoundingSphere()
+  return {g,rel,root,owner}
+}
+
+const petal=()=>{
+  // Five round petals in a shallow cup, around a small heart.
+  const position=[0,.0,0],index=[]
+  for(let i=0;i<20;i++){
+    const a=i*Math.PI/10,r=i%4===0?.35:i%2?.85:1
+    position.push(r*Math.cos(a),.28*r,r*Math.sin(a))
+    index.push(0,1+(i+1)%20,1+i)
+  }
+  const g=new T.BufferGeometry().setIndex(index)
+  g.setAttribute('position',new T.Float32BufferAttribute(position,3))
+  g.computeVertexNormals()
+  return g
+}
+const lathe=(points,n=10)=>new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),n)
+const smoothPod=(r,half)=>new T.CapsuleGeometry(r,2*(half-r),3,9)
+// A blackberry: a handful of small globes around a core.
+function drupes(){
+  const parts=[]
+  for(let i=0;i<20;i++){
+    const y=1-(i+.5)/10,r=Math.sqrt(1-y*y),a=i*2.4
+    parts.push(new T.SphereGeometry(.34,5,4).translate(.70*r*Math.cos(a),.95*y,.70*r*Math.sin(a)))
+  }
+  return mergeGeometries(parts)
+}
+// Shape and the colours from unripe to ripe.
+const produce={
+  tomaten:{shape:()=>new T.SphereGeometry(1,14,10).scale(1,.88,1),from:'86a544',half:'d4852a',to:'c0200e',rough:.28},
+  komkommers:{shape:()=>smoothPod(.019,.085),from:'4d7a30',to:'2f5a24',rough:.45},
+  bonen:{shape:()=>smoothPod(.0042,.065),from:'6f9a3c',to:'5f8a34',rough:.6},
+  courgette:{shape:()=>smoothPod(.024,.095).rotateZ(1.25),from:'3f6a2c',to:'2f5522',rough:.35},
+  aardbeien:{shape:()=>lathe([[0,-.017],[.006,-.013],[.012,-.002],[.0125,.006],[.007,.012],[0,.013]]),from:'c9cf8a',to:'c4161c',rough:.4},
+  braam:{shape:drupes,far:()=>new T.IcosahedronGeometry(1,1),from:'a8323a',to:'1d1022',rough:.35}
+}
+const blooms={aardbeien:'fbfaf2',braam:'f6ecf0',courgette:'f2a81d'}
+
+export function vegetables(L,root,textures,cloth){
+  const plot=vegetablePlot(L),group=new T.Group(),solids=[]
+  if(!plot.valid)return {plot,group,solids,show(){},near(){}}
+  const {douglas,nerf,mat,korrel}=textures
+  let earth=null
+  root.traverse(o=>{if(o.isMesh&&o.material.name==='Aarde')earth=o.material})
+  const plain=(color,roughness,more)=>new T.MeshStandardMaterial({color,roughness,...more}),two={side:T.DoubleSide}
+  const ground=tint=>{
+    const m=earth.clone()
+    m.name='Moestuingrond'
+    m.color.multiply(new T.Color(...tint))
+    m.normalMap=korrel
+    m.normalScale.set(1.1,1.1)
+    return m
+  }
+  const wood=[[.80,.72,.62],[.92,.84,.73],[1.02,.94,.83]].map(rgb=>{
+    const m=plain(0xffffff,.92,{map:douglas,normalMap:nerf,roughnessMap:mat})
+    m.color.setRGB(...rgb)
+    m.normalScale.set(.6,-.6)
+    return m
+  })
+  const materials={Plank0:wood[0],Plank1:wood[1],Plank2:wood[2],Kops:plain(0xcdb79a,.9,{map:cloth.kops}),Schroef:plain(0xaeb2b0,.4,{metalness:.7}),
+    Grond:ground([.50,.46,.43]),Vers:ground([.72,.62,.44]),Rijp:ground([.36,.32,.29]),Bamboe:plain(0xb9a064,.6),Draad:plain(0x3c4a3f,.6),
+    Groenblad:plain(0x5f7f33,.8,two),Oudblad:plain(0x6d4a28,.95,two),Stro:plain(0xb79d5e,.9,two),Schil:plain(0xa8642c,.7,two),
+    Terracotta:plain(0xb0633f,.88,{...two,roughnessMap:mat}),Groenbak:plain(0x234a2c,.55),Bak:plain(0x26292b,.55),Blauwbak:plain(0x1f4d86,.55),Band:plain(0x17191a,.9),Naaf:plain(0x3a3d3f,.6)}
+  for(const {material,geometry} of timberwork(plot)){
+    const mesh=new T.Mesh(geometry,materials[material])
+    // Marked like the shelter, so the soft light of the full design counts it.
+    mesh.userData={design:'shelter',furniture:true}
+    mesh.receiveShadow=true
+    mesh.castShadow=!/^(Schroef|Draad|Kops|Groenblad|Oudblad|Stro|Schil)$/.test(material)
+    solids.push(mesh)
+    group.add(mesh)
+  }
+
+  const plants=planting(plot),random=seeded(64),paint={},parts=[],spot=new T.Vector3()
+  for(const [crop,{leaves,fruit,flowers,stems}] of Object.entries(plants)){
+    if(!leaves.length)continue
+    const {picture,variant,tone}=look(crop),shape=pictures[picture]
+    paint[picture]??=foliage({maps:leafMaps(shape),roughness:.6,name:'Gewas',calm:.6,glow:.8})
+    const flat={krop:.5,breed:.2}[picture]??.14
+    const wave=crop==='sla'?(u,v)=>.10*Math.sin(u*9+1)*Math.abs(v)+.06*Math.sin(v*11+u*3)*u:()=>0
+    const form=broad({...shape,hull:shape.hulls[variant]},crop==='courgette'||crop==='komkommers'?.7:1,
+      (u,v)=>flat*(crop==='sla'||crop==='biet'?1:-1)*Math.sqrt(v*v+.01)+wave(u,v),crop==='sla'?[.35,.62,.84,1]:[.5,1])
+    const shades=leaves.map(o=>{
+      const c=new T.Color('#'+(o.tone??tone)).multiplyScalar(1.45+.5*o.chance)
+      // Which half of the picture a leaf uses follows from its seed. See plants.mjs.
+      let seed=random()
+      while((seed*3.71%1>=.5)!==!!variant||Math.abs(seed*3.71%1-.5)<.01)seed=random()
+      return {seed,tone:c.toArray()}
+    })
+    const full=leaves.map((o,i)=>({...o,...shades[i],at:o.at.map((v,k)=>v+o.root[k])}))
+    const bounds=new T.Box3()
+    for(const {at} of full)bounds.expandByPoint(spot.fromArray(at))
+    const sphere=bounds.getBoundingSphere(new T.Sphere())
+    sphere.radius+=.25
+    const g=repeated(form,full,sphere),low=plainer(g,form.userData.far),{m,cast}=paint[picture]
+    const mesh=new T.Mesh(g,m)
+    mesh.castShadow=mesh.receiveShadow=true
+    cast(mesh)
+    mesh.userData.shadow=low
+    group.add(mesh)
+    const depth=full.map((_,i)=>g.attributes.leafAlong.getW(i))
+    const stalks=leaves.flatMap((o,i)=>{
+      if(!o.stalk)return []
+      const [[x,y,z],r,hue='6d8a45']=o.stalk,low=o.onset===null&&crop!=='braam'
+      return [{root:o.root,leaf:i,r,tone:hue,points:[[0,0,0],low?[x*.45,y*.72,z*.45]:[x*.5,y*.5+.012,z*.5],[x+o.along[0]*.3,y+o.along[1]*.3,z+o.along[2]*.3]]}]
+    })
+    const lines=[['stalks',stalks],['stems',stems.map(o=>({...o,root:[0,0,0]}))]].filter(([,o])=>o.length).map(([kind,items])=>{
+      const made=tubes(items),line=new T.Mesh(made.g,new T.MeshStandardMaterial({vertexColors:true,roughness:.8}))
+      line.receiveShadow=true
+      group.add(line)
+      return {kind,items,line,...made}
+    })
+    const hung=[[fruit,produce[crop]],[flowers,blooms[crop]&&{shape:petal,from:blooms[crop],to:blooms[crop],rough:.7,flower:true}]]
+      .filter(([list])=>list.length).map(([list,kind])=>{
+        const o=new T.InstancedMesh(kind.shape(),new T.MeshStandardMaterial({roughness:kind.rough,side:kind.flower?T.DoubleSide:T.FrontSide}),list.length)
+        o.receiveShadow=true
+        o.frustumCulled=false
+        o.setColorAt(0,new T.Color())
+        group.add(o)
+        return {list,kind,o,shapes:[o.geometry,kind.far?.()??o.geometry],colours:[kind.from,kind.half??kind.to,kind.to].map(hex=>new T.Color('#'+hex))}
+      })
+    parts.push({crop,leaves,shades,depth,mesh,g,low,form,lines,hung,sphere})
+  }
+
+  const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),turn=new T.Quaternion(),up=new T.Vector3(0,1,0),scale=new T.Vector3(),matrix=new T.Matrix4(),hue=new T.Color()
+  const autumn=[new T.Color('#c99a26'),new T.Color('#8a4a24')]
+  let shown=''
+  function grow(date){
+    if(shown===date)return
+    shown=date
+    for(const {crop,leaves,shades,depth,g,low,lines,hung} of parts){
+      const now=season(crop,date),sizes=new Float32Array(leaves.length),{leafAt,leafAlong,leafAcross,leafTone}=g.attributes
+      // A climber grows upwards, a low plant as a whole while leaves are added.
+      const size=(plant,onset)=>{
+        const s=crop==='sla'?Math.min(now.size,head(plant,date)):now.size
+        return onset===null||onset===undefined?s:clamp((s*1.08-onset)*9)*(s>0)
+      }
+      let n=0
+      leaves.forEach((o,i)=>{
+        let s=size(o.plant,o.onset)
+        if(o.onset===null){
+          // A blackberry keeps the size of its leaves and drops them, the others shrink.
+          if(crop==='braam')s=clamp((now.size-o.order)*6)
+          else s*=clamp((s*1.5-o.order*.9)*5)
+        }
+        sizes[i]=s
+        if(s<.02)return
+        const {root:r,at,along,across}=o,{seed,tone}=shades[i],gold=clamp(now.gold*1.6-o.chance*.8)
+        leafAt.setXYZW(n,r[0]+at[0]*s,r[1]+at[1]*s,r[2]+at[2]*s,seed)
+        leafAlong.setXYZW(n,along[0]*s,along[1]*s,along[2]*s,depth[i])
+        leafAcross.setXYZW(n,across[0]*s,across[1]*s,across[2]*s,o.bend)
+        hue.fromArray(tone).lerp(autumn[+(crop==='braam')],gold)
+        leafTone.setXYZW(n,hue.r,hue.g,hue.b,0)
+        n++
+      })
+      for(const a of [leafAt,leafAlong,leafAcross,leafTone])a.needsUpdate=true
+      g.instanceCount=low.instanceCount=n
+      for(const {kind,items,line,rel,root:from,owner} of lines){
+        const {position}=line.geometry.attributes
+        for(let i=0;i<owner.length;i++){
+          const item=items[owner[i]]
+          let s,y=rel[3*i+1]
+          if(kind==='stalks')s=sizes[item.leaf]
+          else{
+            s=item.fruiting?+(now.fruit>.05&&now.size>item.fruiting):+(now.size>0||!!item.woody)
+            if(!item.woody&&!item.fruiting)y=Math.min(y,bed.height+now.size*(rack-bed.height))
+          }
+          if(s)position.setXYZ(i,from[3*i]+rel[3*i]*s,from[3*i+1]+y*s,from[3*i+2]+rel[3*i+2]*s)
+          else position.setXYZ(i,0,-.2,0)
+        }
+        position.needsUpdate=true
+      }
+      for(const {list,kind,o,colours} of hung){
+        const there=kind.flower?now.flower:now.fruit
+        let k=0
+        for(const f of list){
+          const s=clamp(there*1.6-f.order*.6)*(size(f.plant??0,f.onset)>.5||f.onset===undefined?1:0)
+          if(s<.05)continue
+          const grown=f.onset===undefined?now.size:1
+          spot.set(f.root[0]+f.at[0]*grown,f.root[1]+f.at[1]*grown,f.root[2]+f.at[2]*grown)
+          matrix.compose(spot,turn.setFromAxisAngle(up,f.turn),scale.setScalar(f.size*s))
+          o.setMatrixAt(k,matrix)
+          // Tomatoes turn orange before they are red. Beans and cucumbers simply stay green.
+          const ripe=clamp(now.ripe*1.7-f.order*.7)
+          o.setColorAt(k++,kind.half?hue.copy(colours[+(ripe>.5)]).lerp(colours[1+(ripe>.5)],ripe*2%1||+(ripe===1)):hue.copy(colours[0]).lerp(colours[2],ripe))
+        }
+        o.count=k
+        o.instanceMatrix.needsUpdate=o.instanceColor.needsUpdate=true
+      }
+    }
+    for(const {uniforms} of Object.values(paint))uniforms.unfold.value.set(1,0,1e6)
+  }
+  const eye=new T.Vector3()
+  let distance=[]
+  return {plot,group,solids,
+    show(date,visible){
+      if(visible)grow(date)
+      for(const o of group.children)o.visible=visible
+      distance=[]
+    },
+    near(x,y,z){
+      eye.set(x,y,z)
+      parts.forEach(({g,form,lines,hung,sphere},i)=>{
+        const far=sphere.distanceToPoint(eye),level=far>2.4?2:far>1.1?1:0
+        if(distance[i]===level)return
+        distance[i]=level
+        g.setIndex(level>1?form.userData.far:form.index)
+        for(const {o,shapes} of hung)o.geometry=shapes[+(level>0)]
+        for(const {kind,line} of lines)line.visible=group.children[0].visible&&(kind==='stems'||level<2)
+      })
+    }}
+}

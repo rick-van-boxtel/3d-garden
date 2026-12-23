@@ -1,0 +1,74 @@
+// The vegetable garden on the strip along the ivy: three beds with climbers at the back,
+// two compost bins opposite the wheelie bins and a screen around the compost. Metres in
+// the garden frame, x along the facade and z towards the rear. The strip itself has not
+// been measured yet, so everything follows from layout.json.
+export const bed={width:1.2,height:.29,gap:.30,start:1.15,longest:1.80}
+export const compost={size:.78,height:.90,screen:1.20}
+export const rack=1.90
+
+export function vegetablePlot(L){
+  // Front edge of the paving beside the gate, where the wheelie bins stand.
+  const paving=L.D-1.35
+  const x1=L.tx-.035,x0=x1-bed.width,aisle=x0-L.left
+  const compostRight=L.px-.185
+  const bins=[0,1].map(i=>{
+    const right=compostRight-i*(compost.size+.04)
+    return {x0:right-compost.size,x1:right,z0:paving-.07-compost.size,z1:paving-.07}
+  })
+  const screen={x0:bins[1].x0-.06,x1:L.px-.055,z:bins[0].z0-.11,end:paving-.05}
+  const beds=[]
+  let z=bed.start
+  for(const kind of ['bonen','tomaten','komkommers']){
+    const length=kind==='komkommers'?Math.min(bed.longest,screen.z-.13-z):bed.width
+    beds.push({kind,x0,x1,z0:z,z1:z+length})
+    z+=length+bed.gap
+  }
+  const pots=[.45,.87].map(x=>({x:x+L.left+.23,z:.30,r:.17}))
+  const containers=[0,1,2].map(i=>({x:L.px-(i+.5)*L.tile,z:L.D-.35,width:.55,depth:.62}))
+  // Room for the narrow path behind the beds and for the last bed.
+  const valid=aisle>=.7&&beds[2].z1-beds[2].z0>=.6&&bins[1].x0>L.left+.35
+  return {beds,bins,screen,pots,containers,aisle,valid,
+    // Obstacles for walking, as [x, x, z, z].
+    boxes:valid?[...beds.map(b=>[b.x0,b.x1,b.z0,b.z1]),[screen.x0,screen.x1,screen.z,paving],
+      ...pots.map(({x,z,r})=>[x-r,x+r,z-r,z+r]),
+      ...containers.map(({x,z,width:w,depth:d})=>[x-w/2,x+w/2,z-d/2,z+d/2])]:[]}
+}
+
+// Size of the crops through the year, as [month, value]. 5.5 is the middle of May. An
+// average year of an outdoor garden in the Netherlands, estimated and not measured.
+const years={
+  bonen:{size:[[5.3,0],[5.6,.06],[7.5,1],[9.6,1],[10.1,0]],fruit:[[7.2,0],[7.8,1],[9.5,1],[10,0]],gold:[[8.8,0],[9.9,1]]},
+  tomaten:{size:[[5.4,0],[5.45,.14],[6.6,.6],[8,1],[10.2,1],[10.5,0]],fruit:[[6.7,0],[7.6,1],[10.2,1],[10.5,0]],
+    ripe:[[7.3,0],[9.5,1]],gold:[[9.4,0],[10.4,.7]]},
+  komkommers:{size:[[5.5,0],[5.6,.10],[7.5,1],[9.6,1],[10,0]],fruit:[[7,0],[7.6,1],[9.4,1],[9.8,0]],gold:[[8.8,0],[9.9,.8]]},
+  sla:{size:[[4.2,1],[10.6,1],[11,0]]},
+  kruiden:{size:[[1,.5],[3.3,.5],[5.8,1],[10.5,1],[12.5,.5]]},
+  wortel:{size:[[4.4,0],[4.7,.10],[7.2,1],[10.6,1],[11,0]]},
+  biet:{size:[[4.5,0],[4.8,.10],[7.1,1],[10.4,1],[10.8,0]]},
+  aardbeien:{size:[[1,.42],[3.3,.45],[5.3,.95],[10,1],[12.3,.42]],flower:[[4.6,0],[4.9,1],[5.5,1],[6,0]],
+    fruit:[[5.5,0],[5.9,1],[6.8,1],[7.2,0]],ripe:[[5.7,0],[6.5,1]],gold:[[10,0],[11.6,.45]]},
+  courgette:{size:[[5.5,0],[5.55,.14],[7.2,1],[9.9,1],[10.3,0]],flower:[[6.6,0],[6.9,1],[9.3,1],[9.6,0]],fruit:[[6.8,0],[7.2,1],[9.6,1],[9.9,0]]},
+  braam:{size:[[1,.12],[3.4,.12],[5.3,1],[10.9,1],[12.2,.12]],flower:[[5.7,0],[6,1],[6.7,1],[7.1,0]],
+    fruit:[[6.8,0],[7.3,1],[9,1],[9.5,0]],ripe:[[7.4,0],[8.6,1]],gold:[[10.3,0],[11.6,.8]]}
+}
+export const crops=Object.keys(years)
+export const monthOf=date=>Number(date.slice(5,7))+(Number(date.slice(8))-1)/31
+function between(points,t){
+  if(!points)return 0
+  if(t<=points[0][0])return points[0][1]
+  for(let i=1;i<points.length;i++){
+    const [a,p]=points[i-1],[b,q]=points[i]
+    if(t<=b)return p+(q-p)*(t-a)/(b-a)
+  }
+  return points.at(-1)[1]
+}
+export function season(crop,date){
+  const t=monthOf(date),{size,fruit,flower,ripe,gold}=years[crop]
+  return {size:between(size,t),fruit:between(fruit,t),flower:between(flower,t),ripe:between(ripe,t),gold:between(gold,t)}
+}
+// Lettuce is sown again and again: each head grows for two months and is then cut.
+export function head(i,date){
+  const t=monthOf(date)-3.6-(i%4)*.55
+  if(t<0||t>6.4)return 0
+  return Math.min(1,.10+(t%2.1)/1.7)
+}

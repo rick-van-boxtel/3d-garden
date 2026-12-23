@@ -28,7 +28,7 @@ function shaped(points,index,height,uv){
 }
 // Rings around the place where the main veins meet.
 // `far` is a plainer set of triangles over the same points, for a leaf at a distance.
-function broad(shape,centre,height,rings=[.42,.74,1]){
+export function broad(shape,centre,height,rings=[.42,.74,1]){
   const {hull}=shape,edge=[...hull,...hull.slice(1).reverse().map(([u,v])=>[u,-v])],n=edge.length
   const points=[[centre,0]],index=[],far=[],outer=(rings.length-1)*n+1
   for(const r of rings)for(const [u,v] of edge)points.push([centre+(u-centre)*r,v*r])
@@ -144,7 +144,7 @@ const variant=`#include <uv_vertex>
     vNormalMapUv.x=(vNormalMapUv.x+half2)*.5;
   #endif`
 
-function foliage({maps,roughness,name='',calm=1,glow=1,spots=false}){
+export function foliage({maps,roughness,name='',calm=1,glow=1,spots=false}){
   const uniforms={fresh:{value:0},gold:{value:0},amount:{value:1},unfold:{value:new T.Vector3(1,0,1e6)},thick:{value:1}}
   const m=new T.MeshStandardMaterial({side:T.DoubleSide,roughness,...maps})
   m.name=name
@@ -242,7 +242,7 @@ function foliage({maps,roughness,name='',calm=1,glow=1,spots=false}){
 // --- Many leaves --------------------------------------------------------------------
 
 const sizes={leafAt:4,leafAlong:4,leafAcross:4,leafTone:4,leafRank:1}
-function repeated(shape,leaves,bounds){
+export function repeated(shape,leaves,bounds){
   const g=new T.InstancedBufferGeometry()
   g.index=shape.index
   Object.assign(g.attributes,shape.attributes)
@@ -261,7 +261,7 @@ function repeated(shape,leaves,bounds){
   return g
 }
 // The same leaves with a plainer shape, for the shadow. Shares all numbers.
-function plainer(g,far){
+export function plainer(g,far){
   const copy=new T.InstancedBufferGeometry()
   copy.index=far??g.index
   Object.assign(copy.attributes,g.attributes)

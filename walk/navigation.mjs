@@ -1,11 +1,12 @@
 import * as house from './house-plan.mjs'
+import {vegetablePlot} from '../vegetable-plan.mjs'
 
 // Floor coordinates in metres. Only the virtual camera moves, never the plot.
 export const ground=.05, eye=1.61
 const margin=.21,cell=.12
-// `proposed` holds for both structures, or is given per structure: {pergola,shelter}.
+// `proposed` holds for everything new, or is given per part: {pergola,shelter,vegetables}.
 export function route(L,plan,sets,proposed){
-  const {pergola:front,shelter:corner}=typeof proposed==='object'?proposed:{pergola:proposed,shelter:proposed}
+  const {pergola:front,shelter:corner,vegetables}=typeof proposed==='object'?proposed:{pergola:proposed,shelter:proposed,vegetables:proposed}
   const {pergola:p,shelter:s}=plan,{dining:d,lounge:b}=sets
   const boxes=[]
   const box=(x,z,w,l)=>boxes.push([x-w/2,x+w/2,z-l/2,z+l/2])
@@ -23,6 +24,8 @@ export function route(L,plan,sets,proposed){
       box(b.coffeeX,b.coffeeZ,.75,.75)
     }
   }
+  const plot=vegetablePlot(L)
+  if(vegetables)boxes.push(...plot.boxes)
   // The garden door opens outwards, with its hinges at `middle`.
   boxes.push([L.middle-.04,L.middle+.02,0,L.middle-L.fixed])
   boxes.push(...house.boxes)
@@ -47,6 +50,8 @@ export function route(L,plan,sets,proposed){
   // Position, point to look at, pitch and, when seated, the height of the eyes.
   const spots={
     gazon:[L.gx+.84,L.gz1-1.76,d.x+.55,d.z,-.19],
+    // On the path, looking along the beds towards the house.
+    moestuin:[L.px+.62,plot.beds[2].z1-.35,plot.beds[1].x0+.25,plot.beds[1].z0+.35,-.27],
     pui:[(L.fixed+L.middle)/2,.59,s.x+1.10,s.z+1.4,-.14],
     lounge:couch?[b.wall-.92,b.rear-.50,d.x+.2,0,-.03,1.17]:
       [s.x+.59,s.z+.72,b.coffeeX+.4,b.coffeeZ+.46,-.54],
