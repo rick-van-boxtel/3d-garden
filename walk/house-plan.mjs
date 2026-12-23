@@ -16,6 +16,9 @@ export const pieces={
 }
 export const boxes=[...walls,...Object.values(pieces)].map(([a,b,c,d])=>[a,b,-d,-c])
 
-// Share of sky light that remains with pergola and shelter, expected foliage.
-// From model/light/room.json (`beide.sky`), checked in walk.test.mjs.
-export const skylight={'2026-03-21':.76,'2026-06-21':.32,'2026-10-21':.40,'2026-12-21':.76}
+// Share of sky light that remains per phase: now, pergola, pergola and shelter.
+// Expected foliage, from model/light/room.json (`sky`), checked in walk.test.mjs.
+export const skylight={
+  '2026-03-21':[1,.77,.76],'2026-05-15':[1,.57,.57],'2026-06-21':[1,.33,.32],
+  '2026-10-21':[1,.41,.40],'2026-12-21':[1,.77,.76]
+}

@@ -74,11 +74,18 @@ test('Een tik door de pui wijst naar buiten en een tik op de muur blijft binnen'
   assert.ok(proposed.target([7.1,1.66,3],[0,-.25,-1])[1]<-.5)
   assert.equal(proposed.target(eyes,[0,0,0]),null)
 })
+test('Met alleen de pergola blijft de hoek van de overkapping vrij',()=>{
+  const first=route(base,plan,sets,{pergola:true,shelter:false})
+  assert.ok(!first.free(sets.dining.x,sets.dining.z))
+  assert.ok(first.free(sets.lounge.coffeeX,sets.lounge.coffeeZ))
+  assert.equal(first.pose('lounge').sit,undefined)
+  assert.ok(first.pose('tafel').sit)
+})
 test('Het daglicht binnen volgt de uitkomsten van de lichtstudie',()=>{
   const study=JSON.parse(readFileSync('model/light/room.json'))
   for(const {id,date} of JSON.parse(readFileSync('model/light/seasons.json'))){
     const share=skylight['2026-'+date]
-    if(share!==undefined)assert.equal(Math.round(share*100),Math.round(study[id].beide.sky))
+    assert.deepEqual(share.map(v=>Math.round(v*100)),['nu','pergola','beide'].map(k=>Math.round(study[id][k].sky)))
   }
   const page=readFileSync('walk/index.html','utf8')
   for(const [,date] of page.matchAll(/data-date="([^"]+)"/g))assert.ok(skylight[date])

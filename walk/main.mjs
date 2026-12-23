@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
-import {createElement,Map as Plan,Sun,ArrowLeft,Glasses,CircleHelp,X} from 'lucide'
+import {createElement,Map as Plan,Sun,Play,Pause,ArrowLeft,Glasses,CircleHelp,X} from 'lucide'
 import base from '../layout.json'
 import {fitModel,layout,transforms} from '../measurements.mjs'
 import {design} from '../design.mjs'
@@ -52,7 +52,7 @@ async function start(){
   rig.add(camera)
   scene.add(rig)
   const keys=new Set()
-  let dirty=true,proposed=true,immersive=false,bearing=facadeBearing,L=layout(base,{}),warning=''
+  let dirty=true,phase=2,immersive=false,bearing=facadeBearing,L=layout(base,{}),warning=''
   const redraw=()=>{dirty=true}
   let date='2026-06-21'
   try{
@@ -80,10 +80,15 @@ async function start(){
   })
   openUpper(root,L)
   houses.fit(L)
-  const blades=grass(L,plan.shelter),occlusion=contact(L,plan,sets)
+  const blades=grass(L,plan.shelter)
+  // Shade below each structure and its furniture, so the phases can differ.
+  const occlusion=['pergola','shelter'].map((key,i)=>{
+    const other=['shelter','pergola'][i]
+    return contact(L,{...plan,[other]:{...plan[other],valid:false}},sets)
+  })
   const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight(0xfffcf6,0xcac1aa,1.52)
   const ray=new T.Vector3()
-  scene.add(root,room.group,layer.root,houses.group,context.group,sun,sun.target,ambient,skyDome(lucht,ray),occlusion,...blades.meshes)
+  scene.add(root,room.group,layer.root,houses.group,context.group,sun,sun.target,ambient,skyDome(lucht,ray),...occlusion,...blades.meshes)
   scene.fog=new T.FogExp2(0xd3e0e6,.012)
   sun.target.position.set((L.X+L.left)/2,1.3,(L.D-front)/2)
   sun.castShadow=true
@@ -93,8 +98,8 @@ async function start(){
   renderer.shadowMap.enabled=true
   renderer.shadowMap.autoUpdate=false
   renderer.shadowMap.type=T.PCFSoftShadowMap
-  const routes=[false,true].map(value=>route(L,plan,sets,value))
-  const path=()=>routes[+proposed]
+  const routes=[0,1,2].map(n=>route(L,plan,sets,{pergola:n>0,shelter:n>1}))
+  const path=()=>routes[phase]
   const best=1.55
   let sharp=best,slow=16,restore=0
   let pose=path().pose('uitzicht'),spot='uitzicht',refresh,walk=null,height=pose.sit??eye
@@ -195,24 +200,29 @@ async function start(){
     ray.fromArray(direction(position,bearing))
     sun.position.copy(sun.target.position).addScaledVector(ray,46)
     frameShadow()
-    const high=T.MathUtils.clamp(ray.y,0,1)
-    sun.intensity=ray.y>0?1.39+high*1.78:0
-    sun.color.setRGB(1,.79+.17*high,.59+.30*high)
-    ambient.intensity=1.09+.73*high
+    const high=T.MathUtils.clamp(ray.y,0,1),day=T.MathUtils.smoothstep(ray.y,-.03,.24)
+    const warm=Math.exp(-high*8)
+    sun.intensity=(1.39+high*1.78)*T.MathUtils.smoothstep(ray.y,0,.10)
+    sun.color.setRGB(1,.79+.17*high-.21*warm,.59+.30*high-.27*warm)
+    const dim=.5+.5*day
+    ambient.intensity=(1.09+.73*high)*dim
+    ambient.color.setRGB(.99-.1*(1-day),.98-.08*(1-day),.92+.06*(1-day))
+    scene.fog.color.setRGB(.65,.75,.79).multiplyScalar(dim).lerp(new T.Color(.62,.36,.22),.3*(1-day))
     $('output').textContent=timeText(minutes)
     const button=document.querySelector(`[data-date="${date}"]`)
     for(const b of document.querySelectorAll('[data-date]'))b.setAttribute('aria-pressed',String(b===button))
     $('#when').textContent=button.textContent+' · '+timeText(minutes)
-    const phase=stage(date,'druif','verwacht')
-    const p=proposed&&plan.pergola.valid,s=proposed&&plan.shelter.valid
+    const plant=stage(date,'druif','verwacht')
+    const p=phase>0&&plan.pergola.valid,s=phase>1&&plan.shelter.valid
     // Sky light through the glazing, relative to the garden without pergola.
-    const share=p||s?skylight[date]:1,level=.55+.45*high
+    const share=skylight[date][s?2:p?1:0],level=(.55+.45*high)*dim
     room.uniforms.garden.value.setRGB(1,.975,.93).multiplyScalar(level*share)
     room.uniforms.street.value.setRGB(.93,.97,1).multiplyScalar(level)
-    $('#daylight').textContent=share<1?`Van het hemellicht dat nu binnenkomt, blijft met dit ontwerp ongeveer ${Math.round(share*100)}% over.`:
-      'Binnen zie je het daglicht zonder pergola en overkapping.'
-    layer.display(p,s,phase.leaves,false,false,phase.clusters,phase.buds,{}, {},phase.canes)
-    occlusion.visible=proposed
+    $('#daylight').textContent=share<1?`Van het hemellicht dat nu binnenkomt, blijft in deze fase ongeveer ${Math.round(share*100)}% over.`:
+      'Binnen zie je het daglicht zoals het nu is.'
+    layer.display(p,s,plant.leaves,false,false,plant.clusters,plant.buds,{}, {},plant.canes)
+    occlusion[0].visible=p
+    occlusion[1].visible=s
     blades.display(s,immersive)
     renderer.shadowMap.needsUpdate=true
     redraw()
@@ -222,9 +232,8 @@ async function start(){
     },320)
   }
   function change(value){
-    proposed=value
-    $('#now').setAttribute('aria-pressed',String(!value))
-    $('#future').setAttribute('aria-pressed',String(value))
+    phase=value
+    for(const b of document.querySelectorAll('[data-phase]'))b.setAttribute('aria-pressed',String(+b.dataset.phase===value))
     walk=null
     marker.visible=false
     if(!$('#places').hidden)plan2d.boxes(path().boxes)
@@ -242,10 +251,29 @@ async function start(){
     }
     show()
   }
-  $('#now').onclick=()=>change(false)
-  $('#future').onclick=()=>change(true)
-  for(const b of document.querySelectorAll('[data-date]'))b.onclick=()=>{date=b.dataset.date;show()}
-  $('#time').oninput=show
+  for(const b of document.querySelectorAll('[data-phase]'))b.onclick=()=>change(+b.dataset.phase)
+  for(const b of document.querySelectorAll('[data-date]'))b.onclick=()=>{date=b.dataset.date;hours();resume=false;show()}
+  // The slider runs from sunrise to sunset, in steps of five minutes.
+  const slider=$('#time')
+  function hours(){
+    const {rise,set}=daylight(date),now=+slider.value
+    slider.min=Math.ceil(rise/5)*5
+    slider.max=Math.floor(set/5)*5
+    slider.value=now
+  }
+  hours()
+  // Start at sunrise, unless the day was paused or a time was picked.
+  let playing=null,resume=false
+  function play(on){
+    if(playing&&!on)resume=true
+    playing=on?{minutes:resume&&+slider.value<+slider.max?+slider.value:+slider.min,last:0,shown:0}:null
+    $('#play').replaceChildren(createElement(on?Pause:Play,{width:20,height:20,'aria-hidden':'true'}))
+    $('#play').setAttribute('aria-label',on?'Pauzeren':'Dag afspelen')
+    redraw()
+  }
+  play(false)
+  $('#play').onclick=()=>play(!playing)
+  slider.oninput=()=>{play(false);resume=true;show()}
   $('#help').onclick=()=>{keys.clear();$('dialog').showModal()}
   const controls=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD']
   window.addEventListener('keydown',e=>{
@@ -263,8 +291,7 @@ async function start(){
     if(drag)return
     canvas.focus()
     canvas.setPointerCapture(e.pointerId)
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,far:0,time:e.timeStamp,closing:!!document.querySelector('.sheet:not([hidden])')}
-    sheet(null)
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,far:0,time:e.timeStamp}
   }
   canvas.onpointermove=e=>{
     if(drag?.id!==e.pointerId||immersive)return
@@ -280,7 +307,9 @@ async function start(){
     move()
   }
   canvas.onpointerup=e=>{
-    if(drag?.id!==e.pointerId||immersive||drag.closing||drag.far>=8||e.timeStamp-drag.time>450)return
+    if(drag?.id!==e.pointerId||immersive||drag.far>=8||e.timeStamp-drag.time>450)return
+    // A tap outside an open panel closes it. Dragging keeps it, to look around meanwhile.
+    if(document.querySelector('.sheet:not([hidden])')){sheet(null);return}
     ray2.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
     const goal=path().target(ray2.ray.origin.toArray(),ray2.ray.direction.toArray())
     if(!goal)return
@@ -293,7 +322,7 @@ async function start(){
     walk=null
     marker.visible=false
     immersive=value
-    blades.display(proposed&&plan.shelter.valid,value)
+    blades.display(phase>1&&plan.shelter.valid,value)
     if(value){
       camera.position.set(0,0,0)
       camera.rotation.set(0,0,0)
@@ -356,6 +385,19 @@ async function start(){
       if(Math.abs(goal-height)>.001){
         height+=(goal-height)*(1-Math.exp(-time*5))
         move()
+      }
+    }
+    // A whole day passes in about half a minute. Shadows are redrawn at most ten
+    // times per second, so looking around stays smooth.
+    if(playing){
+      const {last,shown}=playing
+      if(last)playing.minutes+=Math.min(400,t-last)/1000*(slider.max-slider.min)/28
+      playing.last=t
+      if(t-shown>100){
+        playing.shown=t
+        slider.value=playing.minutes
+        show()
+        if(playing.minutes>=+slider.max){play(false);resume=false}
       }
     }
     // The garden door opens when you come near.

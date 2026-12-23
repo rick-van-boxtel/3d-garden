@@ -13,8 +13,9 @@
   <header>
     <a href="./" aria-label="Terug naar Tuinstudio"><i data-icon="back"></i><b>Tuin 33</b></a>
     <div class="switch" aria-label="Tuinversie" role="group">
-      <button id="now" aria-pressed="false">Nu</button>
-      <button id="future" aria-pressed="true">Ontwerp</button>
+      <button data-phase="0" aria-pressed="false">Nu</button>
+      <button data-phase="1" aria-pressed="false">Pergola</button>
+      <button data-phase="2" aria-pressed="true">Compleet</button>
     </div>
     <div class="tools">
       <button id="vr" hidden><i data-icon="vr"></i>VR</button>
@@ -43,10 +44,11 @@
   <section id="light" class="sheet" aria-label="Seizoen en tijd" hidden>
     <button class="close" aria-label="Sluiten"><i data-icon="close"></i></button>
     <div id="date" class="switch" role="group" aria-label="Datum">
-      <button data-date="2026-03-21">21 mrt</button><button data-date="2026-06-21">21 jun</button>
+      <button data-date="2026-03-21">21 mrt</button><button data-date="2026-05-15">15 mei</button><button data-date="2026-06-21">21 jun</button>
       <button data-date="2026-10-21">21 okt</button><button data-date="2026-12-21">21 dec</button>
     </div>
     <label>
+      <button id="play" type="button" aria-label="Dag afspelen"></button>
       <input id="time" type="range" min="540" max="960" step="5" value="780" aria-label="Lokale tijd in Kaatsheuvel">
       <output for="time"></output>
     </label>
@@ -59,7 +61,8 @@
     <h1 id="title">Wandel door huis en tuin</h1>
     <p><b>Kijken</b> doe je door te slepen. <b>Lopen</b> kan op twee manieren. Tik op de grond en je loopt erheen, of duw de ronde knop in de richting die je op wilt. Op een toetsenbord gebruik je de pijlen of WASD.</p>
     <p>Onder <b>Plekken</b> kies je waar je naartoe gaat. Tik nog een keer op dezelfde plek om er direct te zijn. De tuindeur gaat vanzelf open.</p>
-    <p>Wissel tussen <b>Nu</b> en <b>Ontwerp</b> om de pergola met druif, de overkapping en de meubels te vergelijken. Binnen verandert het daglicht mee.</p>
+    <p>Bovenin vergelijk je de fases. <b>Nu</b> is de tuin zoals die is, <b>Pergola</b> voegt de pergola met druif en de eettafel toe en <b>Compleet</b> ook de overkapping met de loungebank. Binnen verandert het daglicht mee.</p>
+    <p>Met de knop met de zon kies je de datum en de tijd. De afspeelknop laat een hele dag voorbijkomen, van zonsopkomst tot zonsondergang. Je kunt ondertussen rondkijken.</p>
     <p>De wandeling gebruikt je opgeslagen maten en het compacte ontwerp met kabels. Ooghoogte is 1,61 m staand en ongeveer 1,20 m zittend. De keuken, de binnendeur en de meubels in huis zijn een schatting. Schaduw en materialen zijn indicatief. Bekijk voor de berekening de <a href="daglicht.html">daglichtstudie</a>.</p>
     <h2>Quest 2 · proefversie</h2>
     <p id="support">De VR-knop verschijnt in een browser met ondersteuning voor immersive WebXR. Open deze pagina via HTTPS in de Quest-browser.</p>
