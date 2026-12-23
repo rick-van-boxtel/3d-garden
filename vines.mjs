@@ -176,3 +176,36 @@ export function stage(date,species='druif',cover='verwacht',spring='gemiddeld'){
 }
 export const leafFraction=(date,species)=>stage(date,species).leaves
 export const sampleDates=['04-15','05-15','06-21','08-15']
+
+// How a newly planted grape fills the pergola, as an illustration. In year 1 the
+// shoots climb the posts, in year 2 they follow the front beam, in years 3 and 4 the
+// arms cross the roof. From year 5 the plant is as large as vines() draws it.
+export const fullGrown=5
+// Bunches relative to a mature plant, at the end of each year.
+const crop=[0,0,.12,.6,1]
+export function harvest(reach){
+  if(reach>=fullGrown)return 1
+  const i=Math.max(0,Math.ceil(reach)-1)
+  return crop[i]
+}
+// Years of growth completed on a date. New wood is added from May until September.
+export function reach(year,date){
+  if(year>=fullGrown)return Infinity
+  const day=(Date.parse(date)-Date.parse(date.slice(0,4)+'-05-01'))/86400000
+  const t=Math.max(0,Math.min(1,day/123)),season=t*t*(3-2*t)
+  // A plant from the nursery starts with a shoot of about 80 cm.
+  return year===1?.3+.7*season:year-1+season
+}
+// The moment, in years after planting, that the plant gets to a point [x, z, height].
+export function onset(p,[x,z,y]){
+  const h=p.height+.05,front=p.depth-.11,[a,b]=p.posts.map(post=>post[0])
+  const side=Math.min(Math.abs(x-a),Math.abs(x-b)),along=Math.min(1,side/((b-a)/2))
+  if(y<h-.12&&side<.6&&z>front-.5)return Math.max(0,y/h)+(side>.3?1:0)
+  const beam=1+1.2*along
+  if(z>front-.12)return beam+(y<h-.12||z>front+.1?.5:0)
+  return Math.max(beam,2+.35*along+2*(front-z)/(front-.24))
+}
+// Thickness of the wood relative to a mature plant.
+export const girth=reach=>Math.min(1,.3+.14*reach)
+// Leaves on the wood that is there, relative to a mature plant.
+export const foliage=reach=>Math.min(1,.4+.12*reach)

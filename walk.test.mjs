@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {fitModel,layout} from './measurements.mjs'
 import {design} from './design.mjs'
+import {designLayer} from './design-layer.mjs'
 import {placement} from './furniture.mjs'
 import {route} from './walk/navigation.mjs'
 import {grass} from './walk/materials.mjs'
@@ -11,9 +12,9 @@ import {dateOf,dayOf,daysIn,long,shift,summer,valid} from './walk/calendar.mjs'
 import {simplify} from './walk/shadows.mjs'
 import {pack,unpack} from './walk/pack.mjs'
 import {durations,expected,span,steps} from './walk/loading.mjs'
-import {stage} from './vines.mjs'
+import {stage,reach,harvest,foliage} from './vines.mjs'
 import {daylight} from './solar.mjs'
-import {BoxGeometry,Matrix4,Vector3} from 'three'
+import {BoxGeometry,Group,Matrix4,Vector3} from 'three'
 
 const base=JSON.parse(readFileSync('layout.json'))
 const plan=design(base,0,true,true)
@@ -273,4 +274,39 @@ test('WebXR start na een klik en verplaatst alleen naar vrije vloer',async()=>{
   xr.dispatchEvent({type:'sessionend'})
   assert.equal(mode,false)
   assert.ok(scene.children.filter(o=>o.isMesh).every(o=>!o.visible))
+})
+
+test('De druif groeit per jaar en eindigt als de volgroeide plant',()=>{
+  const L=layout(base,{}),plan=design(L,0,true,true),layer=designLayer(new Group())
+  layer.rebuild(plan,'druif')
+  const [wood,leaves,fruit]=layer.root.children.filter(o=>o.userData.vine).map(o=>o.geometry)
+  const original=[wood,leaves].map(g=>g.index.array.slice()),points=wood.attributes.position.array.slice()
+  const at=(year,date)=>{
+    const {leaves:n,clusters,canes}=stage(date),size=reach(year,date)
+    layer.grow(size)
+    layer.display(true,true,n*foliage(size),false,false,clusters*harvest(size),0,{},{},canes)
+    return [leaves.drawRange.count,layer.cover(),fruit.drawRange.count]
+  }
+  const mature=at(5,'2027-08-20'),years=[1,2,3,4].map(year=>at(year,'2027-08-20'))
+  for(const [i,[count,cover]] of years.entries()){
+    const [more,wider]=years[i+1]??mature
+    assert.ok(count>0&&count<more&&cover<=wider,'jaar '+(i+1))
+  }
+  // Only a few leaves next to the posts reach the roof in year 1. The light study uses a third for a young plant.
+  assert.ok(years[0][1]<.03)
+  assert.ok(years[2][1]>.15&&years[2][1]<.45,'jaar 3: '+years[2][1])
+  assert.ok(Math.abs(mature[1]-stage('2027-08-20').leaves)<.02)
+  assert.equal(years[1][2],0)
+  assert.ok(years[2][2]>0&&years[2][2]<mature[2]/4)
+  // Growth never goes back, not even in winter.
+  let last=0
+  for(let year=1;year<=5;year++)for(let n=1;n<=365;n++){
+    const size=reach(year,dateOf(2027,n))
+    assert.ok(size>=last)
+    last=size
+  }
+  at(5,'2027-08-20')
+  assert.deepEqual(wood.index.array,original[0])
+  assert.deepEqual(leaves.index.array,original[1])
+  assert.ok(points.every((v,i)=>Math.abs(v-wood.attributes.position.array[i])<1e-6))
 })

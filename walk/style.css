@@ -56,6 +56,13 @@ output{font-variant-numeric:tabular-nums}
 #zone.summer{color:#23698a}
 .play{width:44px;height:44px;padding:0;flex:none;background:#1b503e;color:white}
 .play:hover{background:#276650}
+#vine{display:flex;gap:12px;padding-top:10px;border-top:1px solid #163a301f}
+#vine>div{flex:1;min-width:0}
+.years{display:flex;align-items:center;gap:3px;height:44px}
+.years b{flex:1}
+.years button{height:44px;min-width:38px;padding:0 9px;background:#edf2eb;white-space:nowrap}
+.years button[aria-pressed=true]{background:#1b503e}
+#light #growth{min-height:1.4em;margin-top:6px}
 #light p{margin:0;font-size:13px;line-height:1.4}
 #hint{position:fixed;top:calc(var(--gap) + 60px);left:50%;transform:translateX(-50%);background:#14382dea;color:white;padding:10px 16px;pointer-events:none;text-align:center;width:max-content;max-width:90vw;font-size:13px}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#1b403346,#183a3080),url(maps/laden.webp) center/cover}
