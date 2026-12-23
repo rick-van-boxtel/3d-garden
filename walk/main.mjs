@@ -11,6 +11,8 @@ import {stage,reach,harvest,density,growth,lastYear} from '../vines.mjs'
 import {neighborhood} from '../neighbors.mjs'
 import {surroundings} from '../sun-shadows.mjs'
 import {route,eye} from './navigation.mjs'
+import {clothMaps} from './cloth.mjs'
+import {craft} from './craft.mjs'
 import {interior,openHouse,openUpper} from './house.mjs'
 import {skies,conditions} from './conditions.mjs'
 import {fenceDetail} from './fence.mjs'
@@ -95,10 +97,10 @@ async function start(){
   const {scene:root}=await new GLTFLoader().parseAsync(fitModel(model,base,L),'')
   await progress.step('house')
   const {door,panes}=openHouse(root,L)
-  const {lucht,reflect,textures}=await surfaces(root,panes)
-  const room=interior(L,textures)
+  const [{lucht,reflect,textures},cloth]=await Promise.all([surfaces(root,panes),clothMaps()])
+  const room=interior(L,textures,cloth)
   await progress.step('garden')
-  const layer=designLayer(root,redraw),plan=design(L,0,true,true)
+  const layer=designLayer(root,redraw,craft(textures,cloth)),plan=design(L,0,true,true)
   const sets=placement(L,plan)
   layer.rebuild(plan,'druif',{...sets,styles:{pergola:'zwart',shelter:'zwart'}})
   const temporary=temporaryShade(plan)

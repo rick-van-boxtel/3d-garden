@@ -88,7 +88,7 @@ export async function shadows(renderer,sun,{fixed,moving,layers},pass=()=>{}){
   for(const job of jobs){
     const [o,grid]=job,{side}=o.material
     if(!batches.has(side))batches.set(side,[])
-    batches.get(side).push(simplify(o.geometry,o.matrixWorld,grid))
+    batches.get(side).push(simplify(o.userData.shadow??o.geometry,o.matrixWorld,grid))
     ready+=size(job)
     await pass(ready/all)
   }
@@ -111,9 +111,9 @@ export async function shadows(renderer,sun,{fixed,moving,layers},pass=()=>{}){
       known.add(o)
       if(!o.isMesh||!o.castShadow||flat(o.geometry,o.matrixWorld))continue
       // Leaves share their geometry, so the number that is drawn follows the season.
-      if(!o.userData.furniture)follow(o,o.geometry)
+      if(!o.userData.furniture)follow(o,o.userData.shadow??o.geometry)
       else{
-        const {position,index}=simplify(o.geometry,o.matrixWorld,.01)
+        const {position,index}=simplify(o.userData.shadow??o.geometry,o.matrixWorld,o.userData.shadow?0:.01)
         follow(o,toMesh([{position,index}],T.FrontSide).geometry)
       }
     }
