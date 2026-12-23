@@ -20,6 +20,7 @@ import {joystick} from './joystick.mjs'
 import {grass,contact,surfaces,skyDome} from './materials.mjs'
 import {headset} from './xr.mjs'
 import {unpack} from './pack.mjs'
+import {expected,loading} from './loading.mjs'
 
 const $=selector=>document.querySelector(selector)
 const icons={map:Plan,back:ArrowLeft,
@@ -36,24 +37,25 @@ function message(text){
 }
 function failure(){
   $('#load').hidden=false
-  $('#load div').innerHTML='<b>De wandeling kon niet starten</b><span>Controleer je verbinding en of je browser WebGL 2 ondersteunt.</span><a href="./#inrichting">Bekijk de vaste beelden</a>'
+  $('#load>div').innerHTML='<b>De wandeling kon niet starten</b><span>Controleer je verbinding en of je browser WebGL 2 ondersteunt.</span><a href="./#inrichting">Bekijk de vaste beelden</a>'
 }
+const progress=loading($('#load'))
 async function load(){
   const zipped=typeof DecompressionStream==='function'
   const response=await fetch(zipped?'wandelen.bin.gz':'wandelen.bin')
   if(!response.ok)throw Error('Tuinmodel '+response.status)
-  // Show how much has arrived, when the server says how large the file is.
-  const total=response.headers.get('content-encoding')?0:Number(response.headers.get('content-length')),bar=$('#load progress')
   const parts=[],reader=response.body.getReader()
-  let size=0
+  let size=0,total=0
   for(;;){
     const {done,value}=await reader.read()
     if(done)break
+    // build.mjs fills in both sizes. The server does not always send them.
+    total||=expected(value,MODEL_SIZES)
     parts.push(value)
     size+=value.length
-    if(total)bar.value=Math.min(1,size/total)
+    progress.download(size/total)
   }
-  bar.removeAttribute('value')
+  await progress.step('model')
   let file=new Blob(parts)
   if(new DataView(await file.slice(0,2).arrayBuffer()).getUint16(0)===0x1f8b)
     file=new Response(file.stream().pipeThrough(new DecompressionStream('gzip')))
@@ -81,12 +83,15 @@ async function start(){
   }catch{warning='Opgeslagen maten onbruikbaar. Je ziet de basismaten.'}
   const model=await load()
   const {scene:root}=await new GLTFLoader().parseAsync(fitModel(model,base,L),'')
+  await progress.step('house')
   const {door,panes}=openHouse(root,L)
   const {lucht,reflect,textures}=await surfaces(root,panes)
   const room=interior(L,textures)
+  await progress.step('garden')
   const layer=designLayer(root,redraw),plan=design(L,0,true,true)
   const sets=placement(L,plan)
   layer.rebuild(plan,'druif',{...sets,styles:{pergola:'zwart',shelter:'zwart'}})
+  await progress.step('street')
   const context=surroundings(base),houses=neighborhood(base)
   context.moveFence(L.D)
   houses.attach(root)
@@ -117,6 +122,7 @@ async function start(){
   renderer.shadowMap.enabled=true
   renderer.shadowMap.autoUpdate=false
   renderer.shadowMap.type=T.PCFSoftShadowMap
+  await progress.step('light')
   room.group.userData.shadowGrid=.02
   const cast=shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door],layer:layer.root})
   let shade=true
@@ -543,9 +549,15 @@ async function start(){
   // Every viewpoint is within the plot. Use a world-space eye for the surrounding streets.
   houses.look(rig)
   show()
+  await progress.step('picture')
+  // Prepare the materials in the background where the browser can, then draw once with
+  // and once without the reflection, so the first steps do not stutter.
+  await renderer.compileAsync(scene,camera)
+  clearTimeout(refresh)
+  mirror()
   frame(0)
   renderer.setAnimationLoop(frame)
-  $('#load').hidden=true
+  progress.finish()
   window.wandeling={get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},renderer,scene,door,cast,
     get light(){return {date,minutes,ray:ray.toArray()}}}
   if(!plan.pergola.valid||!plan.shelter.valid)warning='Een constructie past niet binnen je opgeslagen maten en is verborgen.'

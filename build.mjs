@@ -20,8 +20,6 @@ await writeFile('dist/garden.glb.gz',gzipSync(glb,{level:6}))
 await writeFile('dist/licht.html',await lightPage())
 await writeFile('dist/woonkamer.html',await roomPage())
 await writeFile('dist/daglicht.html',await interiorPage())
-// Separate entry so the planner does not load the walk or its material maps.
-await build({entryPoints:['walk/main.mjs'],bundle:true,minify:true,outfile:'dist/wandelen.js'})
 await copyFile('walk/index.html','dist/wandelen.html')
 await copyFile('walk/style.css','dist/wandelen.css')
 await mkdir('dist/maps',{recursive:true})
@@ -30,4 +28,8 @@ await Promise.all(maps.map(name=>copyFile('walk/maps/'+name,'dist/maps/'+name)))
 // The walk loads a compact copy of the model. See walk/pack.mjs.
 const compact=pack(glb)
 await writeFile('dist/wandelen.bin',compact)
-await writeFile('dist/wandelen.bin.gz',gzipSync(compact,{level:9}))
+const zipped=gzipSync(compact,{level:9})
+await writeFile('dist/wandelen.bin.gz',zipped)
+// Separate entry so the planner does not load the walk or its material maps.
+await build({entryPoints:['walk/main.mjs'],bundle:true,minify:true,outfile:'dist/wandelen.js',
+  define:{MODEL_SIZES:JSON.stringify({raw:compact.length,zipped:zipped.length})}})

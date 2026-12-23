@@ -59,8 +59,15 @@ output{font-variant-numeric:tabular-nums}
 #light p{margin:0;font-size:13px;line-height:1.4}
 #hint{position:fixed;top:calc(var(--gap) + 60px);left:50%;transform:translateX(-50%);background:#14382dea;color:white;padding:10px 16px;pointer-events:none;text-align:center;width:max-content;max-width:90vw;font-size:13px}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#1b403346,#183a3080),url(maps/laden.webp) center/cover}
-#load div{background:white;border-radius:20px;padding:24px;display:grid;gap:14px;max-width:90vw}
-progress{accent-color:#1b503e;width:100%}
+#load>div{background:white;border-radius:20px;padding:22px 24px;display:grid;grid-template-columns:1fr auto;gap:12px 20px;width:min(340px,90vw)}
+#load output{font-weight:750}
+#load span{grid-column:1/-1;font-size:13px;color:#5b7267}
+#load a{grid-column:1/-1}
+.bar{grid-column:1/-1;position:relative;height:10px;border-radius:5px;background:#e3eae2;overflow:hidden}
+.bar i{position:absolute;inset:0;background:#1b503e;transform:scaleX(0);transform-origin:left;transition:transform .25s ease-out}
+/* Runs outside the main thread, so it keeps moving while the model is built. */
+.bar::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#fff0 25%,#ffffff73 50%,#fff0 75%);animation:sweep 1.5s linear infinite}
+@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 dialog{border:none;max-width:min(470px,94vw);padding:24px;border-radius:20px;color:inherit;max-height:90dvh}
 dialog::backdrop{background:#1329217d}
 dialog form{float:right}
