@@ -236,11 +236,11 @@ async function start(){
   let species='druif',age=lastYear,grown=null
   if(settings.cover==='jong'){age=3;settings.cover='verwacht'}
   const story={
-    druif:['Groeit dit jaar zo’n 2,7 m en klimt langs de palen omhoog.','Volgt de voorbalk, weer zo’n 2,7 m.',
-      'Nieuwe ranken groeien over het dak, met de eerste trossen.','Het dak raakt dicht.','Volgroeid.'],
+    druif:['Klimt langs de palen, zo’n 1,8 m dit jaar.','Bereikt de voorbalk en volgt die, zo’n 2,3 m groei.',
+      'De eerste ranken groeien over het dak, met een paar trossen.','Het dak raakt dicht, met zo’n 2,7 m groei per jaar.','Volgroeid.'],
     blauweregen:['Wortelt vooral en groeit zo’n halve meter.','Klimt verder, zo’n meter dit jaar.',
-      'Bereikt de voorbalk, zo’n 1,5 m groei.','Volgt de voorbalk, vanaf nu zo’n 2,5 m per jaar. De eerste bloei kan komen.',
-      'Nieuwe ranken groeien over het dak.','Het dak raakt dicht.','Volgroeid.']
+      'Bereikt de voorbalk, zo’n 1,5 m groei.','Volgt de voorbalk, vanaf nu zo’n 2,5 m per jaar.',
+      'Nieuwe ranken groeien over het dak.','Het dak raakt dicht. De eerste bloei komt.','Volgroeid.']
   }
   const slider=$('#time'),year=$('#year')
   const write=(selector,text)=>{

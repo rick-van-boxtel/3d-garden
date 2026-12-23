@@ -308,24 +308,24 @@ test('Druif en blauwe regen groeien per jaar en eindigen als volgroeide plant',(
       last=size
     }
   }
-  // The wisteria roots first and reaches the roof about two years after the grape.
+  // The wisteria roots first and fills the roof later than the grape.
   const year=(species,share)=>cover[species].findIndex(c=>c>share)+1
-  assert.equal(year('druif',.3),3)
-  assert.equal(year('blauweregen',.3),5)
+  assert.ok(year('blauweregen',.3)>year('druif',.3))
 })
-test('Het groeitempo volgt de gemeten scheutlengte',()=>{
+test('Het groeitempo volgt de meters per jaar',()=>{
   const p=design(layout(base,{}),0,true,true).pergola,[x,z]=p.posts[0]
   const stem=(y,species)=>onset(p,[x+.13,z,y],species)
-  // A shoot of 2.7 m on top of the 20 cm that is planted fills the first season.
-  assert.ok(Math.abs(stem(1.55,'druif')-.5)<.01)
+  // A shoot of 1.8 m on top of the 20 cm that is planted fills the first season.
+  assert.ok(Math.abs(stem(1.1,'druif')-.5)<.01)
+  assert.ok(Math.abs(stem(2,'druif')-1)<.01)
   assert.ok(Math.abs(stem(1.3,'blauweregen')-1)<.01)
   assert.ok(Math.abs(stem(2.3,'blauweregen')-2)<.01)
   // Measured peaks were about 4 cm per day.
   let peak=0
   for(let n=2;n<=365;n++)peak=Math.max(peak,reach(1,dateOf(2027,n))-reach(1,dateOf(2027,n-1)))
   assert.ok(peak*270>3&&peak*270<4.2)
-  assert.equal(harvest(3,'blauweregen'),0)
-  assert.ok(harvest(3.1,'blauweregen')>0)
+  assert.equal(harvest(5,'blauweregen'),0)
+  assert.ok(harvest(5.1,'blauweregen')>0)
 })
 test('Het hemellicht onder de blauwe regen volgt de lichtstudie',()=>{
   const study=JSON.parse(readFileSync('model/light/room.json'))

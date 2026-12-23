@@ -182,14 +182,18 @@ export const sampleDates=['04-15','05-15','06-21','08-15']
 // How a newly planted climber fills the pergola, as an illustration. First the stem
 // climbs the post, then it follows the front beam. The spring after, that wood sends
 // arms over the roof. How long this takes follows from the metres a shoot adds per year.
-// - Grape: 2.7 m. Mean shoot length of a season was 2.66 m in a vineyard study
-//   (Borghezan et al. 2012), with peaks of about 4 cm per day and an end at ripening.
+// One average course per plant, between the sources.
+// - Grape: 2.7 m once established. Mean shoot length of a season was 2.66 m or more in a
+//   vineyard study of older vines (Borghezan et al. 2012), with peaks of about 4 cm per
+//   day and an end at ripening. Young vines are slower: extension services expect about
+//   1.6 m in the first year, a German supplier 2 to 4 m.
 // - Wisteria: slow while it roots, then 2.5 m. Nurseries give 0.5 to 1.5 m, Ohio State
 //   up to 3 m under optimum conditions once established. The split per year is estimated.
+//   First flowers after 3 to 4 years (RHS) or 5 to 10 (Ohio State), so in year 6 here.
 // start is the height in metres after planting. crop is the share of grapes or flowers.
 export const growth={
-  druif:{start:.2,metres:[2.7],crop:[0,0,.12,.6,1],full:5},
-  blauweregen:{start:.8,metres:[.5,1,1.5,2.5],crop:[0,0,0,.3,.5,.75,1],full:7}
+  druif:{start:.2,metres:[1.8,2.3,2.7],crop:[0,0,.12,.6,1],full:5},
+  blauweregen:{start:.8,metres:[.5,1,1.5,2.5],crop:[0,0,0,0,0,.3,1],full:7}
 }
 export const lastYear=7
 // The moment, in years after planting, that a shoot from year `from` is `length` long.
@@ -206,7 +210,7 @@ export function harvest(reach,species='druif'){
   return reach>=full?1:crop[Math.max(0,Math.ceil(reach)-1)]
 }
 // Years of growth completed on a date. Shoots lengthen from May until September, slowly
-// at first and at most about 3.5 cm per day for the grape. Infinity is the mature plant.
+// at first and at most about 3.3 cm per day for the grape. Infinity is the mature plant.
 export function reach(year,date,species='druif'){
   if(year>=growth[species].full)return Infinity
   const day=(Date.parse(date)-Date.parse(date.slice(0,4)+'-05-01'))/86400000
