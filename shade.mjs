@@ -5,11 +5,9 @@ import {batch} from './furniture.mjs'
 
 export const covers={
   harmonica:{title:'Harmonicadoek',months:[4,10]},
-  spandoek:{title:'Spandoek',months:[4,10]},
-  mat:{title:'Bamboemat',months:[1,12]},
-  parasol:{title:'Parasol',months:[4,10]}
+  spandoek:{title:'Spandoek',months:[4,10]}
 }
-// Cloth is taken down from November until March. The mat is tied to the battens.
+// Cloth is taken down from November until March.
 export const present=(kind,date)=>{
   const month=Number(date.slice(5,7)),months=covers[kind]?.months
   return !!months&&month>=months[0]&&month<=months[1]
@@ -103,46 +101,8 @@ function spandoek(plan,whole){
   }
   return b.finish()
 }
-// Split bamboo on top of the battens, one roll of 200 × 500 cm or two rolls cut to size.
-export const slat={size:.012,gap:.003}
-export function mat(plan,depth=2){
-  const o=opening(plan),b=batch(),y=plan.pergola.height+.05
-  const x=o.x-.05,x1=Math.min(o.x1+.05,x+5),pitch=slat.size+slat.gap
-  const n=Math.floor(Math.min(depth,o.z1-o.z+.15)/pitch),front=o.z1+.1-n*pitch
-  for(let i=0;i<n;i++){
-    const z=front+pitch*(i+.5),wave=Math.sin(i*2.4)
-    b.block('Bamboe'+(i*7%3),(x+x1)/2+.012*wave,y+.004+.001*wave,z,x1-x,.006,slat.size,0)
-  }
-  for(let i=0;i<=16;i++)b.block('Draad',x+.05+i*(x1-x-.1)/16,y+.0085,front+n*pitch/2,.003,.002,n*pitch,0)
-  return b.finish()
-}
-// A round parasol of 3 m, on the lawn side of the table. It touches nothing.
-export const umbrella={radius:1.5,rim:2.11,top:2.47,base:.25}
-export function stand(L,plan,sets){
-  const p=plan.pergola
-  return {x:Math.max(sets.dining.x,p.posts[0][0]+1.58),z:Math.min(Math.max(sets.dining.back+umbrella.base+.04,2.78),p.posts[0][1]-.4)}
-}
-function parasol(L,plan,sets){
-  const {x,z}=stand(L,plan,sets),b=batch(),{radius,rim,top}=umbrella
-  const corner=i=>[Math.cos((i+.5)*Math.PI/4),Math.sin((i+.5)*Math.PI/4)]
-  for(let i=0;i<8;i++){
-    const [a,c]=corner(i),[d,e]=corner(i+1)
-    b.add('Doek',sheet(10,8,(s,t)=>{
-      const r=radius*s,u=a+(d-a)*t,v=c+(e-c)*t,hollow=4*t*(1-t)
-      return [x+u*r*(1-.035*hollow*s),top-(top-rim)*s-.045*hollow*s,z+v*r*(1-.035*hollow*s)]
-    }))
-    b.rod('Stok',V(x,top-.025,z),V(x+a*radius,rim-.012,z+c*radius),.007,6)
-    b.rod('Stok',V(x,top-.62,z),V(x+a*radius*.5,(top+rim)/2-.02,z+c*radius*.5),.006,6)
-  }
-  b.rod('Stok',V(x,.05,z),V(x,top+.05,z),.021,20)
-  b.rod('Stok',V(x,top-.66,z),V(x,top-.58,z),.034,16)
-  b.add('Voet',new T.CylinderGeometry(umbrella.base-.02,umbrella.base,.085,48).translate(x,.0925,z))
-  b.rod('Voet',V(x,.13,z),V(x,.38,z),.03,20)
-  return b.finish()
-}
-export function shadeSet(kind,L,plan,sets,share=1,size='voor'){
+export function shadeSet(kind,plan,share=1,size='voor'){
   const whole=size==='heel'
   return {harmonica:()=>whole?harmonica(plan,share,9,9):harmonica(plan,share),
-    spandoek:()=>spandoek(plan,whole),mat:()=>mat(plan,whole?9:2),
-    parasol:()=>parasol(L,plan,sets)}[kind]()
+    spandoek:()=>spandoek(plan,whole)}[kind]()
 }

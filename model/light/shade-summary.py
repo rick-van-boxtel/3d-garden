@@ -1,7 +1,7 @@
 """Shade on the table and light through the glazing for each temporary cover.
 
 The rays treat cloth as opaque. The assumed share of light that passes the cloth
-is added here. The mat and the vine are open geometry and need no correction."""
+is added here. The vine is open geometry and needs no correction."""
 import json
 from pathlib import Path
 import numpy as np
@@ -12,7 +12,7 @@ through = .10  # estimate for knitted shade cloth
 sun = np.loadtxt('sun.csv', delimiter=',').reshape((-1, len(cases), 9))
 sky = np.loadtxt('sky.csv', delimiter=',')[:, 3].reshape((len(dates), 5, len(cases)))
 cloth = {'dicht': 'kaal', 'half': 'kaal', 'open': 'kaal', 'spandoek': 'kaal',
-         'parasol': 'kaal', 'jongDicht': 'jong', 'breed': 'kaal',
+         'jongDicht': 'jong', 'breed': 'kaal',
          'heelDicht': 'kaal', 'heelHalf': 'kaal', 'heelOpen': 'kaal', 'heelSpandoek': 'kaal'}
 def blend(row):
     row = row.copy()

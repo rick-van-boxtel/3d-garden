@@ -30,16 +30,6 @@
    "sun": 62,
    "shade": 67
   },
-  "mat": {
-   "sky": 58,
-   "sun": 57,
-   "shade": 74
-  },
-  "parasol": {
-   "sky": 73,
-   "sun": 80,
-   "shade": 83
-  },
   "jong": {
    "sky": 78,
    "sun": 80,
@@ -79,11 +69,6 @@
    "sky": 38,
    "sun": 31,
    "shade": 70
-  },
-  "heelMat": {
-   "sky": 23,
-   "sun": 12,
-   "shade": 74
   }
  },
  "05-15": {
@@ -116,16 +101,6 @@
    "sky": 64,
    "sun": 72,
    "shade": 72
-  },
-  "mat": {
-   "sky": 58,
-   "sun": 75,
-   "shade": 89
-  },
-  "parasol": {
-   "sky": 73,
-   "sun": 80,
-   "shade": 79
   },
   "jong": {
    "sky": 69,
@@ -166,11 +141,6 @@
    "sky": 38,
    "sun": 31,
    "shade": 79
-  },
-  "heelMat": {
-   "sky": 23,
-   "sun": 8,
-   "shade": 89
   }
  },
  "06-21": {
@@ -203,16 +173,6 @@
    "sky": 64,
    "sun": 78,
    "shade": 78
-  },
-  "mat": {
-   "sky": 58,
-   "sun": 80,
-   "shade": 91
-  },
-  "parasol": {
-   "sky": 73,
-   "sun": 80,
-   "shade": 79
   },
   "jong": {
    "sky": 48,
@@ -253,11 +213,6 @@
    "sky": 38,
    "sun": 32,
    "shade": 81
-  },
-  "heelMat": {
-   "sky": 23,
-   "sun": 7,
-   "shade": 90
   }
  },
  "08-15": {
@@ -290,16 +245,6 @@
    "sky": 64,
    "sun": 66,
    "shade": 77
-  },
-  "mat": {
-   "sky": 58,
-   "sun": 64,
-   "shade": 90
-  },
-  "parasol": {
-   "sky": 73,
-   "sun": 81,
-   "shade": 83
   },
   "jong": {
    "sky": 45,
@@ -340,11 +285,6 @@
    "sky": 38,
    "sun": 30,
    "shade": 82
-  },
-  "heelMat": {
-   "sky": 23,
-   "sun": 10,
-   "shade": 90
   }
  },
  "09-15": {
@@ -377,16 +317,6 @@
    "sky": 64,
    "sun": 58,
    "shade": 32
-  },
-  "mat": {
-   "sky": 58,
-   "sun": 48,
-   "shade": 32
-  },
-  "parasol": {
-   "sky": 73,
-   "sun": 75,
-   "shade": 79
   },
   "jong": {
    "sky": 45,
@@ -426,11 +356,6 @@
   "heelSpandoek": {
    "sky": 38,
    "sun": 32,
-   "shade": 32
-  },
-  "heelMat": {
-   "sky": 23,
-   "sun": 18,
    "shade": 32
   }
  }

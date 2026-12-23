@@ -17,7 +17,7 @@ import {fenceDetail} from './fence.mjs'
 import {grapeLeaves,wisteriaLeaves,gardenColors} from './foliage.mjs'
 import {skylight,front} from './house-plan.mjs'
 import {temporaryShade} from './cover.mjs'
-import {covers as shades,present} from '../shade.mjs'
+import {covers as shades} from '../shade.mjs'
 import study from '../model/light/shade.json'
 import {shadows} from './shadows.mjs'
 import {dateOf,dayOf,daysIn,first,last,long,shift,shiftedClock,short,summer,valid} from './calendar.mjs'
@@ -101,7 +101,7 @@ async function start(){
   const layer=designLayer(root,redraw),plan=design(L,0,true,true)
   const sets=placement(L,plan)
   layer.rebuild(plan,'druif',{...sets,styles:{pergola:'zwart',shelter:'zwart'}})
-  const temporary=temporaryShade(L,plan,sets)
+  const temporary=temporaryShade(plan)
   await progress.step('street')
   const context=surroundings(base),houses=neighborhood(base)
   context.moveFence(L.D)
@@ -141,14 +141,13 @@ async function start(){
   room.group.userData.shadowGrid=.02
   const cast=await shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door],layers:[layer.root,temporary.root]},progress.pass)
   let shade=true
-  const routes=(extra=[])=>[0,1,2].map(n=>route(L,plan,sets,{pergola:n>0,shelter:n>1},n?extra:[]))
-  const plain=routes(),around=plan.pergola.valid?routes(temporary.boxes.parasol):plain
-  const path=()=>(settings.shade==='parasol'&&present('parasol',date)?around:plain)[phase]
+  const routes=[0,1,2].map(n=>route(L,plan,sets,{pergola:n>0,shelter:n>1}))
+  const path=()=>routes[phase]
   // At rest the picture uses every pixel of the screen. While moving, the resolution
   // drops to a pace that the phone can keep up with.
   const best=Math.min(3,devicePixelRatio),top=Math.min(2,best)
   let pace=top,sharp=top,slow=16,restore=0
-  let pose=path().pose('uitzicht'),spot='uitzicht',refresh,walk=null,height=pose.sit??eye
+  let spot=path().spots.includes(settings.spot)?settings.spot:'uitzicht',pose=path().pose(spot),refresh,walk=null,height=pose.sit??eye
   const plan2d=drawPlan($('#map'),L)
   function move(){
     rig.position.set(pose.x,path().level(pose.z),pose.z)
@@ -251,9 +250,7 @@ async function start(){
   }
   const advice={'':'Alleen de latten en de klimplant geven schaduw.',
     harmonica:'Schuif je opzij langs kabels onder de latten. Ingeschoven hangt het voor de muur, niet voor het raam.',
-    spandoek:'Hangt vast aan vier hoeken. Bij harde wind en in de winter haal je het eraf.',
-    mat:'Ligt vast op de latten. Je kunt hem niet wegschuiven, en de ranken groeien eroverheen.',
-    parasol:'Staat los en raakt de pergola niet. Bij wind klap je hem in.'}
+    spandoek:'Hangt vast aan vier hoeken. Bij harde wind en in de winter haal je het eraf.'}
   const slider=$('#time'),year=$('#year')
   const write=(selector,text)=>{
     const node=$(selector)
@@ -273,15 +270,14 @@ async function start(){
     share=skylight(s?2:p?1:0,size===Infinity?plant:{leaves:layer.cover(),canes:plant.canes&&size>2},species)
     // The cover takes its share of what the vine lets through.
     const june=study['06-21'],stand=settings.shade==='harmonica'?settings.position:settings.shade
-    const sized=settings.shade&&settings.shade!=='parasol'
-    const option=sized&&settings.size==='heel'?'heel'+stand[0].toUpperCase()+stand.slice(1):stand
+    const option=stand&&settings.size==='heel'?'heel'+stand[0].toUpperCase()+stand.slice(1):stand
     const without=share,up=temporary.show(settings.shade,settings.position,settings.size,date,p)
     if(up)share*=june[option].sky/june.kaal.sky
     for(const b of document.querySelectorAll('[data-shade]'))b.setAttribute('aria-pressed',String(b.dataset.shade===(settings.shade??'')))
     for(const b of document.querySelectorAll('[data-position]'))b.setAttribute('aria-pressed',String(b.dataset.position===settings.position))
     for(const b of document.querySelectorAll('[data-size]'))b.setAttribute('aria-pressed',String(b.dataset.size===settings.size))
     $('#shades').hidden=!p
-    $('#size').hidden=!sized
+    $('#size').hidden=!settings.shade
     $('#position').hidden=settings.shade!=='harmonica'
     write('#shadeText',!p?'Geen pergola':settings.shade?shades[settings.shade].title:'Geen')
     write('#tableShade',`≈ ${june[option??'kaal'].shade}%`)
@@ -399,14 +395,6 @@ async function start(){
     shine(playing?.part)
   }
   function show(){season();shine()}
-  // Something new may stand where you are.
-  function makeWay(){
-    if(pose.sit||path().free(pose.x,pose.z))return
-    const [x,z]=path().nearest(pose.x,pose.z)
-    pose.x=x;pose.z=z
-    select(null)
-    move()
-  }
   for(const b of document.querySelectorAll('[data-shade]'))b.onclick=()=>{
     const kind=b.dataset.shade||null
     // A cover makes sense while the roof is still open.
@@ -416,10 +404,7 @@ async function start(){
       message('De klimplant staat nu op jaar 2. Pas het aan bij Klimplant.')
     }
     settings.shade=kind
-    walk=null
-    marker.visible=false
     season()
-    makeWay()
     shine(playing?.part)
   }
   for(const key of ['position','size'])for(const b of document.querySelectorAll(`[data-${key}]`))b.onclick=()=>{

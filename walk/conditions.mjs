@@ -18,6 +18,7 @@ export function conditions(query,initial){
     cover:Object.hasOwn(covers,cover)?cover:'verwacht',
     shade:Object.hasOwn(shades,shade)?shade:null,
     position:Object.hasOwn(stands,position)?position:'dicht',
+    spot:query.get('plek'),
     size:Object.hasOwn(sizes,size)?size:'heel',
     year:Number.isInteger(year)&&year>0&&year<=lastYear?year:null
   }
