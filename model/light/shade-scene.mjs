@@ -10,7 +10,8 @@ import {surroundings} from '../../sun-shadows.mjs'
 import {daylight,direction,facadeBearing} from '../../solar.mjs'
 import {stage} from '../../vines.mjs'
 
-export const cases=['nu','kaal','dicht','half','open','spandoek','mat','parasol','jong','jongDicht','volgroeid','breed']
+export const cases=['nu','kaal','dicht','half','open','spandoek','mat','parasol','jong','jongDicht','volgroeid','breed',
+  'heelDicht','heelHalf','heelOpen','heelSpandoek','heelMat']
 export const dates=['04-15','05-15','06-21','08-15','09-15']
 const L=JSON.parse(fs.readFileSync(new URL('../../layout.json',import.meta.url)))
 const plan=design(L,0,true,true),p=plan.pergola,sets=placement(L,plan)
@@ -40,11 +41,14 @@ for(const o of context.children)mesh(all,o.geometry.clone().applyMatrix4(o.matri
 box(all,0,L.glass,-.35,0,0,L.H);box(all,L.end,L.W,-.35,0,0,L.H);box(all,L.glass,L.end,-.35,0,L.doorTop,L.H)
 for(const [,a,b,z,w,y,h] of p.parts)box(built,a,b,z,w,y,h)
 
-const add=(m,kind,share)=>{for(const {geometry} of shadeSet(kind,L,plan,sets,share))mesh(m,geometry)}
+const add=(m,kind,share,size)=>{for(const {geometry} of shadeSet(kind,L,plan,sets,share,size))mesh(m,geometry)}
 add(bit('dicht')|bit('jongDicht'),'harmonica',stands.dicht)
 add(bit('half'),'harmonica',stands.half)
 add(bit('open'),'harmonica',stands.open)
 for(const kind of ['spandoek','mat','parasol'])add(bit(kind),kind)
+for(const [name,share] of [['heelDicht',stands.dicht],['heelHalf',stands.half],['heelOpen',stands.open]])add(bit(name),'harmonica',share,'heel')
+add(bit('heelSpandoek'),'spandoek',1,'heel')
+add(bit('heelMat'),'mat',1,'heel')
 // A standard accordion of 290 cm reaches almost to the house. For comparison.
 for(const {geometry} of harmonica(plan,stands.dicht,2.9))mesh(bit('breed'),geometry)
 for(const [,rank,verts] of vines(p,'druif').leaves){

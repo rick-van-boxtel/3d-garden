@@ -53,15 +53,17 @@ export function sag(span,length){
 }
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 
-// Everything on the roof covers its front two metres only. In summer the sun is high
-// and stands on the garden side, so that part shades the table. The strip along the
-// house stays open for the living room. See model/light/shade.json.
-// The accordion of 200 × 500 cm slides sideways along cables between the side beams,
+// What hangs on the roof comes in two sizes. `heel` fills the whole opening, up to the
+// house. `voor` covers the front two metres only. In summer the sun is high and stands on
+// the garden side, so that part already shades the table, while the strip along the house
+// stays open for the living room. See model/light/shade.json.
+export const sizes={heel:'Hele pergola',voor:'Voorste 2 meter'}
+// The accordion slides sideways along cables between the side beams,
 // below the battens. The roof above stays free for the vine.
 export const accordion={width:2,length:5,bays:10}
-export function harmonica(plan,share,size=accordion.width){
+export function harmonica(plan,share,size=accordion.width,length=accordion.length){
   const o=opening(plan),b=batch()
-  const width=Math.min(size,o.z1-o.z-.08),full=Math.min(accordion.length,o.x1-o.x-.06)
+  const width=Math.min(size,o.z1-o.z-.08),full=Math.min(length,o.x1-o.x-.06)
   const n=accordion.bays,x=o.x+.03,z1=o.z1-.04,z=z1-width,y=o.low+.055
   const pitch=full*share/n,drop=sag(pitch,Math.max(full/n*1.035,pitch*1.001))
   const cables=[z+.1,(z+z1)/2,z1-.1]
@@ -78,12 +80,15 @@ export function harmonica(plan,share,size=accordion.width){
   }))
   return b.finish()
 }
-// Fixed sail of 350 × 200 cm on four corner lines, above the table.
-export const sail={length:3.5,width:2}
-function spandoek(plan){
+// Fixed sail on four corner lines. The small one is 350 × 200 cm. Suppliers ask for about
+// 10% of slack to tension it, at least 30 cm, so a large one never closes the roof.
+export const sail={length:3.5,width:2,slack:.32}
+function spandoek(plan,whole){
   const o=opening(plan),b=batch()
-  const length=Math.min(sail.length,o.x1-o.x-.8),width=Math.min(sail.width,o.z1-o.z-.44)
-  const x=o.x+.3,z=o.z1-.25-width,y=o.low-.03
+  const spare=sail.slack
+  const length=whole?o.x1-o.x-spare:Math.min(sail.length,o.x1-o.x-.8)
+  const width=whole?o.z1-o.z-spare:Math.min(sail.width,o.z1-o.z-.44)
+  const x=o.x+(whole?spare/2:.3),z=o.z1-(whole?spare/2:.25)-width,y=o.low-.03
   const lift=(s,t)=>y-.14*(s*(1-t)+t*(1-s))
   b.add('Doek',sheet(36,26,(s,t)=>{
     // Edges are cut hollow, so that the corners can pull them tight.
@@ -98,7 +103,7 @@ function spandoek(plan){
   }
   return b.finish()
 }
-// One roll of split bamboo of 200 × 500 cm on top of the battens.
+// Split bamboo on top of the battens, one roll of 200 × 500 cm or two rolls cut to size.
 export const slat={size:.012,gap:.003}
 export function mat(plan,depth=2){
   const o=opening(plan),b=batch(),y=plan.pergola.height+.05
@@ -135,7 +140,9 @@ function parasol(L,plan,sets){
   b.rod('Voet',V(x,.13,z),V(x,.38,z),.03,20)
   return b.finish()
 }
-export function shadeSet(kind,L,plan,sets,share=1){
-  return {harmonica:()=>harmonica(plan,share),spandoek:()=>spandoek(plan),mat:()=>mat(plan),
+export function shadeSet(kind,L,plan,sets,share=1,size='voor'){
+  const whole=size==='heel'
+  return {harmonica:()=>whole?harmonica(plan,share,9,9):harmonica(plan,share),
+    spandoek:()=>spandoek(plan,whole),mat:()=>mat(plan,whole?9:2),
     parasol:()=>parasol(L,plan,sets)}[kind]()
 }

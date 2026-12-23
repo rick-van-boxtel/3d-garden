@@ -1,6 +1,9 @@
 #include<bits/stdc++.h>
 using namespace std;
-constexpr int K=12, ALL=(1<<K)-1;
+#ifndef VARIANTS
+#define VARIANTS 12
+#endif
+constexpr int K=VARIANTS, ALL=(1<<K)-1;
 struct V{
  float x,y,z;
  float& operator[](int i){return i==0?x:i==1?y:z;}

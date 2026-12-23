@@ -9,10 +9,11 @@ import numpy as np
 names = json.loads(Path('cases.json').read_text())
 cases, dates = names['cases'], names['dates']
 through = .10  # estimate for knitted shade cloth
-sun = np.loadtxt('sun.csv', delimiter=',').reshape((-1, 12, 9))
-sky = np.loadtxt('sky.csv', delimiter=',')[:, 3].reshape((len(dates), 5, 12))
+sun = np.loadtxt('sun.csv', delimiter=',').reshape((-1, len(cases), 9))
+sky = np.loadtxt('sky.csv', delimiter=',')[:, 3].reshape((len(dates), 5, len(cases)))
 cloth = {'dicht': 'kaal', 'half': 'kaal', 'open': 'kaal', 'spandoek': 'kaal',
-         'parasol': 'kaal', 'jongDicht': 'jong', 'breed': 'kaal'}
+         'parasol': 'kaal', 'jongDicht': 'jong', 'breed': 'kaal',
+         'heelDicht': 'kaal', 'heelHalf': 'kaal', 'heelOpen': 'kaal', 'heelSpandoek': 'kaal'}
 def blend(row):
     row = row.copy()
     for name, base in cloth.items():

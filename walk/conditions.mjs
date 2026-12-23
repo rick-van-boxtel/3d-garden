@@ -1,5 +1,5 @@
 import {covers,lastYear} from '../vines.mjs'
-import {covers as shades,stands} from '../shade.mjs'
+import {covers as shades,sizes,stands} from '../shade.mjs'
 import {valid} from './calendar.mjs'
 
 // Art direction for the walk only. Relative sky transmission is computed
@@ -11,13 +11,14 @@ export const skies={
 }
 export function conditions(query,initial){
   const day=query.get('datum'),weather=query.get('weer'),cover=query.get('blad')
-  const shade=query.get('schaduw'),position=query.get('stand'),year=Number(query.get('jaar'))
+  const shade=query.get('schaduw'),position=query.get('stand'),size=query.get('grootte'),year=Number(query.get('jaar'))
   return {
     date:valid(day)&&new Date(day).toISOString().startsWith(day)?day:initial,
     weather:Object.hasOwn(skies,weather)?weather:'zon',
     cover:Object.hasOwn(covers,cover)?cover:'verwacht',
     shade:Object.hasOwn(shades,shade)?shade:null,
     position:Object.hasOwn(stands,position)?position:'dicht',
+    size:Object.hasOwn(sizes,size)?size:'heel',
     year:Number.isInteger(year)&&year>0&&year<=lastYear?year:null
   }
 }

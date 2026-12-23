@@ -250,7 +250,7 @@ async function start(){
       'Nieuwe ranken groeien over het dak.','Het dak raakt dicht. De eerste bloei komt.','Volgroeid.']
   }
   const advice={'':'Alleen de latten en de klimplant geven schaduw.',
-    harmonica:'Schuif je opzij langs drie kabels onder de latten. Ingeschoven hangt het voor de muur, niet voor het raam.',
+    harmonica:'Schuif je opzij langs kabels onder de latten. Ingeschoven hangt het voor de muur, niet voor het raam.',
     spandoek:'Hangt vast aan vier hoeken. Bij harde wind en in de winter haal je het eraf.',
     mat:'Ligt vast op de latten. Je kunt hem niet wegschuiven, en de ranken groeien eroverheen.',
     parasol:'Staat los en raakt de pergola niet. Bij wind klap je hem in.'}
@@ -272,12 +272,16 @@ async function start(){
     // Sky light through the glazing, relative to the garden without pergola.
     share=skylight(s?2:p?1:0,size===Infinity?plant:{leaves:layer.cover(),canes:plant.canes&&size>2},species)
     // The cover takes its share of what the vine lets through.
-    const june=study['06-21'],option=settings.shade==='harmonica'?settings.position:settings.shade
-    const without=share,up=temporary.show(settings.shade,settings.position,date,p)
+    const june=study['06-21'],stand=settings.shade==='harmonica'?settings.position:settings.shade
+    const sized=settings.shade&&settings.shade!=='parasol'
+    const option=sized&&settings.size==='heel'?'heel'+stand[0].toUpperCase()+stand.slice(1):stand
+    const without=share,up=temporary.show(settings.shade,settings.position,settings.size,date,p)
     if(up)share*=june[option].sky/june.kaal.sky
     for(const b of document.querySelectorAll('[data-shade]'))b.setAttribute('aria-pressed',String(b.dataset.shade===(settings.shade??'')))
     for(const b of document.querySelectorAll('[data-position]'))b.setAttribute('aria-pressed',String(b.dataset.position===settings.position))
+    for(const b of document.querySelectorAll('[data-size]'))b.setAttribute('aria-pressed',String(b.dataset.size===settings.size))
     $('#shades').hidden=!p
+    $('#size').hidden=!sized
     $('#position').hidden=settings.shade!=='harmonica'
     write('#shadeText',!p?'Geen pergola':settings.shade?shades[settings.shade].title:'Geen')
     write('#tableShade',`≈ ${june[option??'kaal'].shade}%`)
@@ -418,8 +422,8 @@ async function start(){
     makeWay()
     shine(playing?.part)
   }
-  for(const b of document.querySelectorAll('[data-position]'))b.onclick=()=>{
-    settings.position=b.dataset.position
+  for(const key of ['position','size'])for(const b of document.querySelectorAll(`[data-${key}]`))b.onclick=()=>{
+    settings[key]=b.dataset[key]
     season()
     shine(playing?.part)
   }

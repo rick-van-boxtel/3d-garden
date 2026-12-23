@@ -44,10 +44,10 @@ export function temporaryShade(L,plan,sets){
     Voet:plain(0x55585a,{roughness:.8}),Draad:plain(0x8d8f86),
     Bamboe0:plain(0xb8925a,{roughness:.8}),Bamboe1:plain(0xa57f4a,{roughness:.8}),Bamboe2:plain(0xc6a56e,{roughness:.8})}
   const sheets={harmonica:cloth([140,60]),spandoek:cloth([100,60]),parasol:cloth([40,30])}
-  function show(kind,position,date,pergola){
-    const visible=pergola&&present(kind,date),key=kind==='harmonica'?kind+position:kind
+  function show(kind,position,size,date,pergola){
+    const visible=pergola&&present(kind,date),key=[kind,kind==='harmonica'&&position,kind!=='parasol'&&size].join()
     if(visible&&!built[key]){
-      built[key]=shadeSet(kind,L,plan,sets,stands[position]).map(({material,geometry})=>{
+      built[key]=shadeSet(kind,L,plan,sets,stands[position],size).map(({material,geometry})=>{
         const mesh=new T.Mesh(geometry,material==='Doek'?sheets[kind]:materials[material])
         mesh.castShadow=mesh.receiveShadow=true
         root.add(mesh)

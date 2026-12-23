@@ -59,6 +59,31 @@
    "sky": 36,
    "sun": 28,
    "shade": 71
+  },
+  "heelDicht": {
+   "sky": 28,
+   "sun": 19,
+   "shade": 71
+  },
+  "heelHalf": {
+   "sky": 55,
+   "sun": 52,
+   "shade": 66
+  },
+  "heelOpen": {
+   "sky": 77,
+   "sun": 78,
+   "shade": 43
+  },
+  "heelSpandoek": {
+   "sky": 38,
+   "sun": 31,
+   "shade": 70
+  },
+  "heelMat": {
+   "sky": 23,
+   "sun": 12,
+   "shade": 74
   }
  },
  "05-15": {
@@ -121,6 +146,31 @@
    "sky": 36,
    "sun": 29,
    "shade": 82
+  },
+  "heelDicht": {
+   "sky": 28,
+   "sun": 15,
+   "shade": 82
+  },
+  "heelHalf": {
+   "sky": 55,
+   "sun": 51,
+   "shade": 76
+  },
+  "heelOpen": {
+   "sky": 77,
+   "sun": 78,
+   "shade": 23
+  },
+  "heelSpandoek": {
+   "sky": 38,
+   "sun": 31,
+   "shade": 79
+  },
+  "heelMat": {
+   "sky": 23,
+   "sun": 8,
+   "shade": 89
   }
  },
  "06-21": {
@@ -183,6 +233,31 @@
    "sky": 36,
    "sun": 32,
    "shade": 84
+  },
+  "heelDicht": {
+   "sky": 28,
+   "sun": 14,
+   "shade": 84
+  },
+  "heelHalf": {
+   "sky": 55,
+   "sun": 50,
+   "shade": 77
+  },
+  "heelOpen": {
+   "sky": 77,
+   "sun": 78,
+   "shade": 22
+  },
+  "heelSpandoek": {
+   "sky": 38,
+   "sun": 32,
+   "shade": 81
+  },
+  "heelMat": {
+   "sky": 23,
+   "sun": 7,
+   "shade": 90
   }
  },
  "08-15": {
@@ -245,6 +320,31 @@
    "sky": 36,
    "sun": 28,
    "shade": 84
+  },
+  "heelDicht": {
+   "sky": 28,
+   "sun": 17,
+   "shade": 84
+  },
+  "heelHalf": {
+   "sky": 55,
+   "sun": 52,
+   "shade": 78
+  },
+  "heelOpen": {
+   "sky": 77,
+   "sun": 78,
+   "shade": 40
+  },
+  "heelSpandoek": {
+   "sky": 38,
+   "sun": 30,
+   "shade": 82
+  },
+  "heelMat": {
+   "sky": 23,
+   "sun": 10,
+   "shade": 90
   }
  },
  "09-15": {
@@ -306,6 +406,31 @@
   "breed": {
    "sky": 36,
    "sun": 29,
+   "shade": 32
+  },
+  "heelDicht": {
+   "sky": 28,
+   "sun": 23,
+   "shade": 32
+  },
+  "heelHalf": {
+   "sky": 55,
+   "sun": 54,
+   "shade": 32
+  },
+  "heelOpen": {
+   "sky": 77,
+   "sun": 78,
+   "shade": 32
+  },
+  "heelSpandoek": {
+   "sky": 38,
+   "sun": 32,
+   "shade": 32
+  },
+  "heelMat": {
+   "sky": 23,
+   "sun": 18,
    "shade": 32
   }
  }

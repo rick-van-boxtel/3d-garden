@@ -3,7 +3,7 @@
 set -euo pipefail
 root="$PWD"
 cd "$(mktemp -d)"
-g++ -O3 -std=c++17 -fopenmp "$root/model/light/rays.cpp" -o rays
+g++ -O3 -std=c++17 -fopenmp -DVARIANTS=17 "$root/model/light/rays.cpp" -o rays
 node "$root/model/light/shade-scene.mjs"
 ./rays "${rays:-12000}"
 python3 "$root/model/light/shade-summary.py"
