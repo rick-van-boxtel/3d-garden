@@ -96,3 +96,14 @@ test('Alleen een huis tussen de camera en de tuin wordt doorzichtig',()=>{
   shown.look(eye)
   assert.equal(faded(),0)
 })
+
+test('De zon volgt een onafhankelijke berekening, ook rond de zomertijd',()=>{
+  // NREL SPA (pvlib), 51.66 N 5.01 E, 13:05 local time: altitude, azimuth.
+  for(const [date,altitude,azimuth] of [['2027-03-25',40.01,186.21],['2027-03-27',40.79,186.48],['2027-03-28',40.62,166.77]]){
+    const p=daylight(date).position(785)
+    assert.ok(Math.abs(p.altitude-altitude)<.02&&Math.abs(p.azimuth-azimuth)<.02,date)
+  }
+  // At the same time of the sun nothing jumps when the clocks change.
+  const [a,b]=[daylight('2027-03-27').position(785),daylight('2027-03-28').position(845)]
+  assert.ok(Math.abs(a.azimuth-b.azimuth)<.5&&Math.abs(a.altitude-b.altitude)<.5)
+})

@@ -230,7 +230,7 @@ async function start(){
     write('#date span',long(date))
     write('output[for=year]',short(date))
     const top=light.position((light.rise+light.set)/2).altitude
-    write('#sun',`Zon op ${timeText(light.rise)}, onder ${timeText(light.set)}, hoogste stand ${Math.round(top)}°.`)
+    write('#sun',`Zon ${timeText(light.rise)} tot ${timeText(light.set)}, hoogste stand ${Math.round(top)}°. ${light.offset>60?'Zomertijd':'Wintertijd'}.`)
     write('#daylight',share<1?`Van het hemellicht dat nu binnenkomt, blijft in deze fase ongeveer ${Math.round(share*100)}% over.`:
       'Binnen zie je het daglicht zoals het nu is.')
   }
@@ -313,6 +313,14 @@ async function start(){
   }
   play(null)
   for(const [name,button] of Object.entries(buttons))button.onclick=()=>play(playing?.what===name?null:name)
+  // Keep the time of the sun when the clocks change. Otherwise the sun, and every
+  // shadow with it, jumps back an hour between two days.
+  function go(next){
+    const before=light.offset
+    date=next
+    season()
+    clock+=light.offset-before
+  }
   function advance(time){
     if(playing.what==='day'){
       clock=Math.min(+slider.max,Math.max(clock,+slider.min)+time*(slider.max-slider.min)/28)
@@ -322,18 +330,15 @@ async function start(){
     }
     playing.part+=time*9
     while(playing.part>=1){
-      const before=light.offset,next=shift(date,1)
+      const next=shift(date,1)
       playing.part--
       if(next===date||--playing.left<=0){
-        date=next
-        show()
+        go(next)
+        shine()
         play(null)
         return
       }
-      date=next
-      season()
-      // Keep the time of the sun when the clocks change, or every shadow would jump.
-      clock+=light.offset-before
+      go(next)
     }
     shine(playing.part)
   }
@@ -347,8 +352,8 @@ async function start(){
     if(!valid(value))return
     if(playing?.what==='year')play(null)
     else if(!playing)resume=false
-    date=value
-    show()
+    go(value)
+    shine()
   }
   year.oninput=()=>pick(dateOf(+date.slice(0,4),+year.value))
   $('#earlier').onclick=()=>pick(shift(date,-1))
