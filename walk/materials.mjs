@@ -133,7 +133,10 @@ export function skyDome(clouds,sun){
       float facing=.5+.5*dot(normalize(d.xz+vec2(1e-4)),normalize(sun.xz+vec2(1e-4)));
       sky*=mix(vec3(1.),vec3(.60,.61,.72),low);
       sky=mix(sky,vec3(.98,.63,.38),low*(1.-smoothstep(0.,.42,y))*(.22+.58*facing));
-      sky+=vec3(1.,mix(.88,.66,low),mix(.62,.32,low))*(.39*pow(cosSun,11.)+1.6*pow(cosSun,500.));
+      // Night falls once the sun is a few degrees below the horizon.
+      float night=smoothstep(.02,.20,-sun.y);
+      sky=mix(sky,vec3(.035,.05,.095)*(1.6-y),night);
+      sky+=(1.-night)*vec3(1.,mix(.88,.66,low),mix(.62,.32,low))*(.39*pow(cosSun,11.)+1.6*pow(cosSun,500.));
       gl_FragColor=vec4(sky,1.);
       #include <colorspace_fragment>
     }`

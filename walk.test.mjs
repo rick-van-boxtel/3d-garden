@@ -101,10 +101,13 @@ test('Het daglicht binnen volgt de uitkomsten van de lichtstudie',()=>{
 })
 test('Elke dag heeft een zonstand, een vulling van het blad en geloofwaardig daglicht',()=>{
   let previous
+  const slider=readFileSync('walk/index.html','utf8').match(/id="time"[^>]*min="(\d+)" max="(\d+)"/).slice(1).map(Number)
   for(let n=1;n<=365;n++){
     const date=dateOf(2027,n),plant=stage(date),{rise,set,position}=daylight(date)
     assert.equal(dayOf(date),n)
     assert.ok(rise>300&&rise<540&&set>980&&set<1330,date)
+    // The fixed time slider holds every sunrise and sunset.
+    assert.ok(rise>=slider[0]&&set<=slider[1],date)
     const top=position((rise+set)/2).altitude
     assert.ok(top>14&&top<62.5,date)
     const both=skylight(2,plant),one=skylight(1,plant)

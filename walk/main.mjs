@@ -221,9 +221,11 @@ async function start(){
     occlusion[0].visible=p
     occlusion[1].visible=s
     blades.display(s,immersive)
-    // The slider runs from sunrise to sunset, in steps of five minutes.
-    slider.min=Math.ceil(light.rise/5)*5
-    slider.max=Math.floor(light.set/5)*5
+    // The slider keeps the same scale all year. A bar below it shows when the sun is up.
+    const place=time=>(time-slider.min)/(slider.max-slider.min)
+    $('#sunlight').style.cssText=`--from:${place(light.rise)};--to:${place(light.set)}`
+    write('#sunlight i',timeText(light.rise))
+    write('#sunlight i:last-child',timeText(light.set))
     year.max=daysIn(+date.slice(0,4))
     year.value=dayOf(date)
     // Mark summer time below the slider.
@@ -233,7 +235,7 @@ async function start(){
     write('#date span',long(date))
     write('output[for=year]',short(date))
     const top=light.position((light.rise+light.set)/2).altitude
-    write('#sun',`Zon ${timeText(light.rise)} tot ${timeText(light.set)}, hoogste stand ${Math.round(top)}°.`)
+    write('#sun',`De zon komt deze dag tot ${Math.round(top)}° hoog.`)
     const now=light.offset>60
     write('#zone',now?'zomertijd':'wintertijd')
     $('#zone').classList.toggle('summer',now)
@@ -247,8 +249,7 @@ async function start(){
     ray.fromArray(direction(light.position(minutes),bearing))
     if(part){
       const same=clock+tomorrow.offset-light.offset
-      const next=T.MathUtils.clamp(same,Math.ceil(tomorrow.rise/5)*5,Math.floor(tomorrow.set/5)*5)
-      const later=corner.fromArray(direction(tomorrow.position(next),bearing))
+      const later=corner.fromArray(direction(tomorrow.position(same),bearing))
       ray.lerp(later,part).normalize()
     }
     sun.position.copy(sun.target.position).addScaledVector(ray,46)
@@ -257,7 +258,7 @@ async function start(){
     const warm=Math.exp(-high*8)
     sun.intensity=(1.39+high*1.78)*T.MathUtils.smoothstep(ray.y,0,.10)
     sun.color.setRGB(1,.79+.17*high-.21*warm,.59+.30*high-.27*warm)
-    const dim=.5+.5*day
+    const night=T.MathUtils.smoothstep(-ray.y,.02,.20),dim=(.5+.5*day)*(1-.72*night)
     ambient.intensity=(1.09+.73*high)*dim
     ambient.color.setRGB(.99-.1*(1-day),.98-.08*(1-day),.92+.06*(1-day))
     scene.fog.color.setRGB(.65,.75,.79).multiplyScalar(dim).lerp(dusk,.3*(1-day))
@@ -307,7 +308,7 @@ async function start(){
   const buttons={day:$('#play'),year:$('#playyear')}
   function play(what){
     if(playing?.what==='day'&&what!=='day')resume=true
-    if(what==='day'&&!(resume&&clock<+slider.max))clock=+slider.min
+    if(what==='day'&&!(resume&&clock>=light.rise&&clock<light.set))clock=light.rise
     // Steps of the calendar are whole days. The part in between moves the sun.
     playing=what?{what,last:0,part:0,left:daysIn(+date.slice(0,4))}:null
     for(const [name,button] of Object.entries(buttons)){
@@ -330,9 +331,9 @@ async function start(){
   }
   function advance(time){
     if(playing.what==='day'){
-      clock=Math.min(+slider.max,Math.max(clock,+slider.min)+time*(slider.max-slider.min)/28)
+      clock=Math.min(light.set,Math.max(clock,light.rise)+time*(light.set-light.rise)/28)
       shine()
-      if(clock>=+slider.max){play(null);resume=false}
+      if(clock>=light.set){play(null);resume=false}
       return
     }
     playing.part+=time*9
