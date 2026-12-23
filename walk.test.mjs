@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {fitModel,layout} from './measurements.mjs'
 import {design} from './design.mjs'
+import {designLayer} from './design-layer.mjs'
 import {placement} from './furniture.mjs'
 import {route} from './walk/navigation.mjs'
 import {grass} from './walk/materials.mjs'
@@ -11,9 +12,9 @@ import {dateOf,dayOf,daysIn,long,shift,summer,valid} from './walk/calendar.mjs'
 import {simplify} from './walk/shadows.mjs'
 import {pack,unpack} from './walk/pack.mjs'
 import {durations,expected,span,steps} from './walk/loading.mjs'
-import {stage} from './vines.mjs'
+import {stage,reach,harvest,density,onset} from './vines.mjs'
 import {daylight} from './solar.mjs'
-import {BoxGeometry,Matrix4,Vector3} from 'three'
+import {BoxGeometry,Group,Matrix4,Vector3} from 'three'
 
 const base=JSON.parse(readFileSync('layout.json'))
 const plan=design(base,0,true,true)
@@ -273,4 +274,66 @@ test('WebXR start na een klik en verplaatst alleen naar vrije vloer',async()=>{
   xr.dispatchEvent({type:'sessionend'})
   assert.equal(mode,false)
   assert.ok(scene.children.filter(o=>o.isMesh).every(o=>!o.visible))
+})
+
+test('Druif en blauwe regen groeien per jaar en eindigen als volgroeide plant',()=>{
+  const L=layout(base,{}),plan=design(L,0,true,true),layer=designLayer(new Group())
+  layer.rebuild(plan,'druif')
+  const cover={}
+  for(const [species,summer] of [['druif','2027-08-20'],['blauweregen','2027-08-20'],['druif','2027-08-20']]){
+    const leaves=layer.plant(species).geometry,full=leaves.index.array.slice()
+    const wood=layer.root.children.find(o=>o.userData.species===species).geometry
+    const points=wood.attributes.position.array.slice()
+    const at=year=>{
+      const {leaves:n,canes}=stage(summer,species),size=reach(year,summer,species)
+      layer.grow(size)
+      layer.display(true,true,n*density(size,species),false,false,0,0,{},{},canes)
+      // Only the chosen climber is visible.
+      assert.ok(layer.root.children.every(o=>!o.userData.vine||!o.visible||o.userData.species===species))
+      return [leaves.drawRange.count,layer.cover()]
+    }
+    const years=[1,2,3,4,5,6,7].map(at)
+    for(const [i,[count,share]] of years.slice(1).entries())
+      assert.ok(count>=years[i][0]&&share>=years[i][1],species+' jaar '+(i+2))
+    assert.ok(years[0][0]>0&&years[0][1]<.03)
+    assert.ok(Math.abs(years[6][1]-stage(summer,species).leaves)<.02)
+    cover[species]=years.map(y=>y[1])
+    assert.deepEqual(leaves.index.array,full)
+    assert.ok(points.every((v,i)=>Math.abs(v-wood.attributes.position.array[i])<1e-6))
+    // Growth never goes back, not even in winter.
+    let last=0
+    for(let year=1;year<=7;year++)for(let n=1;n<=365;n++){
+      const size=reach(year,dateOf(2027,n),species)
+      assert.ok(size>=last)
+      last=size
+    }
+  }
+  // The wisteria roots first and fills the roof later than the grape.
+  const year=(species,share)=>cover[species].findIndex(c=>c>share)+1
+  assert.ok(year('blauweregen',.3)>year('druif',.3))
+})
+test('Het groeitempo volgt de meters per jaar',()=>{
+  const p=design(layout(base,{}),0,true,true).pergola,[x,z]=p.posts[0]
+  const stem=(y,species)=>onset(p,[x+.13,z,y],species)
+  // A shoot of 1.8 m on top of the 20 cm that is planted fills the first season.
+  assert.ok(Math.abs(stem(1.1,'druif')-.5)<.01)
+  assert.ok(Math.abs(stem(2,'druif')-1)<.01)
+  assert.ok(Math.abs(stem(1.3,'blauweregen')-1)<.01)
+  assert.ok(Math.abs(stem(2.3,'blauweregen')-2)<.01)
+  // Measured peaks were about 4 cm per day.
+  let peak=0
+  for(let n=2;n<=365;n++)peak=Math.max(peak,reach(1,dateOf(2027,n))-reach(1,dateOf(2027,n-1)))
+  assert.ok(peak*270>3&&peak*270<4.2)
+  assert.equal(harvest(5,'blauweregen'),0)
+  assert.ok(harvest(5.1,'blauweregen')>0)
+})
+test('Het hemellicht onder de blauwe regen volgt de lichtstudie',()=>{
+  const study=JSON.parse(readFileSync('model/light/room.json'))
+  for(const {id,date} of JSON.parse(readFileSync('model/light/seasons.json'))){
+    const {pergola,beide,volBeide}=study[id].blauweregen
+    const at=(phase,cover)=>skylight(phase,stage('2026-'+date,'blauweregen',cover),'blauweregen')*100
+    assert.ok(Math.abs(at(1,'verwacht')-pergola.sky)<=1,id)
+    assert.ok(Math.abs(at(2,'verwacht')-beide.sky)<=1,id)
+    assert.ok(Math.abs(at(2,'vol')-volBeide.sky)<=1,id+' vol')
+  }
 })

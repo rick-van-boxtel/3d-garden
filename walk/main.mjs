@@ -7,14 +7,14 @@ import {design} from '../design.mjs'
 import {designLayer} from '../design-layer.mjs'
 import {placement} from '../furniture.mjs'
 import {daylight,direction,facadeBearing,timeText} from '../solar.mjs'
-import {stage} from '../vines.mjs'
+import {stage,reach,harvest,density,growth,lastYear} from '../vines.mjs'
 import {neighborhood} from '../neighbors.mjs'
 import {surroundings} from '../sun-shadows.mjs'
 import {route,eye} from './navigation.mjs'
 import {interior,openHouse,openUpper} from './house.mjs'
 import {skies,conditions} from './conditions.mjs'
 import {fenceDetail} from './fence.mjs'
-import {grapeLeaves,gardenColors} from './foliage.mjs'
+import {grapeLeaves,wisteriaLeaves,gardenColors} from './foliage.mjs'
 import {skylight,front} from './house-plan.mjs'
 import {shadows} from './shadows.mjs'
 import {dateOf,dayOf,daysIn,first,last,long,shift,shiftedClock,short,summer,valid} from './calendar.mjs'
@@ -111,7 +111,7 @@ async function start(){
   })
   openUpper(root,L)
   houses.fit(L)
-  const foliage=grapeLeaves(layer.root)
+  const foliage={druif:grapeLeaves(layer.root)}
   const blades=grass(L,plan.shelter)
   const lawn=gardenColors(root,blades.meshes[0].material)
   scene.add(fenceDetail(root,base.FH,maps.Achter[1]))
@@ -231,6 +231,17 @@ async function start(){
   }
   // What depends on the date: leaves, light through the roof and the calendar itself.
   let light,tomorrow,clock=780,minutes=clock,share=1
+  // Years since the vine was planted. While the growth plays, grown replaces the date.
+  // Links with a young plant (blad=jong) open in the third year.
+  let species='druif',age=lastYear,grown=null
+  if(settings.cover==='jong'){age=3;settings.cover='verwacht'}
+  const story={
+    druif:['Klimt langs de palen, zo’n 1,8 m dit jaar.','Bereikt de voorbalk en volgt die, zo’n 2,3 m groei.',
+      'De eerste ranken groeien over het dak, met een paar trossen.','Het dak raakt dicht, met zo’n 2,7 m groei per jaar.','Volgroeid.'],
+    blauweregen:['Wortelt vooral en groeit zo’n halve meter.','Klimt verder, zo’n meter dit jaar.',
+      'Bereikt de voorbalk, zo’n 1,5 m groei.','Volgt de voorbalk, vanaf nu zo’n 2,5 m per jaar.',
+      'Nieuwe ranken groeien over het dak.','Het dak raakt dicht. De eerste bloei komt.','Volgroeid.']
+  }
   const slider=$('#time'),year=$('#year')
   const write=(selector,text)=>{
     const node=$(selector)
@@ -239,13 +250,15 @@ async function start(){
   function season(){
     light=daylight(date)
     tomorrow=daylight(shift(date,1))
-    const plant=stage(date,'druif',settings.cover)
-    foliage(date)
+    const plant=stage(date,species,settings.cover)
+    foliage[species](date)
     lawn(date)
     const p=phase>0&&plan.pergola.valid,s=phase>1&&plan.shelter.valid
+    const years=grown??reach(age,date,species),size=years>=growth[species].full?Infinity:years,crop=harvest(size,species)
+    layer.grow(size)
+    layer.display(p,s,plant.leaves*density(size,species),false,false,plant.clusters*crop,plant.buds*crop,{}, {},plant.canes)
     // Sky light through the glazing, relative to the garden without pergola.
-    share=skylight(s?2:p?1:0,plant)
-    layer.display(p,s,plant.leaves,false,false,plant.clusters,plant.buds,{}, {},plant.canes)
+    share=skylight(s?2:p?1:0,size===Infinity?plant:{leaves:layer.cover(),canes:plant.canes&&size>2},species)
     occlusion[0].visible=p
     occlusion[1].visible=s
     blades.display(s,immersive)
@@ -278,11 +291,12 @@ async function start(){
       b.setAttribute('aria-pressed',String(p&&b.dataset.cover===settings.cover))
     }
     const percent=Math.round(share*100)
-    const vine={jong:'Jonge druif',verwacht:'Druif van circa vijf jaar',vol:'Dichtbegroeide druif'}
+    for(const b of document.querySelectorAll('[data-year]'))b.setAttribute('aria-pressed',String(+b.dataset.year===age))
+    for(const b of document.querySelectorAll('[data-plant]'))b.setAttribute('aria-pressed',String(b.dataset.plant===species))
     $('#vine').hidden=!p
     $('#estimate').hidden=!p
-    write('#coverText',p?(plant.leaves?$('[data-cover="'+settings.cover+'"]').textContent:'Kaal'):'Geen pergola')
-    write('#growth',p?`${vine[settings.cover]} · ${short(date)}. ${plant.leaves?'':'De druif heeft nu geen blad.'}`:
+    write('#coverText',p?`${species==='druif'?'Druif':'Blauwe regen'} · jaar ${age}${age===lastYear?'+':''}`:'Geen pergola')
+    write('#growth',p?`${story[species][Math.min(age,growth[species].full)-1]}${plant.leaves?'':` Op ${short(date)} heeft hij geen blad.`}`:
       'Kies bovenaan Pergola of Compleet om de bladgroei en het effect op het licht te bekijken.')
     write('#daylight',`≈ ${percent}%`)
     $('#estimate .meter div').style.width=percent+'%'
@@ -357,6 +371,7 @@ async function start(){
   function show(){season();shine()}
   function change(value){
     phase=value
+    if(!value&&playing?.what==='growth')play(null)
     for(const b of document.querySelectorAll('[data-phase]'))b.setAttribute('aria-pressed',String(+b.dataset.phase===value))
     walk=null
     marker.visible=false
@@ -378,20 +393,22 @@ async function start(){
   for(const b of document.querySelectorAll('[data-phase]'))b.onclick=()=>change(+b.dataset.phase)
   // Play a day from sunrise to sunset, or a year at one time of the day.
   let playing=null,resume=false
-  const buttons={day:$('#play'),year:$('#playyear')}
+  const buttons={day:$('#play'),year:$('#playyear'),growth:$('#playvine')}
+  const names={day:'Dag',year:'Jaar',growth:'Groei'}
   function play(what){
     if(playing?.what==='day'&&what!=='day')resume=true
     if(what==='day'&&!(resume&&clock>=light.rise&&clock<light.set))clock=light.rise
+    if(what==='growth')grown??=0
     // Steps of the calendar are whole days. The part in between moves the sun.
     playing=what?{what,last:0,part:0,left:daysIn(+date.slice(0,4))}:null
     for(const [name,button] of Object.entries(buttons)){
       const on=name===what
-      const label=on?'Pauzeren':name==='day'?'Dag afspelen':'Jaar afspelen'
+      const label=on?'Pauzeren':names[name]+' afspelen'
       button.replaceChildren(createElement(on?Pause:Play,{width:17,height:17,'aria-hidden':'true'}),label)
       button.setAttribute('aria-pressed',String(on))
     }
     $('#pause').hidden=!what
-    write('#pause span',what==='day'?'Dag pauzeren':'Jaar pauzeren')
+    if(what)write('#pause span',names[what]+' pauzeren')
     redraw()
   }
   play(null)
@@ -408,6 +425,7 @@ async function start(){
   function go(next,fixedClock=false){
     const before=light.offset
     date=next
+    grown=null
     season()
     clock=shiftedClock(fixedClock?minutes:clock,before,light.offset,fixedClock)
     if(!fixedClock&&light.offset!==before)message(light.offset>before?'Zomertijd · klok één uur vooruit':'Wintertijd · klok één uur terug')
@@ -417,6 +435,13 @@ async function start(){
       clock=Math.min(light.set,Math.max(clock,light.rise)+time*(light.set-light.rise)/28)
       shine()
       if(clock>=light.set){play(null);resume=false}
+      return
+    }
+    if(playing.what==='growth'){
+      grown+=time*.55
+      age=Math.max(1,Math.min(lastYear,Math.ceil(grown)))
+      if(grown>=lastYear){grown=null;play(null)}
+      show()
       return
     }
     playing.part+=time*9
@@ -429,6 +454,7 @@ async function start(){
         play(null)
         return
       }
+      if(next.slice(0,4)!==date.slice(0,4))age=Math.min(lastYear,age+1)
       go(next)
     }
     shine(playing.part)
@@ -439,9 +465,23 @@ async function start(){
     clock=+slider.value
     shine()
   }
+  for(const b of document.querySelectorAll('[data-plant]'))b.onclick=()=>{
+    species=b.dataset.plant
+    const leaves=layer.plant(species)
+    foliage[species]??=wisteriaLeaves(leaves)
+    season()
+    shine(playing?.part)
+  }
+  for(const b of document.querySelectorAll('[data-year]'))b.onclick=()=>{
+    if(playing?.what==='growth')play(null)
+    age=+b.dataset.year
+    grown=null
+    season()
+    shine(playing?.part)
+  }
   function pick(value){
     if(!valid(value))return
-    if(playing?.what==='year')play(null)
+    if(playing&&playing.what!=='day')play(null)
     else if(!playing)resume=false
     go(value)
     shine()
@@ -626,6 +666,7 @@ async function start(){
   await progress.finish()
   renderer.setAnimationLoop(frame)
   window.wandeling={get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},renderer,scene,door,cast,
+    get vine(){return {species,age,size:grown??reach(age,date,species),share}},
     get light(){return {...settings,date,minutes,share,ray:ray.toArray()}}}
   if(!plan.pergola.valid||!plan.shelter.valid)warning='Een constructie past niet binnen je opgeslagen maten en is verborgen.'
   message(warning||(matchMedia('(pointer:coarse)').matches?'Sleep om te kijken · Tik op de grond om erheen te lopen':'Sleep om te kijken · Klik op de grond of gebruik WASD om te lopen'))

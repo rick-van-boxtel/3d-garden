@@ -178,3 +178,59 @@ export function stage(date,species='druif',cover='verwacht',spring='gemiddeld'){
 }
 export const leafFraction=(date,species)=>stage(date,species).leaves
 export const sampleDates=['04-15','05-15','06-21','08-15']
+
+// How a newly planted climber fills the pergola, as an illustration. First the stem
+// climbs the post, then it follows the front beam. The spring after, that wood sends
+// arms over the roof. How long this takes follows from the metres a shoot adds per year.
+// One average course per plant, between the sources.
+// - Grape: 2.7 m once established. Mean shoot length of a season was 2.66 m or more in a
+//   vineyard study of older vines (Borghezan et al. 2012), with peaks of about 4 cm per
+//   day and an end at ripening. Young vines are slower: extension services expect about
+//   1.6 m in the first year, a German supplier 2 to 4 m.
+// - Wisteria: slow while it roots, then 2.5 m. Nurseries give 0.5 to 1.5 m, Ohio State
+//   up to 3 m under optimum conditions once established. The split per year is estimated.
+//   First flowers after 3 to 4 years (RHS) or 5 to 10 (Ohio State), so in year 6 here.
+// start is the height in metres after planting. crop is the share of grapes or flowers.
+export const growth={
+  druif:{start:.2,metres:[1.8,2.3,2.7],crop:[0,0,.12,.6,1],full:5},
+  blauweregen:{start:.8,metres:[.5,1,1.5,2.5],crop:[0,0,0,0,0,.3,1],full:7}
+}
+export const lastYear=7
+// The moment, in years after planting, that a shoot from year `from` is `length` long.
+function moment(species,from,length){
+  const {metres}=growth[species]
+  for(let year=from;;year++){
+    const pace=metres[Math.min(year,metres.length-1)]
+    if(length<=pace)return year+Math.max(0,length)/pace
+    length-=pace
+  }
+}
+export function harvest(reach,species='druif'){
+  const {crop,full}=growth[species]
+  return reach>=full?1:crop[Math.max(0,Math.ceil(reach)-1)]
+}
+// Years of growth completed on a date. Shoots lengthen from May until September, slowly
+// at first and at most about 3.3 cm per day for the grape. Infinity is the mature plant.
+export function reach(year,date,species='druif'){
+  if(year>=growth[species].full)return Infinity
+  const day=(Date.parse(date)-Date.parse(date.slice(0,4)+'-05-01'))/86400000
+  const t=Math.max(0,Math.min(1,day/123))
+  return year-1+t*t*(3-2*t)
+}
+// The moment, in years after planting, that the plant gets to a point [x, z, height].
+export function onset(p,[x,z,y],species='druif'){
+  const h=p.height+.05,front=p.depth-.11,[a,b]=p.posts.map(post=>post[0]),{start}=growth[species]
+  const side=Math.min(Math.abs(x-a),Math.abs(x-b))
+  // Side shoots sprout from the wood of the year before.
+  if(y<h-.12&&side<.6&&z>front-.5){
+    const stem=moment(species,0,y-start)
+    return side>.3?Math.ceil(stem)+.3:stem
+  }
+  const beam=moment(species,0,h+side-start)
+  if(z>front-.12)return y<h-.12||z>front+.1?Math.ceil(beam)+.3:beam
+  return moment(species,Math.ceil(beam),front-z)
+}
+// Thickness of the wood relative to a mature plant.
+export const girth=(reach,species='druif')=>Math.min(1,.3+.7*reach/growth[species].full)
+// Leaves on the wood that is there, relative to a mature plant.
+export const density=(reach,species='druif')=>Math.min(1,.4+.6*reach/growth[species].full)

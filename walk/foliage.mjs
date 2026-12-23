@@ -92,6 +92,22 @@ export function grapeLeaves(root){
   const m=mesh.material=mesh.material.clone()
   m.map=veinMap()
   m.alphaTest=.4
+  return seasons(m)
+}
+
+// The narrow leaflets of the wisteria need no veins. Every compound leaf changes
+// colour as a whole, to a clear yellow.
+export function wisteriaLeaves(mesh){
+  const {index,attributes,userData}=mesh.geometry
+  const offset=new Float32Array(attributes.position.count)
+  for(const {rank,from,to} of userData.items){
+    for(let i=from;i<to;i++)offset[index.array[i]]=.6+.4*((rank*997.13)%1)
+  }
+  mesh.geometry.setAttribute('ripeness',new T.BufferAttribute(offset,1))
+  return seasons(mesh.material=mesh.material.clone())
+}
+
+function seasons(m){
   const fresh={value:0},gold={value:0}
   m.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{fresh,gold})

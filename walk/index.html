@@ -85,7 +85,7 @@
       </div>
       <div class="options">
         <button aria-controls="calendar"><i data-icon="calendar"></i>Datum en afspelen<span id="dateText"></span><i data-icon="later"></i></button>
-        <button aria-controls="canopy"><i data-icon="fall"></i>Druif en lichtinval<span id="coverText"></span><i data-icon="later"></i></button>
+        <button aria-controls="canopy"><i data-icon="fall"></i>Klimplant<span id="coverText"></span><i data-icon="later"></i></button>
       </div>
     </div>
     <div id="calendar" class="page" hidden>
@@ -110,12 +110,29 @@
       <label id="timeMode"><input id="fixedClock" type="checkbox" checked>Zelfde kloktijd bij seizoensknoppen</label>
     </div>
     <div id="canopy" class="page" hidden>
-      <div id="vine" class="choice" role="group" aria-label="Bladgroei van de druif">
-        <button data-cover="jong">Jong</button>
-        <button data-cover="verwacht">Verwacht</button>
-        <button data-cover="vol">Dicht</button>
+      <div id="vine">
+        <div class="choice covers" role="group" aria-label="Klimplant">
+          <button data-plant="druif">Druif</button>
+          <button data-plant="blauweregen">Blauwe regen</button>
+        </div>
+        <h3>Jaar na het planten</h3>
+        <div class="choice years" role="group" aria-label="Jaar na het planten">
+          <button data-year="1">1</button>
+          <button data-year="2">2</button>
+          <button data-year="3">3</button>
+          <button data-year="4">4</button>
+          <button data-year="5">5</button>
+          <button data-year="6">6</button>
+          <button data-year="7">7+</button>
+        </div>
+        <button id="playvine" class="play" type="button"></button>
+        <h3>Bladerdak</h3>
+        <div class="choice covers" role="group" aria-label="Dichtheid van het bladerdak">
+          <button data-cover="verwacht">Verwacht</button>
+          <button data-cover="vol">Dicht</button>
+        </div>
       </div>
-      <p id="growth"></p>
+      <p id="growth" aria-live="polite"></p>
       <div id="estimate">
         <div>Hemellicht via de pui <strong id="daylight"></strong></div>
         <div class="meter" aria-hidden="true"><div></div></div>
@@ -135,18 +152,19 @@
     <p>Sleep om rond te kijken. Tik op de grond om te lopen, gebruik de ronde knop of druk op de pijltjes of WASD.</p>
     <details>
       <summary>De tuin vergelijken</summary>
-      <p><b>Nu</b> toont je huidige tuin. <b>Pergola</b> voegt de pergola met druif en de eettafel toe. Bij <b>Compleet</b> zie je ook de overkapping met loungebank.</p>
+      <p><b>Nu</b> toont je huidige tuin. <b>Pergola</b> voegt de pergola met klimplant en de eettafel toe. Bij <b>Compleet</b> zie je ook de overkapping met loungebank.</p>
       <p>Kies bij <b>Plekken</b> een bestemming of tik op de plattegrond. Kies Woonkamer om terug te keren naar het beginbeeld. De tuindeur opent vanzelf.</p>
     </details>
     <details>
       <summary>Seizoenen, weer en afspelen</summary>
       <p>Open <b>Daglicht</b> en kies een seizoen, tijd en weertype. De gele balk geeft aan wanneer de zon boven de horizon staat.</p>
       <p>Bij <b>Datum en afspelen</b> kun je een datum kiezen, een dag van zonsopkomst tot zonsondergang bekijken of een jaar afspelen. De blauwe streep geeft de zomertijd aan. Bij het schuiven en afspelen gaat de klok een uur mee bij de tijdwissel. Zo blijven de schaduwen vloeiend bewegen.</p>
+      <p>Bij <b>Klimplant</b> wissel je tussen druif en blauwe regen. Kies hoeveel jaar geleden hij is geplant, of laat hem volgroeien. Speel je een jaar af, dan wordt de plant na de jaarwisseling een jaar ouder. De druif begint met ongeveer 1,8 meter per jaar en haalt later 2,7 meter. De blauwe regen begint met ongeveer een halve meter en haalt later 2,5 meter. Dit is een gemiddeld verloop tussen de bronnen. Grond, ras en snoei kunnen flink schelen.</p>
       <p>De vier seizoensknoppen vergelijken standaard dezelfde lokale tijd. Zet <b>Zelfde kloktijd</b> uit om ook hier de klok mee te laten schuiven.</p>
     </details>
     <details>
       <summary>Hoe betrouwbaar is het licht?</summary>
-      <p>Onder <b>Druif en lichtinval</b> zie je een schatting van het hemellicht door de achterpui. De kamer is niet in lux gemeten. In de <a href="daglicht.html">daglichtstudie</a> vind je ook de berekening van de directe zon.</p>
+      <p>Onder <b>Klimplant</b> zie je een schatting van het hemellicht door de achterpui. De kamer is niet in lux gemeten. In de <a href="daglicht.html">daglichtstudie</a> vind je ook de berekening van de directe zon.</p>
       <p>De wandeling gebruikt je opgeslagen maten en het compacte ontwerp met kabels. Ooghoogte is 1,61 m staand en ongeveer 1,20 m zittend. Keuken, binnendeur, meubels, schaduw en materialen zijn benaderingen.</p>
     </details>
     <details>
