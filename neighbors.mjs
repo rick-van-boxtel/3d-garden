@@ -345,7 +345,7 @@ class Building{
       return
     }
     ring(u1,u2,y1,y2,.06,-recess,-.045,'kader')
-    if(kind==='raam')put(u1-.03,u2+.03,y1-.07,y1,-.05,.05,'beton')
+    if(kind==='raam')put(u1-.03,u2+.03,y1-.07,y1+.008,-recess,.05,'beton')
     // Tall windows are divided by transoms.
     if(y2-y1>3)for(const t of [.38,.72])put(u1+.06,u2-.06,y1+(y2-y1)*t-.03,y1+(y2-y1)*t+.03,-recess,-.045,'kader')
     const width=(u2-u1-.06)/n
