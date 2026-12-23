@@ -115,12 +115,12 @@ export function planting({beds,screen,strip,pots}){
   const [beans,tomatoes,cucumbers]=beds,top=rack-soil-.03
   // Place in a rack: `u` along it, `w` out of it, towards the sun. A rack stands across
   // the bed on its south side, or along the back of the bed.
-  const frame=o=>o.across?{length:o.x1-o.x0,at:(u,y,w=0)=>[o.x0+u,y,o.z1-.10+w],by:(u,y,w)=>[u,y,w]}:
-    {length:o.z1-o.z0,at:(u,y,w=0)=>[o.x0+.10+w,y,o.z0+u],by:(u,y,w)=>[w,y,u]}
+  const frame=o=>o.across?{length:o.x1-o.x0,at:(u,y,w=0)=>[o.x0+u,y,o.z1-o.wall-.072+w],by:(u,y,w)=>[u,y,w]}:
+    {length:o.z1-o.z0,at:(u,y,w=0)=>[o.x0+o.wall+.072+w,y,o.z0+u],by:(u,y,w)=>[w,y,u]}
   // Runner beans wind up six canes.
-  const row=frame(beans)
+  const row=frame(beans),edge=beans.wall+.092
   for(let i=0;i<6;i++){
-    const u=.12+(row.length-.24)*i/5,stem=[]
+    const u=edge+(row.length-2*edge)*i/5,stem=[]
     for(let k=0;k<=60;k++){
       const t=k/60,a=t*24+i
       stem.push(row.at(u+.013*Math.sin(a),soil+t*top,.013*Math.cos(a)))
@@ -137,7 +137,7 @@ export function planting({beds,screen,strip,pots}){
   // Tomatoes with one stem, tied to a cane.
   const vines=frame(tomatoes)
   for(let i=0;i<3;i++){
-    const u=.21+i*.39,start=random(0,6),stem=[]
+    const u=vines.length/2+(i-1)*.39*(vines.length-2*tomatoes.wall)/1.144,start=random(0,6),stem=[]
     for(let k=0;k<=24;k++)stem.push(vines.at(u+.010*Math.cos(k*.8),soil+k/24*top*.98,.012+.010*Math.sin(k*.9+i)))
     out.tomaten.stems.push({points:stem,r:.0075,tone:'6d8a4a'})
     for(let k=0;k<27;k++){
@@ -154,9 +154,9 @@ export function planting({beds,screen,strip,pots}){
     }
   }
   // Cucumbers on wire, with large rough leaves.
-  const net=frame(cucumbers),wide=net.length-.16
+  const net=frame(cucumbers),from=cucumbers.wall+.052,wide=net.length-2*from
   for(let i=0;i<3;i++){
-    const u=.08+wide*(.17+.33*i),stem=[],bow=random(-.08,.08)
+    const u=from+wide*(.17+.33*i),stem=[],bow=random(-.08,.08)
     const way=t=>net.at(u+bow*Math.sin(t*5)+.035*Math.sin(t*13+i),soil+t*top,.008)
     for(let k=0;k<=24;k++)stem.push(way(k/24))
     out.komkommers.stems.push({points:stem,r:.005,tone:'74923f'})
@@ -168,7 +168,8 @@ export function planting({beds,screen,strip,pots}){
     }
   }
   // Low crops in what the rack leaves free, the first on the side of the ivy.
-  const free=o=>o.across?[o.x0+.05,o.x1-.05,o.z0+.05,o.z1-.27]:[o.x0+.30,o.x1-.05,o.z0+.05,o.z1-.05]
+  const free=o=>o.across?[o.x0+o.wall+.02,o.x1-o.wall-.02,o.z0+o.wall+.02,o.z1-o.wall-.24]:
+    [o.x0+o.wall+.27,o.x1-o.wall-.02,o.z0+o.wall+.02,o.z1-o.wall-.02]
   const halves=o=>{
     const [a,b,c,d]=free(o),m=(a+b)/2
     return [[a,m-.02,c,d],[m+.02,b,c,d]]
@@ -224,22 +225,20 @@ export function planting({beds,screen,strip,pots}){
     }
   })
   for(const [i,{x:px,z:pz}] of pots.entries())bush('kruiden',[px,.29,pz],20+i,56,.10,['8d9f96','5f9048'][i])
-  // One thornless blackberry in the strip beside the path. Its canes fan out over that
-  // side of the screen and are led around the corner along the side of the beds.
-  const ground=.02,high=1.16,stool=[(strip.x0+strip.x1)/2,ground,(strip.z0+strip.z1)/2]
+  // One thornless blackberry in the middle of the long side of the screen. Its canes fan
+  // out over that side and stay low, or they would take the sun from the strawberries.
+  const ground=.02,high=1.20,wall=screen.z-.045,middle=(strip.x0+strip.x1)/2,stool=[middle,ground,wall-.12]
   const cane=points=>{
     const stem=[]
     for(let k=0;k<points.length-1;k++)for(let n=0;n<6;n++)stem.push(points[k].map((v,q)=>v+(points[k+1][q]-v)*n/6+.006*Math.sin(k*3+n*2+q)))
     out.braam.stems.push({points:[...stem,points.at(-1)],r:.0045,tone:'6b4a3a',woody:true})
   }
-  const wall=screen.x1+.03,near=screen.z-.045
-  for(const [z,y] of [[screen.z+.06,.95],[screen.z+.24,1.12],[stool[2],1.15],[screen.end-.24,1.12],[screen.end-.06,.95]])
-    cane([stool,[(stool[0]+wall)/2,.30,stool[2]+(z-stool[2])*.3],[wall,.62*y,stool[2]+(z-stool[2])*.75],[wall,y,z]])
-  for(const y of [.45,.75,1.05])cane([stool,[wall+.05,y*.7,screen.z+.15],[wall,y-.04,screen.z-.02],[screen.x1-.10,y,near],[screen.x1-.7,y+.05,near],[screen.x0+.35,y+.08,near]])
-  for(const [from,to,face] of [[[screen.x0+.30,screen.z-.035],[screen.x1,screen.z-.035],[0,0,-1]],[[screen.x1+.02,screen.z],[screen.x1+.02,screen.end-.03],[1,0,0]]]){
-    const length=Math.hypot(to[0]-from[0],to[1]-from[1]),spot=(u,h,off=0)=>[from[0]+(to[0]-from[0])*u+face[0]*off,ground+h,from[1]+(to[1]-from[1])*u+face[2]*off]
-    for(let i=0;i<length*(face[0]?430:260);i++){
-      const h=(face[0]?.16:.34)+(high-(face[0]?.12:.32))*random()**.8,u=random(),off=.03+.09*random()
+  for(const s of [-1,1])for(const [y,far] of [[.42,.74],[.72,.78],[1.0,.76],[1.18,.46]])
+    cane([stool,[middle+s*.10,y*.55,wall-.05],[middle+s*.26,y*.92,wall],[middle+s*far*.6,y,wall],[middle+s*far,y-.03,wall]])
+  {
+    const from=[screen.x0+.06,screen.z-.035],length=screen.x1-screen.x0-.10,spot=(u,h,off=0)=>[from[0]+length*u,ground+h,from[1]-off],face=[0,0,-1]
+    for(let i=0;i<length*400;i++){
+      const h=.16+(high-.12)*random()**.8,u=random(),off=.03+.09*random()
       const [ox,,oz]=face,turn=random(-.8,.8)
       hanging('braam',spot(u,h,.012),[ox*off,.0,oz*off],[ox+turn*oz,.35+.6*random(),oz+turn*ox],random(-.7,.7),.034+.018*random(),
         {order:random(0,.95),plant:i,stalk:i%4?null:[[ox*off,0,oz*off],.0010,'4c6634']})

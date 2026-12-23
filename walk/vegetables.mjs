@@ -1,8 +1,9 @@
 import * as T from 'three'
+import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import {bed,compost,head,rack,season,vegetablePlot} from '../vegetable-plan.mjs'
+import {bed,compost,head,rack,season,styles,vegetablePlot} from '../vegetable-plan.mjs'
 import {V,board,kit,seeded} from './cloth.mjs'
-import {look,pictures,planting} from './crops.mjs'
+import {look as leafLook,pictures,planting} from './crops.mjs'
 import {leafMaps} from './leaf-maps.mjs'
 import {broad,foliage,plainer,repeated} from './plants.mjs'
 
@@ -52,42 +53,130 @@ function mound(x0,x1,z0,z1,height,step=.04){
 }
 const bumps=(x,z)=>.5*Math.sin(x*37+z*11)*Math.sin(z*41-x*7)+.3*Math.sin(x*83+1)*Math.sin(z*71)+.2*Math.sin(x*151+z*97)
 
-function timberwork(plot){
+// A block with slightly rounded edges and its picture in metres, so render has no seams.
+function block(x,x1,y,y1,z,z1,r){
+  const g=new RoundedBoxGeometry(x1-x,y1-y,z1-z,2,r),p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv
+  g.translate((x+x1)/2,(y+y1)/2,(z+z1)/2)
+  for(let i=0;i<p.count;i++){
+    const a=Math.abs(n.getX(i)),b=Math.abs(n.getY(i)),c=Math.abs(n.getZ(i)),[u,v]=a>b&&a>c?[p.getZ(i),p.getY(i)]:b>c?[p.getX(i),p.getZ(i)]:[p.getX(i),p.getY(i)]
+    uv.setXY(i,u/1.15,v/1.15)
+  }
+  return g
+}
+// What lies on the paths, seen from above: chips of bark or broken stone. One picture for
+// the colour and one for the relief, which repeat every 80 cm.
+function loose(kind){
+  const n=1024,pictures=[0,1].map(()=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=n
+    return canvas.getContext('2d',{willReadFrequently:true})
+  }),[colour,height]=pictures,random=seeded(kind==='schors'?71:72),bark=kind==='schors'
+  colour.fillStyle=bark?'#2c1d13':'#8d8371'
+  height.fillStyle='#000'
+  for(const c of pictures)c.fillRect(0,0,n,n)
+  const tones=bark?['#5a3b26','#6d4a30','#7d583b','#4a3020','#8c6a49','#5f4531']:['#d9cdb4','#cbbd9f','#e6dcc6','#bfb399','#d2c3a8','#efe7d6','#b3a88f']
+  const total=bark?5200:15000
+  for(let i=0;i<total;i++){
+    const long=bark?random(16,58):random(7,15),wide=bark?random(6,17):long*random(.62,.95),x=random(0,n),y=random(0,n),a=random(0,6.3),level=Math.round(40+205*i/total)
+    const corners=bark?7:6,shape=Array.from({length:corners},(_,k)=>[Math.cos(k*2*Math.PI/corners)*long/2*random(.8,1.1),Math.sin(k*2*Math.PI/corners)*wide/2*random(.75,1.1)])
+    const tone=tones[Math.floor(random(0,tones.length-.001))],slope=random(-26,26)
+    for(const dx of [-n,0,n])for(const dy of [-n,0,n]){
+      if(x+dx<-40||x+dx>n+40||y+dy<-40||y+dy>n+40)continue
+      for(const c of pictures){
+        c.setTransform(Math.cos(a),Math.sin(a),-Math.sin(a),Math.cos(a),x+dx,y+dy)
+        c.beginPath()
+        for(const [u,v] of shape)c.lineTo(u,v)
+        c.closePath()
+      }
+      colour.fillStyle=tone
+      colour.fill()
+      colour.lineWidth=1.2
+      colour.strokeStyle=bark?'#1c110a80':'#6b604c66'
+      colour.stroke()
+      const g=height.createLinearGradient(-long/2,0,long/2,0)
+      for(const [t,l] of [[0,level-slope],[1,level+slope]]){
+        const q=Math.max(0,Math.min(255,Math.round(l)))
+        g.addColorStop(t,`rgb(${q},${q},${q})`)
+      }
+      height.fillStyle=g
+      height.fill()
+    }
+  }
+  const h=height.getImageData(0,0,n,n).data,normal=new Uint8Array(n*n*4),at=(x,y)=>h[4*(((y+n)%n)*n+(x+n)%n)]
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const dx=(at(x-1,y)-at(x+1,y))/70,dy=(at(x,y-1)-at(x,y+1))/70,l=127.5/Math.hypot(dx,dy,1),o=4*(y*n+x)
+    normal[o]=127.5+dx*l;normal[o+1]=127.5+dy*l;normal[o+2]=127.5+l;normal[o+3]=255
+  }
+  const texture=data=>{
+    const t=new T.DataTexture(data,n,n)
+    t.wrapS=t.wrapT=T.RepeatWrapping
+    t.magFilter=T.LinearFilter
+    t.minFilter=T.LinearMipmapLinearFilter
+    t.generateMipmaps=true
+    t.anisotropy=8
+    t.needsUpdate=true
+    return t
+  }
+  const map=texture(new Uint8Array(colour.getImageData(0,0,n,n).data.buffer))
+  map.colorSpace=T.SRGBColorSpace
+  return {map,normalMap:texture(normal)}
+}
+
+function timberwork(plot,style,bare){
   const {add,rod,finish}=kit(),random=seeded(907)
   for(let i=0;i<4;i++)random()
-  function plank(x,x1,y,y1,z,z1){
+  function plank(x,x1,y,y1,z,z1,paint){
     const [sides,ends]=board(x1-x,y1-y,z1-z,{ease:.0025,offset:[random(),random()]}),at=[(x+x1)/2,(y+y1)/2,(z+z1)/2]
-    add('Plank'+Math.floor(random(0,2.999)),sides.translate(...at))
-    add('Kops',ends.translate(...at))
+    const tint=Math.floor(random(0,2.999))
+    add(paint??'Plank'+tint,sides.translate(...at))
+    add(paint??'Kops',ends.translate(...at))
   }
   const post=(x,z,w,y,y1)=>plank(x-w/2,x+w/2,y,y1,z-w/2,z+w/2)
   const screw=(x,y,z,nx,nz)=>add('Schroef',new T.CircleGeometry(.0042,8)
     .applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0,0,1),V(nx,0,nz))).translate(x+nx*.0008,y,z+nz*.0008))
-  const thick=.028,low=.01
+  const low=.01,paint=style.bed==='Plank'?undefined:style.bed
   for(const o of plot.beds){
-    const h=(bed.height-low)/2
-    for(let k=0;k<2;k++){
-      const y=low+k*h,y1=y+h-.002
+    const thick=o.wall
+    if(style.bed==='Stuc'){
+      // Rendered masonry with a stone cap that sheds the rain.
+      const top=bed.height+.05,cap=.035,out=.012
+      const wall=(x,x1,z,z1)=>add('Stuc',block(x,x1,low,top,z,z1,.002))
+      const slab=(x,x1,z,z1)=>add('Deksteen',block(x,x1,top,top+cap,z,z1,.006))
       for(const [x,s] of [[o.x0,1],[o.x1,-1]]){
-        plank(Math.min(x,x+s*thick),Math.max(x,x+s*thick),y,y1,o.z0,o.z1)
-        for(const z of [o.z0+.045,o.z1-.045])for(const f of [.25,.75])screw(x,y+h*f,z,-s,0)
+        const a=Math.min(x,x+s*thick),b=Math.max(x,x+s*thick),half=(o.z0+o.z1)/2
+        wall(a,b,o.z0,o.z1)
+        for(const [z,z1] of [[o.z0-out,half-.002],[half+.002,o.z1+out]])slab(a-out,b+out,z,z1)
       }
-      for(const [z,s] of [[o.z0,1],[o.z1,-1]])plank(o.x0+thick,o.x1-thick,y,y1,Math.min(z,z+s*thick),Math.max(z,z+s*thick))
+      for(const [z,s] of [[o.z0,1],[o.z1,-1]]){
+        const a=Math.min(z,z+s*thick),b=Math.max(z,z+s*thick),half=(o.x0+o.x1)/2
+        wall(o.x0+thick,o.x1-thick,a,b)
+        for(const [x,x1] of [[o.x0+thick+out+.004,half-.002],[half+.002,o.x1-thick-out-.004]])slab(x,x1,a-out,b+out)
+      }
+    }else{
+      const h=(bed.height-low)/2
+      for(let k=0;k<2;k++){
+        const y=low+k*h,y1=y+h-.002
+        for(const [x,s] of [[o.x0,1],[o.x1,-1]]){
+          plank(Math.min(x,x+s*thick),Math.max(x,x+s*thick),y,y1,o.z0,o.z1,paint)
+          for(const z of [o.z0+.045,o.z1-.045])for(const f of [.25,.75])screw(x,y+h*f,z,-s,0)
+        }
+        for(const [z,s] of [[o.z0,1],[o.z1,-1]])plank(o.x0+thick,o.x1-thick,y,y1,Math.min(z,z+s*thick),Math.max(z,z+s*thick),paint)
+      }
+      for(const x of [o.x0+thick+.022,o.x1-thick-.022])for(const z of [o.z0+thick+.022,o.z1-thick-.022])plank(x-.022,x+.022,low,bed.height-.02,z-.022,z+.022,paint)
     }
-    for(const x of [o.x0+thick+.022,o.x1-thick-.022])for(const z of [o.z0+thick+.022,o.z1-thick-.022])post(x,z,.044,low,bed.height-.02)
     add('Grond',mound(o.x0+thick,o.x1-thick,o.z0+thick,o.z1-thick,(x,z)=>bed.height-.030+.010*bumps(x,z)))
     // The rack stands inside the bed: across its south side, or along the side of the ivy.
-    const length=o.across?o.x1-o.x0:o.z1-o.z0,at=(u,y)=>o.across?V(o.x0+u,y,o.z1-.10):V(o.x0+.10,y,o.z0+u)
-    for(const u of [.06,length-.06])post(at(u).x,at(u).z,.045,.05,rack)
-    const a=at(.02),b=at(length-.02),w=.0225
+    const length=o.across?o.x1-o.x0:o.z1-o.z0,at=(u,y)=>o.across?V(o.x0+u,y,o.z1-thick-.072):V(o.x0+thick+.072,y,o.z0+u),foot=thick+.032
+    for(const u of [foot,length-foot])post(at(u).x,at(u).z,.045,.05,rack)
+    const a=at(foot-.04),b=at(length-foot+.04),w=.0225
     plank(a.x-(o.across?0:w),b.x+(o.across?0:w),rack,rack+.035,a.z-(o.across?w:0),b.z+(o.across?w:0))
     if(o.kind==='komkommers'){
-      for(let y=.38;y<rack-.05;y+=.15)rod('Draad',at(.08,y),at(length-.08,y),.0012,4)
-      for(let u=.16;u<length-.09;u+=.15)rod('Draad',at(u,.34),at(u,rack),.0012,4)
+      for(let y=.38;y<rack-.05;y+=.15)rod('Draad',at(foot+.02,y),at(length-foot-.02,y),.0012,4)
+      for(let u=foot+.10;u<length-foot-.03;u+=.15)rod('Draad',at(u,.34),at(u,rack),.0012,4)
     }else{
       const canes=o.kind==='bonen'?6:3
       for(let i=0;i<canes;i++){
-        const u=canes===6?.12+(length-.24)*i/5:.21+.39*i
+        const u=canes===6?foot+.06+(length-2*foot-.12)*i/5:length/2+(i-1)*.39*(length-2*thick)/1.144
         rod('Bamboe',at(u,.2),at(u,rack-.002),.0058,8,.0045)
         for(let y=.42+.05*(i%3);y<rack-.1;y+=.29)rod('Bamboe',at(u,y),at(u,y+.008),.0074,8)
       }
@@ -127,6 +216,15 @@ function timberwork(plot){
   for(let y=.08;y<compost.screen-.02;y+=.078){
     plank(s.x0,s.x1,y,y+.045,s.z-w/2-.016,s.z-w/2)
     plank(s.x1,s.x1+.016,y,y+.045,s.z-w/2,s.end)
+    if(!bare)plank(s.x1,s.x1+.016,y,y+.045,plot.hide.z0,plot.hide.z1)
+  }
+  if(!bare)for(const z of [plot.hide.z0+w/2,plot.hide.z1-w/2])post(s.x1-w/2,z,w,.01,compost.screen+.02)
+  // The paths. Along the ivy the layer thins out into the soil.
+  const g=plot.ground,path=(x,z)=>.046+.005*bumps(x*.5,z*.5)-.05*Math.max(0,1-(x-g.x0)/.10)
+  for(const [x1,z,z1] of [[g.terrace,g.z0,g.turn],[g.x1,g.turn,plot.strip.z0],[g.x1,plot.strip.z1,g.z1]]){
+    const m=mound(g.x0,x1,z,z1,path,.05),uv=m.attributes.uv,p=m.attributes.position
+    for(let i=0;i<uv.count;i++)uv.setXY(i,p.getX(i)/.8,p.getZ(i)/.8)
+    add('Pad',m)
   }
   for(const {x,z,r} of plot.pots){
     add('Terracotta',loft([[.02,1.28*r,1.28*r],[.24,1.86*r,1.86*r],[.24,2*r,2*r],[.295,2*r,2*r],[.300,1.96*r,1.96*r],[.298,1.82*r,1.82*r],[.26,1.78*r,1.78*r]],{square:1,closed:false}).translate(x,0,z))
@@ -215,8 +313,8 @@ const produce={
 }
 const blooms={aardbeien:'fbfaf2',braam:'f6ecf0'}
 
-export function vegetables(L,root,textures,cloth){
-  const plot=vegetablePlot(L),group=new T.Group(),solids=[]
+export function vegetables(L,root,textures,cloth,look='hout',bare=false){
+  const style=styles[look],plot=vegetablePlot(L,look),group=new T.Group(),solids=[]
   if(!plot.valid)return {plot,group,solids,show(){},near(){}}
   const {douglas,nerf,mat,korrel}=textures
   let earth=null
@@ -236,11 +334,13 @@ export function vegetables(L,root,textures,cloth){
     m.normalScale.set(.6,-.6)
     return m
   })
-  const materials={Plank0:wood[0],Plank1:wood[1],Plank2:wood[2],Kops:plain(0xcdb79a,.9,{map:cloth.kops}),Schroef:plain(0xaeb2b0,.4,{metalness:.7}),
+  const path=loose(style.path)
+  const materials={Pad:plain(0xffffff,.95,{...path,normalScale:new T.Vector2(.9,.9)}),Wit:plain(0xe6e2d7,.7,{normalMap:nerf,roughnessMap:mat,normalScale:new T.Vector2(.35,-.35)}),
+    Stuc:plain(0xebe5d8,.95,{normalMap:korrel,normalScale:new T.Vector2(.5,-.5)}),Deksteen:plain(0xcfc0a4,.8,{normalMap:korrel,roughnessMap:mat,normalScale:new T.Vector2(.25,-.25)}),Plank0:wood[0],Plank1:wood[1],Plank2:wood[2],Kops:plain(0xcdb79a,.9,{map:cloth.kops}),Schroef:plain(0xaeb2b0,.4,{metalness:.7}),
     Grond:ground([.50,.46,.43]),Vers:ground([.72,.62,.44]),Rijp:ground([.36,.32,.29]),Bamboe:plain(0xb9a064,.6),Draad:plain(0x3c4a3f,.6),
     Groenblad:plain(0x5f7f33,.8,two),Oudblad:plain(0x6d4a28,.95,two),Stro:plain(0xb79d5e,.9,two),Schil:plain(0xa8642c,.7,two),
     Terracotta:plain(0xb0633f,.88,{...two,roughnessMap:mat}),Groenbak:plain(0x234a2c,.55),Bak:plain(0x26292b,.55),Blauwbak:plain(0x1f4d86,.55),Band:plain(0x17191a,.9),Naaf:plain(0x3a3d3f,.6)}
-  for(const {material,geometry} of timberwork(plot)){
+  for(const {material,geometry} of timberwork(plot,style,bare)){
     const mesh=new T.Mesh(geometry,materials[material])
     // Marked like the shelter, so the soft light of the full design counts it.
     mesh.userData={design:'shelter',furniture:true}
@@ -253,7 +353,7 @@ export function vegetables(L,root,textures,cloth){
   const plants=planting(plot),random=seeded(64),paint={},parts=[],spot=new T.Vector3()
   for(const [crop,{leaves,fruit,flowers,stems}] of Object.entries(plants)){
     if(!leaves.length)continue
-    const {picture,variant,tone}=look(crop),shape=pictures[picture]
+    const {picture,variant,tone}=leafLook(crop),shape=pictures[picture]
     paint[picture]??=foliage({maps:leafMaps(shape),roughness:.6,name:'Gewas',calm:.6,glow:.8})
     const flat={krop:.5,breed:.2}[picture]??.14
     const wave=crop==='sla'?(u,v)=>.10*Math.sin(u*9+1)*Math.abs(v)+.06*Math.sin(v*11+u*3)*u:()=>0

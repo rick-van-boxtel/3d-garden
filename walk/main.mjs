@@ -111,7 +111,7 @@ async function start(){
   const layer=designLayer(root,redraw,craft(textures,cloth)),plan=design(L,0,true,true)
   const sets=placement(L,plan)
   layer.rebuild(plan,'druif',{...sets,styles:{pergola:'zwart',shelter:'zwart'}})
-  const temporary=temporaryShade(plan),plot=vegetables(L,root,textures,cloth)
+  const temporary=temporaryShade(plan),plot=vegetables(L,root,textures,cloth,settings.garden,settings.bare)
   await progress.step('street')
   const context=surroundings(base),houses=neighborhood(base)
   context.moveFence(L.D)

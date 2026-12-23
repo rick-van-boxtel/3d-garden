@@ -1,5 +1,7 @@
-// The vegetable garden on the strip along the ivy: three beds with a path all around, two
-// compost bins opposite the wheelie bins and a screen with a planting strip beside them.
+// The vegetable garden on the strip along the ivy: three beds, two compost bins opposite
+// the wheelie bins and a screen that hides both from the path. The blackberry grows
+// between the last bed and the long side of the screen, so there is no path there. That
+// bed is within reach from its three other sides.
 // The racks of the first two beds stand across the strip, on the south side of the bed.
 // The climbers then keep the hot afternoon sun off the lettuce, which a rack along the
 // path or along the ivy hardly does. The strawberries want sun, so there the rack stays
@@ -7,35 +9,47 @@
 // the garden frame, x along the facade and z towards the rear. The strip itself has not
 // been measured yet, so everything follows from layout.json.
 export const bed={width:1.2,height:.29,gap:.60,start:1.15,longest:1.20}
-export const compost={size:.75,height:.90,screen:1.20,strip:.30}
+export const compost={size:.75,height:.90,screen:1.20,strip:.45,aisle:.90}
+// Looks to choose from: the material of the beds with the thickness of their sides, and
+// what lies on the paths.
+export const styles={
+  hout:{bed:'Plank',wall:.028,path:'schors'},
+  wit:{bed:'Wit',wall:.028,path:'split'},
+  stuc:{bed:'Stuc',wall:.12,path:'split'}
+}
 export const rack=1.90
 
-export function vegetablePlot(L){
-  // Front edge of the paving beside the gate, where the wheelie bins stand.
-  const paving=L.D-1.35
+export function vegetablePlot(L,style='hout'){
+  const {wall}=styles[style]
+  // Three wheelie bins against the rear fence. In front of them is room to turn one.
+  const containers=[0,1,2].map(i=>({x:L.px-.415-i*.58,z:L.D-.35,width:.55,depth:.62}))
+  const front=containers[0].z-containers[0].depth/2,end=front-compost.aisle
   const x1=L.tx-.035,x0=x1-bed.width,aisle=x0-L.left
-  const compostRight=L.px-.135-compost.strip
+  const compostRight=L.px-.135
   const bins=[0,1].map(i=>{
     const right=compostRight-i*(compost.size+.04)
-    return {x0:right-compost.size,x1:right,z0:paving-.07-compost.size,z1:paving-.07}
+    return {x0:right-compost.size,x1:right,z0:end-.02-compost.size,z1:end-.02}
   })
-  const screen={x0:bins[1].x0-.06,x1:L.px-.055-compost.strip,z:bins[0].z0-.11,end:paving-.05}
-  // Soil between the screen and the path, where the blackberry has its roots.
-  const strip={x0:screen.x1,x1:L.px-.055,z0:screen.z,z1:screen.end}
+  const screen={x0:bins[1].x0-.06,x1:L.px-.055,z:bins[0].z0-.11,end}
+  // The same screen goes on beside the wheelie bins, up to the rear fence.
+  const hide={x:screen.x1,z0:front-.03,z1:L.D-.12}
+  // Soil along the long side of the screen, where the blackberry has its roots.
+  const strip={x0:screen.x0,x1:screen.x1,z0:screen.z-compost.strip,z1:screen.z}
   const beds=[]
   let z=bed.start
-  const length=Math.min(bed.longest,(screen.z-z)/3-bed.gap)
+  const length=Math.min(bed.longest,(strip.z0-.02-z-2*bed.gap)/3)
   for(const kind of ['bonen','tomaten','komkommers']){
-    beds.push({kind,across:kind!=='komkommers',x0,x1,z0:z,z1:z+length})
+    beds.push({kind,across:kind!=='komkommers',wall,x0,x1,z0:z,z1:z+length})
     z+=length+bed.gap
   }
   const pots=[.45,.87].map(x=>({x:x+L.left+.23,z:.30,r:.17}))
-  const containers=[0,1,2].map(i=>({x:L.px-(i+.5)*L.tile,z:L.D-.35,width:.55,depth:.62}))
   // Room for the narrow path behind the beds and for the last bed.
   const valid=aisle>=.7&&length>=.8&&bins[1].x0>L.left+.35
-  return {beds,bins,screen,strip,pots,containers,aisle,valid,
+  // Area of the paths, beside the terrace up to `turn` and beside the brick path after it.
+  const ground={x0:L.left+.32,x1:L.px-.015,terrace:L.tx-.01,z0:.02,turn:L.tz1,z1:L.D-1.35}
+  return {beds,ground,bins,screen,hide,strip,pots,containers,aisle,valid,
     // Obstacles for walking, as [x, x, z, z].
-    boxes:valid?[...beds.map(b=>[b.x0,b.x1,b.z0,b.z1]),[screen.x0,strip.x1,screen.z,paving],
+    boxes:valid?[...beds.map(b=>[b.x0,b.x1,b.z0,b.z1]),[strip.x0,strip.x1,strip.z0,screen.end],[hide.x-.06,hide.x+.02,hide.z0,hide.z1],
       ...pots.map(({x,z,r})=>[x-r,x+r,z-r,z+r]),
       ...containers.map(({x,z,width:w,depth:d})=>[x-w/2,x+w/2,z-d/2,z+d/2])]:[]}
 }
