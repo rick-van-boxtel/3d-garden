@@ -64,7 +64,8 @@ function flat(geometry,matrix){
   return max.y<.09&&max.y-min.y<.09
 }
 
-export function shadows(renderer,sun,{fixed,moving,layer}){
+// pass(share) is awaited between meshes, so a loading screen can keep moving.
+export async function shadows(renderer,sun,{fixed,moving,layer},pass=()=>{}){
   const scene=new T.Scene(),light=new T.DirectionalLight()
   light.castShadow=true
   light.shadow=sun.shadow
@@ -73,16 +74,23 @@ export function shadows(renderer,sun,{fixed,moving,layer}){
   const camera=new T.PerspectiveCamera(1,1,.01,.02),target=new T.WebGLRenderTarget(1,1)
   camera.position.y=-500
   camera.lookAt(0,-900,0)
-  const batches=new Map()
+  const batches=new Map(),jobs=[]
   for(const root of fixed){
     root.updateMatrixWorld(true)
     root.traverse(o=>{
       if(!o.isMesh||!o.castShadow||relief.test(o.name)||flat(o.geometry,o.matrixWorld))return
       for(let up=o;up;up=up.parent)if(moving.includes(up))return
-      const {side}=o.material
-      if(!batches.has(side))batches.set(side,[])
-      batches.get(side).push(simplify(o.geometry,o.matrixWorld,root.userData.shadowGrid||0))
+      jobs.push([o,root.userData.shadowGrid||0])
     })
+  }
+  const size=([o])=>o.geometry.attributes.position.count,all=jobs.reduce((n,job)=>n+size(job),0)
+  let ready=0
+  for(const job of jobs){
+    const [o,grid]=job,{side}=o.material
+    if(!batches.has(side))batches.set(side,[])
+    batches.get(side).push(simplify(o.geometry,o.matrixWorld,grid))
+    ready+=size(job)
+    await pass(ready/all)
   }
   for(const [side,parts] of batches)scene.add(toMesh(parts,side))
   // Parts that turn or disappear follow their original.

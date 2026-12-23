@@ -7,6 +7,14 @@
   <title>Wandelen · Tuin 33</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="wandelen.css">
+  <link rel="preload" href="wandelen.js" as="script" fetchpriority="high">
+  <link rel="preload" href="wandelen.bin.gz" as="fetch" fetchpriority="low" crossorigin>
+  <link rel="preload" href="maps/douglas.webp" as="image" fetchpriority="low" crossorigin>
+  <link rel="preload" href="maps/nerf.webp" as="image" fetchpriority="low" crossorigin>
+  <link rel="preload" href="maps/korrel.webp" as="image" fetchpriority="low" crossorigin>
+  <link rel="preload" href="maps/mat.webp" as="image" fetchpriority="low" crossorigin>
+  <link rel="preload" href="maps/lucht.webp" as="image" fetchpriority="low" crossorigin>
+  <link rel="preload" href="meubelhout.jpg" as="image" fetchpriority="low" crossorigin>
 </head>
 <body>
   <canvas tabindex="0" aria-label="Rondlopen in huis en tuin. Sleep om te kijken, tik op de grond om erheen te lopen of gebruik de pijltjestoetsen."></canvas>
@@ -68,7 +76,11 @@
     <p id="daylight"></p>
   </section>
   <div id="hint" role="status" hidden></div>
-  <div id="load" role="status"><div><b>Huis en tuin worden geladen…</b><progress></progress></div></div>
+  <div id="load"><div>
+    <b>Huis en tuin worden geladen</b><output>0%</output>
+    <div class="bar" role="progressbar" aria-label="Laden" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+    <span>Model ophalen</span>
+  </div></div>
   <dialog aria-labelledby="title">
     <form method="dialog"><button aria-label="Sluiten"><i data-icon="close"></i></button></form>
     <h1 id="title">Wandel door huis en tuin</h1>

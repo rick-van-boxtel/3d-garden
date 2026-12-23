@@ -1,6 +1,7 @@
 import {interiorPage} from './model/interior/page.mjs'
 import {roomPage} from './model/light/room-page.mjs'
 import {lightPage} from './model/light/page.mjs'
+import {pack} from './walk/pack.mjs'
 import { build } from 'esbuild'
 import { gzipSync } from 'node:zlib'
 import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
@@ -19,9 +20,16 @@ await writeFile('dist/garden.glb.gz',gzipSync(glb,{level:6}))
 await writeFile('dist/licht.html',await lightPage())
 await writeFile('dist/woonkamer.html',await roomPage())
 await writeFile('dist/daglicht.html',await interiorPage())
-// Separate entry so the planner does not load the walk or its material maps.
-await build({entryPoints:['walk/main.mjs'],bundle:true,minify:true,outfile:'dist/wandelen.js'})
 await copyFile('walk/index.html','dist/wandelen.html')
 await copyFile('walk/style.css','dist/wandelen.css')
 await mkdir('dist/maps',{recursive:true})
-for(const file of await readdir('walk/maps'))await copyFile('walk/maps/'+file,'dist/maps/'+file)
+const maps=(await readdir('walk/maps')).filter(name=>name.endsWith('.webp'))
+await Promise.all(maps.map(name=>copyFile('walk/maps/'+name,'dist/maps/'+name)))
+// The walk loads a compact copy of the model. See walk/pack.mjs.
+const compact=pack(glb)
+await writeFile('dist/wandelen.bin',compact)
+const zipped=gzipSync(compact,{level:9})
+await writeFile('dist/wandelen.bin.gz',zipped)
+// Separate entry so the planner does not load the walk or its material maps.
+await build({entryPoints:['walk/main.mjs'],bundle:true,minify:true,outfile:'dist/wandelen.js',
+  define:{MODEL_SIZES:JSON.stringify({raw:compact.length,zipped:zipped.length})}})

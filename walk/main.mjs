@@ -19,6 +19,9 @@ import {drawPlan} from './plan.mjs'
 import {joystick} from './joystick.mjs'
 import {grass,contact,surfaces,skyDome} from './materials.mjs'
 import {headset} from './xr.mjs'
+import {unpack} from './pack.mjs'
+import {expected,loading,paint} from './loading.mjs'
+import {compile,settled,upload} from './warm.mjs'
 
 const $=selector=>document.querySelector(selector)
 const icons={map:Plan,back:ArrowLeft,
@@ -35,16 +38,29 @@ function message(text){
 }
 function failure(){
   $('#load').hidden=false
-  $('#load div').innerHTML='<b>De wandeling kon niet starten</b><span>Controleer je verbinding en of je browser WebGL 2 ondersteunt.</span><a href="./#inrichting">Bekijk de vaste beelden</a>'
+  $('#load>div').innerHTML='<b>De wandeling kon niet starten</b><span>Controleer je verbinding en of je browser WebGL 2 ondersteunt.</span><a href="./#inrichting">Bekijk de vaste beelden</a>'
 }
+const progress=loading($('#load'))
 async function load(){
-  const url=typeof DecompressionStream==='function'?'garden.glb.gz':'garden.glb'
-  const response=await fetch(url)
+  const zipped=typeof DecompressionStream==='function'
+  const response=await fetch(zipped?'wandelen.bin.gz':'wandelen.bin')
   if(!response.ok)throw Error('Tuinmodel '+response.status)
-  const data=await response.arrayBuffer()
-  if(new DataView(data).getUint16(0)===0x1f8b)
-    return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  return data
+  const parts=[],reader=response.body.getReader()
+  let size=0,total=0
+  for(;;){
+    const {done,value}=await reader.read()
+    if(done)break
+    // build.mjs fills in both sizes. The server does not always send them.
+    total||=expected(value,MODEL_SIZES)
+    parts.push(value)
+    size+=value.length
+    progress.part(size/total)
+  }
+  await progress.step('model')
+  let file=new Blob(parts)
+  if(new DataView(await file.slice(0,2).arrayBuffer()).getUint16(0)===0x1f8b)
+    file=new Response(file.stream().pipeThrough(new DecompressionStream('gzip')))
+  return unpack(await file.arrayBuffer())
 }
 
 async function start(){
@@ -68,12 +84,15 @@ async function start(){
   }catch{warning='Opgeslagen maten onbruikbaar. Je ziet de basismaten.'}
   const model=await load()
   const {scene:root}=await new GLTFLoader().parseAsync(fitModel(model,base,L),'')
+  await progress.step('house')
   const {door,panes}=openHouse(root,L)
   const {lucht,reflect,textures}=await surfaces(root,panes)
   const room=interior(L,textures)
+  await progress.step('garden')
   const layer=designLayer(root,redraw),plan=design(L,0,true,true)
   const sets=placement(L,plan)
   layer.rebuild(plan,'druif',{...sets,styles:{pergola:'zwart',shelter:'zwart'}})
+  await progress.step('street')
   const context=surroundings(base),houses=neighborhood(base)
   context.moveFence(L.D)
   houses.attach(root)
@@ -104,13 +123,16 @@ async function start(){
   renderer.shadowMap.enabled=true
   renderer.shadowMap.autoUpdate=false
   renderer.shadowMap.type=T.PCFSoftShadowMap
+  await progress.step('light')
   room.group.userData.shadowGrid=.02
-  const cast=shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door],layer:layer.root})
+  const cast=await shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door],layer:layer.root},progress.pass)
   let shade=true
   const routes=[0,1,2].map(n=>route(L,plan,sets,{pergola:n>0,shelter:n>1}))
   const path=()=>routes[phase]
-  const best=1.55
-  let sharp=best,slow=16,restore=0
+  // At rest the picture uses every pixel of the screen. While moving, the resolution
+  // drops to a pace that the phone can keep up with.
+  const best=Math.min(3,devicePixelRatio),top=Math.min(2,best)
+  let pace=top,sharp=top,slow=16,restore=0
   let pose=path().pose('uitzicht'),spot='uitzicht',refresh,walk=null,height=pose.sit??eye
   const plan2d=drawPlan($('#map'),L)
   function move(){
@@ -498,14 +520,24 @@ async function start(){
       redraw()
     }
     // A slower phone gets a coarser picture while moving and a sharp one at rest.
-    const busy=!!(playing||walk||keys.size||stick().some(Boolean)||drag)
-    if(busy&&!immersive&&dirty&&passed<400){
-      slow=slow*.9+.1*passed
-      const lowest=playing?.8:1
-      if(slow>(playing?22:30)&&sharp>lowest){sharp=Math.max(lowest,sharp-.25);slow=16;resize()}
-    }else if(!busy&&sharp<best&&!immersive&&!dirty){
+    const busy=!!(playing||walk||keys.size||stick().some(Boolean)||drag&&drag.far>=8)
+    if(immersive)restore=0
+    else if(busy){
+      const lowest=Math.min(top,playing?.8:1)
+      if(dirty&&passed<400){
+        slow=slow*.9+.1*passed
+        if(slow>(playing||pace>1.5?22:30)&&pace>lowest){pace=Math.max(lowest,pace-.25);slow=16}
+      }
+      const wanted=Math.max(pace,lowest)
+      if(sharp!==wanted){sharp=wanted;resize()}
+    }else if(sharp<best&&!dirty){
       if(!restore)restore=t
-      if(t-restore>350){sharp=best;restore=0;resize()}
+      if(t-restore>350){
+        // Try a little more again next time.
+        pace=Math.min(top,pace+.25)
+        sharp=best;restore=0
+        resize()
+      }
     }
     if(busy)restore=0
     if(!dirty&&!immersive)return
@@ -518,9 +550,20 @@ async function start(){
   // Every viewpoint is within the plot. Use a world-space eye for the surrounding streets.
   houses.look(rig)
   show()
+  await progress.step('colour')
+  await compile(renderer,scene,camera,progress.part)
+  await progress.step('picture')
+  cast.draw()
+  shade=false
+  await upload(renderer,scene,camera,done=>progress.part(done*.85))
+  clearTimeout(refresh)
+  mirror()
+  progress.part(.95)
+  await paint()
   frame(0)
+  await settled(renderer.getContext())
+  await progress.finish()
   renderer.setAnimationLoop(frame)
-  $('#load').hidden=true
   window.wandeling={get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},renderer,scene,door,cast,
     get light(){return {date,minutes,ray:ray.toArray()}}}
   if(!plan.pergola.valid||!plan.shelter.valid)warning='Een constructie past niet binnen je opgeslagen maten en is verborgen.'
