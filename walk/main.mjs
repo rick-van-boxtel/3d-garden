@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
-import {createElement,Map as Plan,Sun,Play,Pause,ArrowLeft,ChevronLeft,ChevronRight,Glasses,CircleHelp,X} from 'lucide'
+import {createElement,Map as Plan,Sun,CloudSun,Cloud,Sprout,Leaf,Snowflake,CalendarDays,Play,Pause,ArrowLeft,ChevronLeft,ChevronRight,Glasses,CircleHelp,X} from 'lucide'
 import base from '../layout.json'
 import {fitModel,layout,transforms} from '../measurements.mjs'
 import {design} from '../design.mjs'
@@ -12,9 +12,13 @@ import {neighborhood} from '../neighbors.mjs'
 import {surroundings} from '../sun-shadows.mjs'
 import {route,eye} from './navigation.mjs'
 import {interior,openHouse,openUpper} from './house.mjs'
+import {skies,conditions} from './conditions.mjs'
+import {fenceDetail} from './fence.mjs'
+import {grapeLeaves,gardenColors} from './foliage.mjs'
 import {skylight,front} from './house-plan.mjs'
 import {shadows} from './shadows.mjs'
-import {dateOf,dayOf,daysIn,first,last,long,shift,short,summer,valid} from './calendar.mjs'
+import {dateOf,dayOf,daysIn,first,last,long,shift,shiftedClock,short,summer,valid} from './calendar.mjs'
+import {panels} from './panels.mjs'
 import {drawPlan} from './plan.mjs'
 import {joystick} from './joystick.mjs'
 import {grass,contact,surfaces,skyDome} from './materials.mjs'
@@ -24,8 +28,8 @@ import {expected,loading,paint} from './loading.mjs'
 import {compile,settled,upload} from './warm.mjs'
 
 const $=selector=>document.querySelector(selector)
-const icons={map:Plan,back:ArrowLeft,
-  sun:Sun,earlier:ChevronLeft,later:ChevronRight,vr:Glasses,help:CircleHelp,close:X}
+const icons={map:Plan,back:ArrowLeft,spring:Sprout,fall:Leaf,winter:Snowflake,calendar:CalendarDays,pause:Pause,
+  sun:Sun,haze:CloudSun,cloud:Cloud,earlier:ChevronLeft,later:ChevronRight,vr:Glasses,help:CircleHelp,close:X}
 for(const i of document.querySelectorAll('i[data-icon]')){
   i.replaceWith(createElement(icons[i.dataset.icon],{width:21,height:21,'aria-hidden':'true'}))
 }
@@ -77,6 +81,8 @@ async function start(){
   let date=today.slice(0,4)+'-06-21'
   if(date<today)date=Number(today.slice(0,4))+1+'-06-21'
   if(!valid(date))date=first+'-06-21'
+  const settings=conditions(new URLSearchParams(location.search),date)
+  date=settings.date
   try{
     L=layout(base,JSON.parse(localStorage.getItem('tuin33.metingen.1')||'{}'))
     const saved=localStorage.getItem('tuin33.tuinrichting')
@@ -105,7 +111,10 @@ async function start(){
   })
   openUpper(root,L)
   houses.fit(L)
+  const foliage=grapeLeaves(layer.root)
   const blades=grass(L,plan.shelter)
+  const lawn=gardenColors(root,blades.meshes[0].material)
+  scene.add(fenceDetail(root,base.FH,maps.Achter[1]))
   // Shade below each structure and its furniture, so the phases can differ.
   const occlusion=['pergola','shelter'].map((key,i)=>{
     const other=['shelter','pergola'][i]
@@ -113,7 +122,8 @@ async function start(){
   })
   const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight(0xfffcf6,0xcac1aa,1.52)
   const ray=new T.Vector3()
-  scene.add(root,room.group,layer.root,houses.group,sun,sun.target,ambient,skyDome(lucht,ray),...occlusion,...blades.meshes)
+  const sky=skyDome(lucht,ray)
+  scene.add(root,room.group,layer.root,houses.group,sun,sun.target,ambient,sky,...occlusion,...blades.meshes)
   scene.fog=new T.FogExp2(0xd3e0e6,.012)
   sun.target.position.set((L.X+L.left)/2,1.3,(L.D-front)/2)
   sun.castShadow=true
@@ -179,19 +189,13 @@ async function start(){
   }
   for(const b of document.querySelectorAll('[data-spot]'))b.onclick=()=>{
     const name=b.dataset.spot,end=path().pose(name)
-    if(walk&&spot===name){arrive(end);return}
+    if(walk&&spot===name){sheet(null);arrive(end);return}
     select(name)
     sheet(null)
     walkTo(end.x,end.z,end)
   }
-  function sheet(id){
-    for(const s of document.querySelectorAll('.sheet'))s.hidden=s.id!==id
-    for(const b of document.querySelectorAll('#open button'))b.setAttribute('aria-expanded',String(b.getAttribute('aria-controls')===id))
-    $('#open').hidden=$('#stick').hidden=!!id
-    if(id==='places'){plan2d.boxes(path().boxes);plan2d.here(pose)}
-  }
-  for(const b of document.querySelectorAll('#open button'))b.onclick=()=>sheet(b.getAttribute('aria-controls'))
-  for(const b of document.querySelectorAll('.sheet .close'))b.onclick=()=>sheet(null)
+  select(spot)
+  const sheet=panels(()=>{plan2d.boxes(path().boxes);plan2d.here(pose)})
   $('#map').onclick=e=>{
     const [x,z]=plan2d.point(e)
     select(null)
@@ -235,7 +239,9 @@ async function start(){
   function season(){
     light=daylight(date)
     tomorrow=daylight(shift(date,1))
-    const plant=stage(date,'druif','verwacht')
+    const plant=stage(date,'druif',settings.cover)
+    foliage(date)
+    lawn(date)
     const p=phase>0&&plan.pergola.valid,s=phase>1&&plan.shelter.valid
     // Sky light through the glazing, relative to the garden without pergola.
     share=skylight(s?2:p?1:0,plant)
@@ -255,22 +261,40 @@ async function start(){
     $('#months b').style.cssText=`--from:${(from-1)/(year.max-1)};--to:${(to-1)/(year.max-1)}`
     $('#day').value=date
     write('#date span',long(date))
+    write('#dateText',short(date))
+    for(const b of document.querySelectorAll('[data-season]')){
+      b.setAttribute('aria-pressed',String(date.slice(5)===b.dataset.season))
+    }
+    write('[data-spot="tafel"]',p&&sets.dining.fits?'Aan tafel':'Terras')
+    write('[data-spot="lounge"]',s&&sets.lounge.fits?'Lounge':'Tuinhoek')
     write('output[for=year]',short(date))
     const top=light.position((light.rise+light.set)/2).altitude
     write('#sun',`De zon komt deze dag tot ${Math.round(top)}° hoog.`)
     const now=light.offset>60
     write('#zone',now?'zomertijd':'wintertijd')
     $('#zone').classList.toggle('summer',now)
-    write('#daylight',share<1?`Van het hemellicht dat nu binnenkomt, blijft in deze fase ongeveer ${Math.round(share*100)}% over.`:
-      'Binnen zie je het daglicht zoals het nu is.')
+    for(const b of document.querySelectorAll('[data-cover]')){
+      b.disabled=!p
+      b.setAttribute('aria-pressed',String(p&&b.dataset.cover===settings.cover))
+    }
+    const percent=Math.round(share*100)
+    const vine={jong:'Jonge druif',verwacht:'Druif van circa vijf jaar',vol:'Dichtbegroeide druif'}
+    $('#vine').hidden=!p
+    $('#estimate').hidden=!p
+    write('#coverText',p?(plant.leaves?$('[data-cover="'+settings.cover+'"]').textContent:'Kaal'):'Geen pergola')
+    write('#growth',p?`${vine[settings.cover]} · ${short(date)}. ${plant.leaves?'':'De druif heeft nu geen blad.'}`:
+      'Kies bovenaan Pergola of Compleet om de bladgroei en het effect op het licht te bekijken.')
+    write('#daylight',`≈ ${percent}%`)
+    $('#estimate .meter div').style.width=percent+'%'
   }
   // What depends on the time. While a year plays, part is the elapsed share of the day,
   // so the sun glides from one date to the next.
+  const neutral=new T.Color(.90,.95,1)
   function shine(part=0){
     minutes=T.MathUtils.clamp(clock,+slider.min,+slider.max)
     ray.fromArray(direction(light.position(minutes),bearing))
     if(part){
-      const same=clock+tomorrow.offset-light.offset
+      const same=T.MathUtils.clamp(shiftedClock(clock,light.offset,tomorrow.offset),+slider.min,+slider.max)
       const later=corner.fromArray(direction(tomorrow.position(same),bearing))
       ray.lerp(later,part).normalize()
     }
@@ -285,8 +309,16 @@ async function start(){
     ambient.color.setRGB(.99-.1*(1-day),.98-.08*(1-day),.92+.06*(1-day))
     scene.fog.color.setRGB(.65,.75,.79).multiplyScalar(dim).lerp(dusk,.3*(1-day))
     const level=(.55+.45*high)*dim
-    room.uniforms.garden.value.setRGB(1,.975,.93).multiplyScalar(level*share)
+    room.uniforms.garden.value.setRGB(1,.975,.93).multiplyScalar(level)
     room.uniforms.street.value.setRGB(.93,.97,1).multiplyScalar(level)
+    const {direct,diffuse,cloud}=skies[settings.weather]
+    sky.material.uniforms.overcast.value=cloud
+    sun.intensity*=direct
+    ambient.intensity*=diffuse
+    ambient.color.lerp(neutral,cloud*day)
+    scene.fog.color.lerp(neutral,cloud*.42*day)
+    room.uniforms.garden.value.lerp(room.uniforms.street.value,cloud).multiplyScalar(share*diffuse)
+    room.uniforms.street.value.multiplyScalar(diffuse)
     slider.value=minutes
     const text=timeText(Math.round(minutes/5)*5)
     write('output[for=time]',text)
@@ -302,6 +334,25 @@ async function start(){
     if(shade){shade=false;cast.draw()}
     reflect(scene,renderer,L)
     redraw()
+  }
+  function weatherIcon(){
+    const icon={zon:Sun,sluier:CloudSun,bewolkt:Cloud}[settings.weather]
+    $('[aria-controls="light"]').title='Datum, tijd en weer · '+settings.weather
+    $('[aria-controls="light"] svg').replaceWith(createElement(icon,{width:21,height:21,'aria-hidden':'true'}))
+    for(const b of document.querySelectorAll('[data-weather]')){
+      b.setAttribute('aria-pressed',String(b.dataset.weather===settings.weather))
+    }
+  }
+  weatherIcon()
+  for(const b of document.querySelectorAll('[data-weather]'))b.onclick=()=>{
+    settings.weather=b.dataset.weather
+    weatherIcon()
+    shine(playing?.part)
+  }
+  for(const b of document.querySelectorAll('[data-cover]'))b.onclick=()=>{
+    settings.cover=b.dataset.cover
+    season()
+    shine(playing?.part)
   }
   function show(){season();shine()}
   function change(value){
@@ -335,21 +386,31 @@ async function start(){
     playing=what?{what,last:0,part:0,left:daysIn(+date.slice(0,4))}:null
     for(const [name,button] of Object.entries(buttons)){
       const on=name===what
-      button.replaceChildren(createElement(on?Pause:Play,{width:20,height:20,'aria-hidden':'true'}))
-      button.setAttribute('aria-label',on?'Pauzeren':name==='day'?'Dag afspelen':'Jaar afspelen')
+      const label=on?'Pauzeren':name==='day'?'Dag afspelen':'Jaar afspelen'
+      button.replaceChildren(createElement(on?Pause:Play,{width:17,height:17,'aria-hidden':'true'}),label)
+      button.setAttribute('aria-pressed',String(on))
     }
+    $('#pause').hidden=!what
+    write('#pause span',what==='day'?'Dag pauzeren':'Jaar pauzeren')
     redraw()
   }
   play(null)
+  $('#pause').onclick=()=>play(null)
+  for(const b of document.querySelectorAll('[data-season]'))b.onclick=()=>{
+    if(playing)play(null)
+    resume=false
+    go(date.slice(0,5)+b.dataset.season,$('#fixedClock').checked)
+    shine()
+  }
   for(const [name,button] of Object.entries(buttons))button.onclick=()=>play(playing?.what===name?null:name)
   // Keep the time of the sun when the clocks change. Otherwise the sun, and every
   // shadow with it, jumps back an hour between two days.
-  function go(next){
+  function go(next,fixedClock=false){
     const before=light.offset
     date=next
     season()
-    clock+=light.offset-before
-    if(light.offset!==before)message(light.offset>before?'Zomertijd: de klok gaat een uur vooruit.':'Wintertijd: de klok gaat een uur terug.')
+    clock=shiftedClock(fixedClock?minutes:clock,before,light.offset,fixedClock)
+    if(!fixedClock&&light.offset!==before)message(light.offset>before?'Zomertijd · klok één uur vooruit':'Wintertijd · klok één uur terug')
   }
   function advance(time){
     if(playing.what==='day'){
@@ -565,7 +626,7 @@ async function start(){
   await progress.finish()
   renderer.setAnimationLoop(frame)
   window.wandeling={get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},renderer,scene,door,cast,
-    get light(){return {date,minutes,ray:ray.toArray()}}}
+    get light(){return {...settings,date,minutes,share,ray:ray.toArray()}}}
   if(!plan.pergola.valid||!plan.shelter.valid)warning='Een constructie past niet binnen je opgeslagen maten en is verborgen.'
   message(warning||(matchMedia('(pointer:coarse)').matches?'Sleep om te kijken · Tik op de grond om erheen te lopen':'Sleep om te kijken · Klik op de grond of gebruik WASD om te lopen'))
   canvas.addEventListener('webglcontextlost',failure)
