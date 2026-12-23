@@ -26,7 +26,8 @@ function fabric(){
 }
 
 // Use the same wood map as the garden model. Batch the slats by finish.
-export function designLayer(model,redraw){
+// The walk passes `craft` (walk/craft.mjs) with finer shapes of the same size.
+export function designLayer(model,redraw,craft=null){
   const root=new T.Group()
   let map=null
   const blades=[]
@@ -81,9 +82,10 @@ export function designLayer(model,redraw){
       redraw()
     })
   }
+  craft?.finish(materials)
   // Wait until a furnished area is actually visible before constructing its meshes.
   let pending={}
-  function addMesh({material,geometry},attributes){
+  function addMesh({material,geometry,shadow},attributes){
     if(material==='Meubelhout')loadTimber()
     if(materials[material].map===weave){
       // Soft contact shading on undersides and on the vertical sides between cushions.
@@ -98,8 +100,10 @@ export function designLayer(model,redraw){
     }
     if(attributes.border&&/^(Blad|Bloei)/.test(material))materials[material].side=T.DoubleSide
     const mesh=new T.Mesh(geometry,materials[material])
-    mesh.castShadow=mesh.receiveShadow=true
-    mesh.userData=attributes
+    mesh.receiveShadow=true
+    // With `craft` one light copy casts the shadow of all parts of a set.
+    mesh.castShadow=!!shadow||!(attributes.fitting||craft&&attributes.furniture)
+    mesh.userData=shadow?{...attributes,shadow}:attributes
     root.add(mesh)
   }
   function moveSeats(dining){
@@ -120,7 +124,7 @@ export function designLayer(model,redraw){
     for(const [key,{paving=[],joints=[],steps=[]}] of Object.entries(items)){
       const style=furnishing?.styles[key]||'zwart'
       const parts=styledParts(items[key],key,style)
-      const batches=new Map()
+      const batches=new Map(),shown=new Map()
       for(const [finish,x,x1,z,z1,y,y1,cut] of [...parts,...paving,...joints,...steps]){
         const g=cut?cutMesh(cut,(x+x1)/2,(y+y1)/2,(z+z1)/2):new T.BoxGeometry(x1-x,y1-y,z1-z)
         const {uv,position:p,normal:n}=g.attributes
@@ -134,15 +138,28 @@ export function designLayer(model,redraw){
         const batch=finish+(roof?'-roof':'')
         if(!batches.has(batch))batches.set(batch,{finish,roof,boxes:[]})
         batches.get(batch).boxes.push(g)
+        const made=!cut&&craft?.timber([finish,x,x1,z,z1,y,y1],batches.get(batch).boxes.length)
+        for(const [name,geometry] of made||[]){
+          const key=name+(roof?'-roof':'')
+          if(!shown.has(key))shown.set(key,{finish:name,roof,boxes:[]})
+          shown.get(key).boxes.push(geometry)
+        }
       }
       for(const {finish,roof,boxes} of batches.values()){
-        const mesh=new T.Mesh(mergeGeometries(boxes),materials[finish])
+        const plain=mergeGeometries(boxes),detail=finish+(roof?'-roof':''),pieces=shown.get(detail)?.boxes
+        const mesh=new T.Mesh(pieces?mergeGeometries(pieces):plain,materials[finish])
+        // The boxes keep casting the shadow that the light study calculates with.
+        if(pieces)mesh.userData.shadow=plain
+        shown.delete(detail)
         mesh.castShadow=mesh.receiveShadow=true
         mesh.userData.design=key
         mesh.userData.roof=roof
         mesh.userData.stone=finish.startsWith("Keramiek")||finish==="Voeg"||finish==="Naad"
         root.add(mesh)
       }
+      // Sawn ends and fittings lie on the boxes and cast no shadow of their own.
+      for(const {finish,roof,boxes} of shown.values())addMesh({material:finish,geometry:mergeGeometries(boxes)},{design:key,roof,fitting:true})
+      if(craft)for(const piece of craft.fittings(items[key],key))addMesh(piece,{design:key,roof:true,fitting:true})
       for(const detail of accents(items[key],key,style))addMesh(detail,{design:key,roof:style==='hout'})
       if(items[key].rain)for(const detail of rainSet(items[key]))addMesh(detail,{design:key,roof:detail.roof,cover:detail.cover,border:detail.border})
     }
@@ -170,7 +187,7 @@ export function designLayer(model,redraw){
   function display(pergola,shelter,leafAmount,cutaway=false,bare=false,clusterAmount=0,budAmount=0,showFurniture={},rainOptions={},canes=true){
     for(const [key,layout] of Object.entries(pending)){
       if(!(key==='pergola'?pergola:shelter)||showFurniture[key]===false)continue
-      const makeSet=key==='pergola'?diningSet:loungeSet
+      const makeSet=craft?.sets[key]??(key==='pergola'?diningSet:loungeSet)
       if(layout?.fits)for(const piece of makeSet(layout))addMesh(piece,{design:key,furniture:true})
       delete pending[key]
     }
