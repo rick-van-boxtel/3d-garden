@@ -18,6 +18,8 @@ interior=subprocess.check_output(['node','--input-type=module','-e',
 (root.parent/'Tuin-33-daglicht.html').write_bytes(interior)
 js=(root/'viewer.min.js').read_text().replace('daglicht.html','Tuin-33-daglicht.html').replace('woonkamer.html','Tuin-33-woonkamer.html').replace('licht.html','Tuin-33-bladerdak.html').replace('</script','<\\/script')
 html=(root/'index.html').read_text().replace('<link rel="stylesheet" href="viewer.css">','<style>'+css+'</style>')
+# The separate walk requires a web server for its model, material maps and XR.
+html='\n'.join(line for line in html.splitlines() if '<a id="walk"' not in line)
 html=html.replace('src="renders/overzicht.webp"','src="'+images['overzicht']+'"')
 model=encode(gzip.compress((root/'garden.glb').read_bytes(),compresslevel=3,mtime=0))
 script='<script>window.timberMap="data:image/jpeg;base64,'+encode((root/'model/maps/meubelhout.jpg').read_bytes())+'";window.gardenImages='+json.dumps(images)+';window.gardenGLB="'+model+'";</script><script>'+js+'</script>'
