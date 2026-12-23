@@ -10,7 +10,7 @@ import {skylight} from './walk/house-plan.mjs'
 import {dateOf,dayOf,daysIn,long,shift,summer,valid} from './walk/calendar.mjs'
 import {simplify} from './walk/shadows.mjs'
 import {pack,unpack} from './walk/pack.mjs'
-import {expected,span,steps} from './walk/loading.mjs'
+import {durations,expected,span,steps} from './walk/loading.mjs'
 import {stage} from './vines.mjs'
 import {daylight} from './solar.mjs'
 import {BoxGeometry,Matrix4,Vector3} from 'three'
@@ -179,20 +179,25 @@ test('Het compacte model geeft hetzelfde model terug, zonder de vervangen verdie
   assert.ok(fitModel(unpack(packed.slice().buffer),base,layout(base,{depth:8.9})).byteLength>1e7)
 })
 test('Het laadscherm loopt zonder sprongen terug van 0 naar 100%',()=>{
-  let last=span('model')[0]
-  assert.ok(last>.5&&last<.8)
-  for(const name of Object.keys(steps)){
-    const [from,to]=span(name)
-    assert.ok(Math.abs(from-last)<1e-9&&to>from,name)
-    last=to
+  const names=Object.keys(steps),half=names.map((name,i)=>[name,i*100])
+  for(const times of [durations(null),durations('kapot'),durations(JSON.stringify(Object.fromEntries(half)))]){
+    let last=0
+    for(const name of names){
+      const [from,to]=span(name,times)
+      assert.ok(Math.abs(from-last)<1e-9&&to>from,name)
+      last=to
+    }
+    assert.ok(Math.abs(last-1)<1e-9)
   }
-  assert.ok(Math.abs(last-1)<1e-9)
+  // An incomplete or impossible measurement is ignored.
+  assert.deepEqual(durations('{"fetch":10}'),durations(null))
+  assert.deepEqual(durations(JSON.stringify(Object.fromEntries(names.map(n=>[n,-1])))),durations(null))
   // Some servers send the packed file, others unpack it on the way.
   const sizes={raw:15,zipped:4}
   assert.equal(expected([0x1f,0x8b,8],sizes),4)
   assert.equal(expected([120,3,0],sizes),15)
   const source=readFileSync('walk/main.mjs','utf8')
-  for(const name of Object.keys(steps))assert.ok(source.includes(`progress.step('${name}')`),name)
+  for(const name of names.slice(1))assert.ok(source.includes(`progress.step('${name}')`),name)
 })
 test('De lichte schaduwkopie houdt de vorm en laat dubbele hoekpunten weg',()=>{
   const {position,index}=simplify(new BoxGeometry(1,2,3),new Matrix4().makeTranslation(5,1,0))

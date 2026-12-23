@@ -1,65 +1,88 @@
-// Progress of the loading screen. Downloading is measured in bytes. The steps after it
-// keep the browser busy, so each one announces itself first and the bar glides on in CSS.
-
-const share=.62                // part of the bar for the download
-// Steps after the download, with a rough duration in milliseconds on a phone.
+// Progress of the loading screen. Every step reports how far it is. The number and the
+// bar always show the same value. The durations of the previous visit on this device set
+// the length of each step, the values below are a first guess for a phone.
 export const steps={
-  model:['Model uitpakken',500],
+  fetch:['Model ophalen',3000],
+  model:['Model uitpakken',400],
   house:['Huis en kamer opbouwen',300],
   garden:['Pergola en planten plaatsen',300],
-  street:['Straat en buren neerzetten',900],
-  light:['Zon en schaduw berekenen',1000],
-  picture:['Eerste beeld tekenen',1300],
+  street:['Straat en buren neerzetten',600],
+  light:['Zon en schaduw berekenen',700],
+  colour:['Materialen voorbereiden',900],
+  picture:['Huis en tuin tekenen',1500],
 }
-const total=Object.values(steps).reduce((n,[,time])=>n+time,0)
+const names=Object.keys(steps),memory='tuin33.laden'
 
+export function durations(saved){
+  const usual=Object.fromEntries(names.map(name=>[name,steps[name][1]]))
+  try{
+    const times=JSON.parse(saved)
+    // Keep every step visible, also when it took no time at all.
+    if(names.every(name=>times[name]>=0&&times[name]<120000))
+      return Object.fromEntries(names.map(name=>[name,Math.max(60,times[name])]))
+  }catch{/* No usable measurement. */}
+  return usual
+}
 // Where the bar stands when a step starts and when it ends.
-export function span(name){
-  let before=0
-  for(const [key,[,time]] of Object.entries(steps)){
-    if(key===name)return [before,before+time].map(n=>share+(1-share)*n/total)
-    before+=time
-  }
+export function span(name,times=durations()){
+  const total=names.reduce((n,key)=>n+times[key],0),i=names.indexOf(name)
+  const before=names.slice(0,i).reduce((n,key)=>n+times[key],0)
+  return [before/total,(before+times[name])/total]
 }
 // Servers may unpack the file on the way, so its first bytes tell which size to expect.
 export const expected=(chunk,sizes)=>chunk[0]===0x1f&&chunk[1]===0x8b?sizes.zipped:sizes.raw
 
+// Lets the browser draw. A hidden tab gets no animation frames, so carry on without them.
+export const paint=()=>new Promise(done=>{
+  document.hidden?setTimeout(done):requestAnimationFrame(()=>setTimeout(done))
+})
+
 export function loading(box){
   const number=box.querySelector('output'),label=box.querySelector('span'),bar=box.querySelector('.bar'),fill=bar.firstElementChild
-  let shown=0,goal=0,frame
-  function count(){
-    // Count on instead of jumping, but never run ahead of the real progress.
-    shown+=Math.max(.002,(goal-shown)*.16)
-    if(shown>=goal)shown=goal
-    const text=Math.round(shown*100)+'%'
-    if(number.textContent!==text){
-      number.textContent=text
-      bar.setAttribute('aria-valuenow',Math.round(shown*100))
-    }
-    frame=shown<goal?requestAnimationFrame(count):0
+  let saved=null
+  try{saved=localStorage.getItem(memory)}catch{/* Storage is blocked. */}
+  const times=durations(saved),took={}
+  let shown=0,current='fetch',since=performance.now(),rest=0
+  function show(value){
+    shown=Math.max(shown,Math.min(1,value))
+    const percent=Math.floor(shown*100+1e-6)
+    number.textContent=percent+'%'
+    bar.setAttribute('aria-valuenow',percent)
+    fill.style.transform=`scaleX(${shown})`
   }
-  function to(value,ahead=value,time=250){
-    goal=Math.max(goal,value)
-    fill.style.transitionDuration=time+'ms'
-    fill.style.transform=`scaleX(${Math.max(goal,ahead)})`
-    if(!frame)frame=requestAnimationFrame(count)
+  function part(done){
+    const [from,to]=span(current,times)
+    show(from+(to-from)*Math.min(1,done))
+  }
+  function close(){
+    const now=performance.now()
+    took[current]=Math.round(now-since)
+    since=now
   }
   return {
-    download(part){to(share*Math.min(1,part))},
-    // Resolves once the new text and the start of the movement are on the screen.
+    part,
     step(name){
-      const [from,end]=span(name)
+      close()
+      current=name
       label.textContent=steps[name][0]
-      to(from,end,steps[name][1])
-      return new Promise(done=>{
-        const next=()=>setTimeout(done)
-        // A hidden tab gets no animation frames. Carry on without them.
-        document.hidden?next():requestAnimationFrame(()=>requestAnimationFrame(next))
-      })
+      part(0)
+      rest=performance.now()
+      return paint()
     },
-    finish(){
-      cancelAnimationFrame(frame)
-      number.textContent='100%'
+    // Report from inside a long loop. Pauses only when the screen is due for an update.
+    async pass(done){
+      if(performance.now()-rest<40)return
+      part(done)
+      await paint()
+      rest=performance.now()
+    },
+    async finish(){
+      close()
+      show(1)
+      try{localStorage.setItem(memory,JSON.stringify(took))}catch{/* Storage is blocked. */}
+      // Let 100% be seen before the garden appears.
+      await paint()
+      await new Promise(done=>setTimeout(done,180))
       box.hidden=true
     }
   }

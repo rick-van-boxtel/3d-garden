@@ -20,7 +20,8 @@ import {joystick} from './joystick.mjs'
 import {grass,contact,surfaces,skyDome} from './materials.mjs'
 import {headset} from './xr.mjs'
 import {unpack} from './pack.mjs'
-import {expected,loading} from './loading.mjs'
+import {expected,loading,paint} from './loading.mjs'
+import {compile,settled,upload} from './warm.mjs'
 
 const $=selector=>document.querySelector(selector)
 const icons={map:Plan,back:ArrowLeft,
@@ -53,7 +54,7 @@ async function load(){
     total||=expected(value,MODEL_SIZES)
     parts.push(value)
     size+=value.length
-    progress.download(size/total)
+    progress.part(size/total)
   }
   await progress.step('model')
   let file=new Blob(parts)
@@ -124,7 +125,7 @@ async function start(){
   renderer.shadowMap.type=T.PCFSoftShadowMap
   await progress.step('light')
   room.group.userData.shadowGrid=.02
-  const cast=shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door],layer:layer.root})
+  const cast=await shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door],layer:layer.root},progress.pass)
   let shade=true
   const routes=[0,1,2].map(n=>route(L,plan,sets,{pergola:n>0,shelter:n>1}))
   const path=()=>routes[phase]
@@ -549,15 +550,20 @@ async function start(){
   // Every viewpoint is within the plot. Use a world-space eye for the surrounding streets.
   houses.look(rig)
   show()
+  await progress.step('colour')
+  await compile(renderer,scene,camera,progress.part)
   await progress.step('picture')
-  // Prepare the materials in the background where the browser can, then draw once with
-  // and once without the reflection, so the first steps do not stutter.
-  await renderer.compileAsync(scene,camera)
+  cast.draw()
+  shade=false
+  await upload(renderer,scene,camera,done=>progress.part(done*.85))
   clearTimeout(refresh)
   mirror()
+  progress.part(.95)
+  await paint()
   frame(0)
+  await settled(renderer.getContext())
+  await progress.finish()
   renderer.setAnimationLoop(frame)
-  progress.finish()
   window.wandeling={get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},renderer,scene,door,cast,
     get light(){return {date,minutes,ray:ray.toArray()}}}
   if(!plan.pergola.valid||!plan.shelter.valid)warning='Een constructie past niet binnen je opgeslagen maten en is verborgen.'

@@ -64,7 +64,7 @@ output{font-variant-numeric:tabular-nums}
 #load span{grid-column:1/-1;font-size:13px;color:#5b7267}
 #load a{grid-column:1/-1}
 .bar{grid-column:1/-1;position:relative;height:10px;border-radius:5px;background:#e3eae2;overflow:hidden}
-.bar i{position:absolute;inset:0;background:#1b503e;transform:scaleX(0);transform-origin:left;transition:transform .25s ease-out}
+.bar i{position:absolute;inset:0;background:#1b503e;transform:scaleX(0);transform-origin:left;transition:transform .15s linear}
 /* Runs outside the main thread, so it keeps moving while the model is built. */
 .bar::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#fff0 25%,#ffffff73 50%,#fff0 75%);animation:sweep 1.5s linear infinite}
 @keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
