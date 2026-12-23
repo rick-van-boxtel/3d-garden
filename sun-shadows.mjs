@@ -1,4 +1,5 @@
 import * as T from 'three'
+import data from './surroundings.json' with {type:'json'}
 
 // Invisible in the camera pass. Three renders the depth of these surfaces
 // in the light pass, including the parts cut away in plan and overview.
@@ -21,6 +22,7 @@ export function hiddenHouse(model){
   return group
 }
 
+// Shared with the light study and the renders. See surroundings.json for the sources.
 export function surroundings(b){
   const group=new T.Group()
   // Simplified volumes corresponding to the silhouettes in model/horizon.py.
@@ -30,23 +32,31 @@ export function surroundings(b){
     group.add(mesh)
     return mesh
   }
-  function gable(x1,x2,z1,z2,eave,ridge,alongX){
+  // A closed prism from the eaves to the ridge, on the full outline of the roof.
+  function roof(x1,x2,z1,z2,eave,ridge,alongX){
     const half=(alongX?z2-z1:x2-x1)/2
-    const extrude=alongX?x2-x1:z2-z1
     const shape=new T.Shape()
     shape.moveTo(-half,0)
     shape.lineTo(half,0)
-    shape.lineTo(half,eave)
-    shape.lineTo(0,ridge)
-    shape.lineTo(-half,eave)
+    shape.lineTo(0,ridge-eave)
     shape.closePath()
-    const mesh=caster(new T.ExtrudeGeometry(shape,{depth:extrude,bevelEnabled:false}))
+    const mesh=caster(new T.ExtrudeGeometry(shape,{depth:alongX?x2-x1:z2-z1,bevelEnabled:false}))
     if(alongX)mesh.rotation.y=Math.PI/2
-    mesh.position.set(alongX?x1:(x1+x2)/2,0,alongX?(z1+z2)/2:z1)
+    mesh.position.set(alongX?x1:(x1+x2)/2,eave,alongX?(z1+z2)/2:z1)
     group.add(mesh)
   }
-  gable(b.W,b.W+12,-b.extension-9.6,-b.extension,b.gutter,b.ridge,true)
-  const shed=block(1.73,8.67,10.35,13.45,2.48)
-  for(const [x,z,r] of [[9,28,3.8],[18,26,3.55]])gable(x-r,x+r,z,z+10,5.8,9.87,false)
-  return {group,moveFence(depth){shed.position.z=11.9+depth-b.D}}
+  const {houses,extensions,gardenHouse,canopy,sheds,row,eave,ridge}=data
+  const shed=block(...gardenHouse),front=shed.position.z
+  const rear=-b.extension
+  block(b.W,row.end,rear-9.6,rear,b.gutter)
+  roof(b.W,row.end,rear-9.6,rear,b.gutter,b.ridge,true)
+  let start=b.W
+  for(const [x,z] of row.extensions){block(start,x,rear,z,b.H);start=x}
+  for(const {walls,roof:outline,ridge:axis} of houses){
+    block(...walls,eave)
+    roof(...outline,eave,ridge,axis==='x')
+  }
+  for(const v of [...extensions,canopy,...sheds])block(...v)
+  // The building stands on the plot behind the path. A deeper garden pushes it back.
+  return {group,moveFence(depth){shed.position.z=Math.max(front,depth+.1+(gardenHouse[3]-gardenHouse[2])/2)}}
 }

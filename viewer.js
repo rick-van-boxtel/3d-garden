@@ -2,9 +2,10 @@ import {rainPanel,bindRain,rainImages,frontImages,syncRain} from './rain-panel.m
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import {createElement, ChevronLeft, ChevronRight, RotateCw, Orbit, Images, Undo2, Check, Pencil, ArrowRight, Upload, ClipboardList, RotateCcw, Box, Grid3x3, Ruler, RulerDimensionLine, PanelsTopLeft, Sun, Layers, Download, ChevronDown, Plus, Minus, Scan, Maximize2, CircleHelp, X, Image as ImageIcon, FileBox, FileDown} from 'lucide'
-import {daylight,direction,timeText} from './solar.mjs'
+import {createElement, ChevronLeft, ChevronRight, RotateCw, Orbit, Images, Undo2, Check, Pencil, ArrowRight, Upload, ClipboardList, RotateCcw, Box, Grid3x3, Ruler, RulerDimensionLine, PanelsTopLeft, Sun, House, Layers, Download, ChevronDown, Plus, Minus, Scan, Maximize2, CircleHelp, X, Image as ImageIcon, FileBox, FileDown} from 'lucide'
+import {daylight,direction,timeText,facadeBearing} from './solar.mjs'
 import {hiddenHouse,surroundings} from './sun-shadows.mjs'
+import {neighborhood} from './neighbors.mjs'
 import {stage,sampleDates} from './vines.mjs'
 import {openStudy,plants} from './study.mjs'
 import {design,steppingStones} from './design.mjs'
@@ -41,7 +42,7 @@ import views from './views.json'
 
 const $ = id=>document.getElementById(id)
 const on = (id,fn)=>$(id).onclick=fn
-const icons={ChevronLeft,ChevronRight,RotateCw,Orbit,Images,Undo2,Check,Pencil,ArrowRight,Upload,ClipboardList,RotateCcw,Box,Grid3x3,Ruler,RulerDimensionLine,PanelsTopLeft,Sun,Layers,Download,ChevronDown,Plus,Minus,Scan,Maximize2,CircleHelp,X,ImageIcon,FileBox,FileDown}
+const icons={ChevronLeft,ChevronRight,RotateCw,Orbit,Images,Undo2,Check,Pencil,ArrowRight,Upload,ClipboardList,RotateCcw,Box,Grid3x3,Ruler,RulerDimensionLine,PanelsTopLeft,Sun,House,Layers,Download,ChevronDown,Plus,Minus,Scan,Maximize2,CircleHelp,X,ImageIcon,FileBox,FileDown}
 function decorate(){
   document.querySelectorAll('i[data-icon]').forEach(i=>i.replaceWith(createElement(icons[i.dataset.icon],{'aria-hidden':'true'})))
 }
@@ -73,11 +74,16 @@ const layers={Gevel:'Uitbouw',Woning:'Verdieping en dak',Terras:'Terras en afvoe
 const enabled=Object.fromEntries(Object.keys(layers).map(k=>[k,true]))
 let renderer,model,modelError,camera,controls,view,plan,ortho,w,h,scale,cy
 let homeTarget,homeRotation,live=false,changed=false,grid=false,dimensions=true,measuring=false,points=[],preview,frame=0
-const estimatedBearing=185, bearingKey='tuin33.tuinrichting'
+const mapBearing=facadeBearing, bearingKey='tuin33.tuinrichting'
 const context=surroundings(base), background=new T.Color(0xc8d7e2)
 context.group.visible=false
-scene.add(context.group)
-let houseShadow, neighbors=true, manual=false, bearing=estimatedBearing
+const houses=neighborhood(base),housesKey='tuin33.huizen'
+let showHouses=true
+try{showHouses=localStorage.getItem(housesKey)!=='uit'}catch{ /* Visible by default. */ }
+scene.add(context.group,houses.group)
+// The plan and the measuring views stay free of the surroundings.
+const housesVisible=()=>showHouses&&!plan&&!group
+let houseShadow, neighbors=true, manual=false, bearing=mapBearing
 let minutes=924,solar=false,date='2026-09-25',day=daylight(date)
 try{
   const saved=localStorage.getItem(bearingKey)
@@ -92,9 +98,11 @@ const groups={
 }
 let group='',previousView='overzicht'
 const phases=['april','mei','summer','augustus']
+const coverNames={jong:'Jonge plant',verwacht:'Verwacht',vol:'Heel dicht'}
 const rainOptions={cover:true,border:true,position:'rear'}
 let rain=location.hash==='#regenwater'
 let wires=location.hash==='#bladerdak'
+let cover='verwacht'
 let species='druif',growth=wires?'summer':'bare',compact=location.hash!=='#ontwerp-breed'
 const cm=n=>fmt(n*100,1).replace(/,0$/,'')+' cm'
 // A wider path or a changed garage door can rule out the full-width frame.
@@ -210,11 +218,16 @@ function reshape(){
   })
 }
 function updateLayers(){
-  const current=stage(solar?date:'2026-'+(sampleDates[phases.indexOf(growth)]||'12-21'),species)
-  structures?.display(!group&&included('pergola'),!group&&included('shelter'),current.leaves,plan&&!solar,!solar&&growth==='bare',current.clusters,current.buds,furnished,rainOptions)
+  const current=stage(solar?date:'2026-'+(sampleDates[phases.indexOf(growth)]||'12-21'),species,cover)
+  structures?.display(!group&&included('pergola'),!group&&included('shelter'),current.leaves,plan&&!solar,!solar&&growth==='bare',current.clusters,current.buds,furnished,rainOptions,current.canes)
   if(houseShadow)houseShadow.visible=solar&&!enabled.Woning
   context.group.visible=solar&&neighbors
   context.moveFence(L.D)
+  houses.group.visible=housesVisible()
+  houses.fit(L)
+  $('houses').classList.toggle('active',showHouses)
+  $('houses').setAttribute('aria-pressed',String(showHouses))
+  $('houses').disabled=plan||!!group
   model?.traverse(o=>{
     if(o.isMesh)o.visible=group==='facade'?o.userData.layer==='Gevel':enabled[o.userData.layer]!==false
   })
@@ -265,7 +278,7 @@ function go(name,category='',focus=''){
   const [eye,target]=detail||views[name]
   const centre=vector(target)
   controls?.dispose()
-  camera=ortho?new T.OrthographicCamera(-1,1,1,-1,.05,110):new T.PerspectiveCamera(54,1,.025,100)
+  camera=ortho?new T.OrthographicCamera(-1,1,1,-1,-90,140):new T.PerspectiveCamera(54,1,.025,100)
   if(detail)camera.userData.focus=focus
   camera.position.copy(vector(eye))
   if(plan)camera.position.z+=.0001
@@ -355,12 +368,14 @@ function paint(){
     Object.assign(still.style,{left:cx+'px',top:centerY+'px',width:side+'px',height:'auto'})
   }
   const plain=!rain&&!wires&&!furnished.pergola&&!furnished.shelter&&finishes.pergola==='zwart'&&finishes.shelter==='zwart'
-  const sketchRender=plain&&compact&&species==='druif'&&['winter','summer'].includes(growth)&&!group&&view==='overzicht'&&included('pergola')&&included('shelter')&&sketch.shelter.steps.length===3
+  const sketchRender=plain&&compact&&species==='druif'&&cover==='verwacht'&&['winter','summer'].includes(growth)&&!group&&view==='overzicht'&&included('pergola')&&included('shelter')&&sketch.shelter.steps.length===3
   const dynamicDesign=!group&&hasDesign()&&!sketchRender
   const imageName=sketchRender?(growth==='summer'?'schets':'winter'):view
   if(still.getAttribute('src')!==renderURL(imageName))still.src=renderURL(imageName)
   still.alt=sketchRender?'Tuin met open pergola en overkapping':names[view]|| (plan?'Plattegrond':'Achtergevel')
-  live=!!model&&(dynamicDesign||edited()||(!group&&((changed&&!aligned)||solar||custom)))&&!modelError
+  // The studio renders of these two views show the garden without its surroundings.
+  const around=housesVisible()&&ortho
+  live=!!model&&(around||dynamicDesign||edited()||(!group&&((changed&&!aligned)||solar||custom)))&&!modelError
   if(live){
     try{
       if(!renderer){
@@ -372,6 +387,7 @@ function paint(){
         renderer.shadowMap.needsUpdate=true
         renderer.shadowMap.type=T.PCFSoftShadowMap
       }
+      if(houses.group.visible)houses.look(camera)
       renderer.setClearColor(background,ortho?0:1)
       renderer.render(scene,camera)
     }catch(error){
@@ -598,6 +614,13 @@ on('full',async()=>{
   if(document.fullscreenElement)await document.exitFullscreen()
   else try{await document.documentElement.requestFullscreen()}catch{panel('full','Volledig scherm','<p>Deze browser ondersteunt geen volledig scherm. Open het bestand in een apart browservenster.</p>')}
 })
+function setHouses(value){
+  showHouses=value
+  try{localStorage.setItem(housesKey,value?'aan':'uit')}catch{ /* The choice lasts until the page closes. */ }
+  updateLayers()
+  draw()
+}
+on('houses',()=>setHouses(!showHouses))
 on('grid',()=>{grid=!grid;$('grid').classList.toggle('active',grid);draw()})
 on('measure',()=>{
   exitSun()
@@ -752,6 +775,7 @@ function sync(){
     $('frameOptions').hidden=!included('pergola')
     $('plantControls').hidden=plan
     for(const button of $('species').children)button.setAttribute('aria-pressed',String(button.dataset.kind===species&&growth!=='bare'))
+    for(const button of $('cover').children)button.setAttribute('aria-pressed',String(button.dataset.cover===cover))
     for(const button of $('growth').children){
       button.disabled=!included('pergola')
       button.setAttribute('aria-pressed',String(button.id===growth))
@@ -1006,6 +1030,7 @@ function showDesign(){
         <div id="growth" role="group" aria-label="Bladgroei">
           <button id="bare">Kaal frame</button><button id="april">Apr</button><button id="mei">Mei</button><button id="summer">Jun</button><button id="augustus">Aug</button><button id="winter">Winter</button>
         </div>
+        <div id="cover" class="studySwitch" role="group" aria-label="Dichtheid van het blad">${Object.entries(coverNames).map(([k,label])=>`<button data-cover="${k}">${label}</button>`).join('')}</div>
       </div>
     </div>
     <div id="route">
@@ -1039,7 +1064,7 @@ function showDesign(){
     <h3>Verbinding door het gras</h3>
     <p>Reken als vuistregel met 56 tot 66 cm van midden tot midden. Probeer de afstand in het gras met losse markeringen. Op de plattegrond verbinden de lijnen de middelpunten van de eerste twee tegels.</p>
     <h3>Bladverliezende klimplanten</h3>
-    <p>De palen staan met hun hart 20 cm voorbij de band bij de goot. Twee klimplanten groeien erlangs over de liggers. De beelden tonen een volgroeid voorbeeld bij gelijk licht. Kies Zon om de lichtinval per datum te bekijken.</p>
+    <p>De palen staan met hun hart 20 cm voorbij de band bij de goot. Twee klimplanten groeien erlangs over de liggers. De beelden tonen een volwassen, gesnoeide plant bij gelijk licht. De eerste jaren is het dak veel opener. Kies Zon om de lichtinval per datum te bekijken.</p>
     <p>Op de plattegrond zie je de vloer en de palen. De stippellijn markeert de dakrand.</p>
     <p class="sunInfo">Schetsontwerp. Controleer de positie van de regenpijp en de beugels ter plaatse. Balkmaten en afstanden zijn voorlopig. De bevestiging aan de gevel, windbelasting, fundering en afwatering vragen nog om technische uitwerking.</p>`,true)
   bindSwitches()
@@ -1117,6 +1142,12 @@ function showDesign(){
   on('plantsStudy',()=>study('planten'))
   on('seatStudy',()=>study('zitplek'))
   for(const button of $('species').children)button.onclick=()=>setPlant(button.dataset.kind,growth==='bare'?'mei':growth)
+  for(const button of $('cover').children)button.onclick=()=>{
+    cover=button.dataset.cover
+    updateLayers()
+    sync()
+    draw()
+  }
   for(const button of $('growth').children)button.onclick=()=>setPlant(species,button.id)
   on('shade',()=>showSun(date.slice(0,5)+(sampleDates[phases.indexOf(growth)]||(growth==='winter'?'12-21':'06-21'))))
   updateLayers()
@@ -1317,7 +1348,7 @@ function updateSun(){
     $('alt').textContent=altitude<=0?'Zon aan de horizon':Math.round(azimuth)%360+'° '+compassName(azimuth)+' · '+Math.round(altitude)+'° hoog'
     $('sunDot').setAttribute('cx',300*(minutes-day.rise)/(day.set-day.rise))
     $('sunDot').setAttribute('cy',84-Math.max(0,altitude)*1.13)
-    $('orientation').textContent=(manual?'Eigen richting ':'Schatting ≈ ')+bearing+'° '+compassName(bearing)
+    $('orientation').textContent=(manual?'Eigen richting ':'Kaart ≈ ')+bearing+'° '+compassName(bearing)
   }
   draw()
 }
@@ -1334,9 +1365,9 @@ function changeDay(next){
   })
   $('sunArc').setAttribute('d','M'+points.join(' L'))
   updateLayers()
-  const {leaves,clusters,buds}=stage(date,species)
+  const {growth:share,clusters,buds}=stage(date,species,cover)
   const detail=buds>0?' · bloei':clusters>0?(species==='druif'?' · druiventrossen':' · bloei'):''
-  $('foliage').textContent=plants[species]+' · '+(leaves===0?'kale ranken':leaves===1?'vol blad':'gedeeltelijk blad')+detail
+  $('foliage').textContent=plants[species]+' · '+(share===0?'kale ranken':(share===1?'volgroeid':'gedeeltelijk blad')+' · dichtheid '+coverNames[cover].toLowerCase())+detail
   updateSun()
 }
 function exitSun(){
@@ -1378,15 +1409,16 @@ function showSun(startDate=date){
       <input id="time" aria-label="Nederlandse tijd" type="range" step="1">
     </div>
     <div class="dayEnds"><span>Op <b id="rise"></b></span><span id="alt"></span><span>Onder <b id="set"></b></span></div>
-    <label class="row">Schaduw van buren <small>geschat</small><input type="checkbox" id="neighbors" ${neighbors?'checked':''}></label>
+    <label class="row">Huizen eromheen <small>in 3D</small><input type="checkbox" id="seeHouses" ${showHouses?'checked':''}></label>
+    <label class="row">Schaduw van buren<input type="checkbox" id="neighbors" ${neighbors?'checked':''}></label>
     <div class="structures">${switches()}</div>
     <p id="foliage"></p>
     <details id="settings"><summary>Tuinrichting <b id="orientation"></b></summary>
       <p>Ga bij de achterpui staan. Richt je telefoon recht de tuin in, parallel aan het pad. Lees de kompasrichting af, liefst op afstand van metaal.</p>
       <label class="row">Graden vanaf noord <input id="bearing" type="number" inputmode="numeric" min="0" max="359" step="1" value="${bearing}"></label>
-      <button id="estimateBearing">Herstel schatting van ${estimatedBearing}°</button>
+      <button id="estimateBearing">Herstel kaartrichting van ${mapBearing}°</button>
     </details>
-    <p class="sunInfo">De bladgroei is een seizoensindicatie. Nederlandse tijd · helder weer. De woning en schuttingen tellen ook in de plattegrond mee. De tuinrichting is afgeleid uit fotoschaduwen. De berging en omliggende huizen zijn benaderingen. Bomen buiten de tuin ontbreken.</p>
+    <p class="sunInfo">De bladgroei is een seizoensindicatie. Nederlandse tijd · helder weer. De woning en schuttingen tellen ook in de plattegrond mee. De tuinrichting komt van de kaart (© OpenStreetMap-bijdragers), de plek van de huizen achter de tuin uit de bouwtekeningen. Hun hoogte is gemeten in foto’s, op ongeveer 25 cm nauwkeurig. Bomen buiten de tuin ontbreken.</p>
     <button class="primary" id="resetLight">Terug naar renderlicht</button>`,true))return
   solar=true
   on('seatFromSun',()=>study('zitplek'))
@@ -1401,10 +1433,11 @@ function showSun(startDate=date){
     else e.target.value=date
   }
   $('time').oninput=e=>{minutes=Number(e.target.value);updateSun()}
+  $('seeHouses').onchange=e=>setHouses(e.target.checked)
   $('neighbors').onchange=e=>{neighbors=e.target.checked;updateLayers();draw()}
   function setBearing(value){
     manual=value!==null
-    bearing=value??estimatedBearing
+    bearing=value??mapBearing
     $('bearing').value=bearing
     try{
       if(manual)localStorage.setItem(bearingKey,String(bearing))
@@ -1431,6 +1464,7 @@ on('guide',()=>panel('guide','Bediening',`
   ${row('Draaien','Slepen')}${row('Verschuiven','Rechtermuisknop')}
   ${row('Zoomen','Scrollen of knijpen')}${row('Onderdeel bekijken','Aanklikken')}
   <p>Kies bij Inmeten een groep en tik op een maat. Oranje met ≈ betekent geschat. Gebruik de pijl bovenaan om je laatste wijziging terug te draaien.</p>
+  <p>De knop met het huisje toont of verbergt de huizen eromheen. Staat een huis voor de tuin, dan wordt het doorzichtig.</p>
   <p>Bij gewijzigde afmetingen zie je het interactieve model. Beelden bevat de oorspronkelijke renders. De bomen aan de horizon zijn een sfeerindicatie.</p>
   <p>Op de plattegrond verschuif je met één vinger. Kies Afstand meten en tik op twee punten voor een horizontale modelmaat. Druk op Esc of tik nogmaals op het gereedschap om te stoppen.</p>
   <p>Elk camerastandpunt opent met een Blender-render. Tijdens het bewegen zie je het interactieve model. Met Herstel beeld keer je terug naar het vaste standpunt.</p>

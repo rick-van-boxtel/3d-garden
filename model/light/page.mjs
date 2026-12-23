@@ -29,7 +29,7 @@ function panel(d,i){
   <h2>${i<=2?'Zon tussen de ranken':i<=4?'Het dak groeit dicht':'Schaduw bij de pui'}</h2>
   <div class="stats">${stat(d.direct[6],'directe zon door de pui')}${stat(d.shade[6],'schaduw op tafel')}</div>
   <p>100% is de hoeveelheid directe zon die op deze dag via de pui binnenkomt zonder pergola, overkapping of tuinmeubels. De schaduw is het gemiddelde deel van het tafelblad tussen 12 en 16 uur.</p>
-  <p class="note">${i>=5?`Met de eerdere open strook kwam circa ${d.direct[9]}% van de directe zon binnen. Met een volledig begroeid dak op datzelfde hogere frame is dat ${d.direct[11]}%.`:i===4?'Het tijdstip waarop het blad uitloopt kan per jaar verschillen. In mei heeft dat veel invloed op de schaduw.':`Zonder klimplant zou met dezelfde latten en kabels ${d.direct[2]}% van de directe zon binnenkomen. Ook de kale ranken geven wat schaduw.`}</p>
+  <p class="note">${i>=5?`Met de eerdere open strook kwam circa ${d.direct[9]}% van de directe zon binnen. Met een doorlopend begroeid dak op datzelfde hogere frame is dat ${d.direct[11]}%.`:i===4?'Het tijdstip waarop het blad uitloopt kan per jaar verschillen. In mei heeft dat veel invloed op de schaduw.':`Zonder klimplant zou met dezelfde latten en kabels ${d.direct[2]}% van de directe zon binnenkomen. Ook de kale ranken geven wat schaduw.`}</p>
  </article>
  <section class="day${i} compare">
   <h2>Wat bereikt de woonkamervloer?</h2>
@@ -43,7 +43,7 @@ function panel(d,i){
   <table><thead><tr><th>Dragers</th><th>Zon via<br>de pui</th><th>Hemellicht<br>op 2 m</th><th>Schaduw<br>op tafel</th></tr></thead>
   <tbody>${tableRow('13 latten',5,d)}${tableRow('7 latten + 6 kabels',6,d)}${tableRow('13 kabels',7,d)}</tbody></table>
   <p>Hemellicht is het directe licht van de bewolkte hemel op 80 cm hoogte, 2 m binnen de gevel. De bestaande tuin is 100%.</p>
-  <p>Bij de drie geteste tuinrichtingen komt met zeven latten circa ${Math.min(...range)}–${Math.max(...range)}% van de directe zon via de pui binnen.</p>
+  <p>Als de kaartrichting vijf graden afwijkt, komt met zeven latten circa ${[...new Set([Math.min(...range),Math.max(...range)])].join(' tot ')}% van de directe zon via de pui binnen.</p>
  </section>`
 }
 const template=`<!doctype html>
@@ -65,10 +65,10 @@ ${radios}<nav aria-label="Kies een dag">${labels}</nav>
  ${days.map(d=>`<div class="bar"><span>${d.date}</span><div><i style="width:${d.direct[6]}%"></i></div><b>${d.direct[6]}%</b></div>`).join('')}
 </section>
 <details><summary>Hoe zeker is deze uitkomst?</summary>
-<p>Dit zijn modeluitkomsten voor 2026 op basis van de oorspronkelijke tuinmaten. De richting is geschat op 185° vanaf het noorden, met extra berekeningen op 170° en 200°. De pergola is 5,33 × 3,50 m, de bovenkant ligt circa 2,77 m boven het terras. Het eerdere alternatief met 1,60 m open ruimte en 13 kabels lag 25 cm hoger. De datumkeuze gebruikt de oorspronkelijke maten, ook als je de 3D-tuin op dit apparaat hebt aangepast.</p>
-<p>De referentie is de tuin zonder nieuwe constructies of meubels. Het ontwerp bevat de pergola, de overkapping van 3 × 3 m, de hoekbank, de tafel en acht stoelen. Schuttingen, de haag en geschatte bebouwing tellen mee. De woonkamer is gemodelleerd als een lege vloer van circa 5,40 × 5,30 m. De vloerkaarten zijn berekend in vakken van 5 cm.</p>
+<p>Dit zijn modeluitkomsten voor 2026 op basis van de oorspronkelijke tuinmaten. De richting is 182° vanaf het noorden volgens de gebouwomtrek op de kaart, met extra berekeningen op 177° en 187°. De pergola is 5,33 × 3,50 m, de bovenkant ligt circa 2,77 m boven het terras. Het eerdere alternatief met 1,60 m open ruimte en 13 kabels lag 25 cm hoger. De datumkeuze gebruikt de oorspronkelijke maten, ook als je de 3D-tuin op dit apparaat hebt aangepast.</p>
+<p>De referentie is de tuin zonder nieuwe constructies of meubels. Het ontwerp bevat de pergola, de overkapping van 3 × 3 m, de hoekbank, de tafel en acht stoelen. Schuttingen, de haag en de huizen, garages en bergingen eromheen tellen mee. Hun plek komt uit de bouwtekeningen, de hoogte achter de tuin uit foto's. De woonkamer is gemodelleerd als een lege vloer van circa 5,40 × 5,30 m. De vloerkaarten zijn berekend in vakken van 5 cm.</p>
 <p>Elke tien minuten is de directe zon berekend uit de zonnestand en het beschenen glasoppervlak, gewogen naar de invalshoek. De zonsterkte loodrecht op de stralen is constant gehouden. Voor hemellicht is het CIE-model voor een bewolkte hemel gebruikt. Andere ramen, glascoatings, reflecties, gordijnen en weersgegevens ontbreken. De percentages zeggen niets rechtstreeks over binnentemperatuur of totale helderheid.</p>
-<p>De seizoensbeelden zijn illustraties van een volwassen druif. De cijfers horen bij de gekozen datum. Op 21 juni laat het model met 40% minder bladeren circa ${days[5].direct[10]}% zon door, tegenover ${days[5].direct[6]}% bij volle groei. In de eerste jaren kan dat aanzienlijk meer zijn. De kabels en balken zijn schematisch. Bevestiging, kabelspanning en belasting door wind en nat blad moeten nog technisch worden beoordeeld.</p>
+<p>De seizoensbeelden zijn illustraties van een volwassen druif die elke winter wordt gesnoeid. De cijfers horen bij de gekozen datum. Op 21 juni laat het model circa ${days[5].direct[6]}% van de directe zon door. Bij een heel dichte, nauwelijks gesnoeide plant is dat ${days[5].direct[10]}%. In de eerste jaren komt er aanzienlijk meer binnen. De kabels en balken zijn schematisch. Bevestiging, kabelspanning en belasting door wind en nat blad moeten nog technisch worden beoordeeld.</p>
 </details><footer>Tuin 33 &nbsp; / &nbsp; Lichtstudie · Indicatieve waarden</footer></main></body></html>`
 
 export async function lightPage(standalone=false){

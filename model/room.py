@@ -97,7 +97,7 @@ scene.cycles.sample_clamp_indirect=8
 scene.cycles.seed=17
 scene.view_settings.view_transform='AgX'
 scene.view_settings.look='AgX - Medium Low Contrast'
-scene.view_settings.exposure=3.25 if 'interieur' in args else 1.85
+exposure=3.25 if 'interieur' in args else 1.85
 scene.world=bpy.data.worlds.new('Hemel')
 scene.world.use_nodes=True
 nodes=scene.world.node_tree.nodes
@@ -123,13 +123,10 @@ scene.collection.objects.link(light)
 # Same dates and local time as the daylight study. Each layer groups leaves
 # that emerge and drop together, preserving the underlying vine geometry.
 seasons=json.loads((root/('model/interior/dates.json' if 'interieur' in args else 'model/light/seasons.json')).read_text())
-directionJS="""import {daylight,direction} from './solar.mjs'
-console.log(JSON.stringify(process.argv.slice(1).map(date=>{
- const [x,y,z]=direction(daylight('2026-'+date).position(780),185)
- return [-x,-z,-y]
-})))"""
-vectors=json.loads(subprocess.check_output(['node','--input-type=module','-e',directionJS,
-                                            *[s['date'] for s in seasons]],cwd=root))
+skyJS="""import {roomSky} from './model/light/sky.mjs'
+console.log(JSON.stringify(process.argv.slice(1).map(date=>roomSky('2026-'+date))))"""
+skies=json.loads(subprocess.check_output(['node','--input-type=module','-e',skyJS,
+                                          *[s['date'] for s in seasons]],cwd=root))
 leaf_tones={
  'mei':['61953a','82b341','97bc41','9fc449','679535','abcb55','50792d'],
  'zomer':['36552a','507334','608239','759742','466c34','8dac46','314d28'],
@@ -140,6 +137,7 @@ leaves=[]
 for ob in scene.objects:
     if ob.name.startswith('Loof'):
         leaves.append(ob)
+        if ob.name.endswith('_Tak'):continue
         mat=ob.data.materials[0].copy()
         ob.data.materials[0]=mat
         nt=mat.node_tree
@@ -174,11 +172,12 @@ for name in args:
     view,weather,variant,*suffix=name.split('-')
     season=suffix[0] if suffix else 'winter'
     idx=next(i for i,s in enumerate(seasons) if s['id']==season)
-    light.rotation_euler=Vector(point(*vectors[idx])).to_track_quat('-Z','Y').to_euler()
+    x,y,z=skies[idx]['direction']
+    light.rotation_euler=Vector(point(-x,-z,-y)).to_track_quat('-Z','Y').to_euler()
     for ob in leaves:
         group,material_name=ob.name.split('_')
         ob.hide_render=variant=='nu' or str(idx) not in group
-        if not ob.hide_render:
+        if not ob.hide_render and material_name!='Tak':
             tone=leaf_tones[season][int(material_name[-1])]
             rgba=tuple((c/255)**2.2 for c in bytes.fromhex(tone))+(1,)
             shaders=ob.data.materials[0].node_tree.nodes
@@ -188,9 +187,17 @@ for name in args:
     cam.location=point(*eye)
     cam.rotation_euler=(Vector(point(*aim))-cam.location).to_track_quat('-Z','Y').to_euler()
     sunny=weather=='zon'
-    sun.energy=9 if sunny else 0
-    gradient.inputs[3].default_value=1.25 if sunny else .95
-    gradient.inputs[4].default_value=.85 if sunny else 2.85
+    # Light follows the season. Exposure is fixed per type of weather, because
+    # a sunny day is many times brighter than an overcast one.
+    lux=skies[idx]
+    unit=9/90000 if sunny else 2.85/6500
+    scene.view_settings.exposure=exposure+(.5 if sunny else 0)
+    sun.energy=lux['sun']*unit if sunny else 0
+    # Radiance at the horizon and the zenith. Their hemispherical sum is the
+    # diffuse light on level ground, for a CIE overcast sky with a ratio of 1 to 3.
+    zenith=9*lux['overcast']/(7*pi) if not sunny else lux['sky']/pi
+    gradient.inputs[3].default_value=unit*(1.2*zenith if sunny else zenith/3)
+    gradient.inputs[4].default_value=unit*(.9*zenith if sunny else zenith)
     bg.inputs[0].default_value=(.63,.78,1,1) if sunny else (.85,.92,1,1)
     for ob in scene.objects:
         if ob.name.startswith(('pergola_','Ranken_')): ob.hide_render=variant=='nu'

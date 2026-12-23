@@ -1,74 +1,88 @@
 {
   "zomer": {
-    "design": 15,
-    "thin": 25,
-    "pergola": 15
+    "design": 27,
+    "full": 17,
+    "young": 43,
+    "pergola": 27
   },
   "september": {
-    "design": 18,
-    "thin": 26,
-    "pergola": 18
+    "design": 25,
+    "full": 18,
+    "young": 40,
+    "pergola": 25
   },
   "herfst": {
-    "design": 41,
-    "thin": 48,
-    "pergola": 41
+    "design": 47,
+    "full": 40,
+    "young": 55,
+    "pergola": 47
   },
   "november": {
-    "design": 60,
-    "thin": 62,
-    "pergola": 69
+    "design": 68,
+    "full": 65,
+    "young": 70,
+    "pergola": 71
   },
   "winter": {
-    "design": 67,
-    "thin": 67,
-    "pergola": 79
+    "design": 77,
+    "full": 77,
+    "young": 77,
+    "pergola": 80
   },
   "months": [
     {
-      "design": 17,
-      "thin": 27,
-      "pergola": 17
+      "design": 30,
+      "full": 19,
+      "young": 44,
+      "pergola": 30
     },
     {
-      "design": 15,
-      "thin": 24,
-      "pergola": 15
+      "design": 24,
+      "full": 15,
+      "young": 40,
+      "pergola": 24
     },
     {
-      "design": 16,
-      "thin": 25,
-      "pergola": 16
+      "design": 24,
+      "full": 16,
+      "young": 40,
+      "pergola": 24
     },
     {
-      "design": 21,
-      "thin": 28,
-      "pergola": 21
+      "design": 27,
+      "full": 21,
+      "young": 40,
+      "pergola": 27
     },
     {
-      "design": 37,
-      "thin": 43,
-      "pergola": 37
+      "design": 42,
+      "full": 36,
+      "young": 51,
+      "pergola": 42
     },
     {
-      "design": 57,
-      "thin": 61,
-      "pergola": 64
+      "design": 62,
+      "full": 58,
+      "young": 66,
+      "pergola": 65
     },
     {
-      "design": 66,
-      "thin": 66,
+      "design": 75,
+      "full": 75,
+      "young": 75,
       "pergola": 78
     }
   ],
   "summer": {
-    "design": 16,
-    "thin": 25,
-    "pergola": 16
+    "design": 26,
+    "full": 16,
+    "young": 41,
+    "pergola": 26
   },
   "autumn": {
-    "design": 39,
-    "thin": 44,
-    "pergola": 41
+    "design": 43,
+    "full": 37,
+    "young": 52,
+    "pergola": 44
   }
 }

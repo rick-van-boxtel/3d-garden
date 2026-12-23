@@ -13,8 +13,8 @@ month = np.array([int(d[:2]) for d in dates])[day]
 def comparison(mask):
     total = (rows[mask,:,4]*rows[mask,:,6]).sum(axis=0)
     assert total[0]>0
-    assert total[2]<=total[1]<=total[0] and total[2]<=total[6]<=total[0]
-    return {key:round(100*total[i]/total[0]) for i,key in [(2,'design'),(6,'thin'),(1,'pergola')]}
+    assert total[6]<=total[2]<=total[7]<=total[0] and total[2]<=total[1]
+    return {key:round(100*total[i]/total[0]) for i,key in [(2,'design'),(6,'full'),(7,'young'),(1,'pergola')]}
 
 report = {entry['id']: comparison(day==dates.index(entry['date'])) for entry in json.loads((root/'dates.json').read_text())}
 report['months'] = [comparison(month==m) for m in range(6,13)]

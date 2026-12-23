@@ -28,8 +28,9 @@ int build(int a,int b){
  }
  tree.push_back(n);return tree.size()-1;
 }
+// Annual canes have rank -2 and are absent between pruning and new growth.
 struct Ray{
- V o,d,inv;int active;float leaf;
+ V o,d,inv;int active;float leaf;bool canes;
  void walk(int k){
  auto &n=tree[k];if(!(n.mask&active)||n.rank>leaf)return;
  V u=n.lo-o,w=n.hi-o;
@@ -37,7 +38,7 @@ struct Ray{
  if(max(max(0.f,min(z,Z)),max(min(x,X),min(y,Y)))>min(max(z,Z),min(max(x,X),max(y,Y))))return;
  if(n.l>=0){walk(n.l);if(active)walk(n.r);return;}
  for(int j=-n.l-1;j<n.r;j++){
- auto&t=ts[j];int m=t.m;if(!(m&active)||t.rank>leaf)continue;
+ auto&t=ts[j];int m=t.m;if(!(m&active)||t.rank>leaf||(t.rank==-2&&!canes))continue;
  V p=d.cross(t.c);float det=t.b.dot(p);if(abs(det)<1e-10)continue;
  V s=o-t.a;float a=s.dot(p)/det;if(a<0||a>1)continue;
  V q=s.cross(t.b);float b=q.dot(d)/det;if(b<0||a+b>1)continue;
@@ -45,20 +46,20 @@ struct Ray{
  }
  }
 };
-int test(V o,V d,float leaf,int mask=ALL){
- Ray r={o,d,{1/d.x,1/d.y,1/d.z},mask,leaf};r.walk(tree.size()-1);return r.active;
+int test(V o,V d,float leaf,bool canes,int mask=ALL){
+ Ray r={o,d,{1/d.x,1/d.y,1/d.z},mask,leaf,canes};r.walk(tree.size()-1);return r.active;
 }
 bool glass(float x,float y){
  if(y<.15||y>2.46)return false;
  return (x>4.902&&x<5.6855)||(x>5.7495&&x<6.593)||(x>7.602&&x<8.423)||(x>6.698&&x<7.497&&y>.193&&y<2.417);
 }
 double frac(double v){return v-floor(v);}
-struct Sun{int b,i,t;float leaf;V d;};
+struct Sun{int b,i,t;float leaf;int canes;V d;};
 int main(int argc,char**argv){
  ifstream f("mesh",ios::binary);Tri tr;while(f.read((char*)&tr,sizeof(tr)))ts.push_back(tr);
  if(ts.empty())return 1;
  build(0,ts.size());for(auto&t:ts){t.b=t.b-t.a;t.c=t.c-t.a;}
- vector<Sun> sun;Sun s;ifstream file("sun.txt");while(file>>s.b>>s.i>>s.t>>s.leaf>>s.d.x>>s.d.y>>s.d.z)sun.push_back(s);
+ vector<Sun> sun;Sun s;ifstream file("sun.txt");while(file>>s.b>>s.i>>s.t>>s.leaf>>s.canes>>s.d.x>>s.d.y>>s.d.z)sun.push_back(s);
  if(sun.empty())return 1;
  int days=0;for(auto&r:sun)days=max(days,r.i+1);
  const int W=108,H=106;int N=argc>1?atoi(argv[1]):3000;
@@ -67,21 +68,21 @@ int main(int argc,char**argv){
  vector<int> maps(beamOnly?0:days*K*W*H,0);
  #pragma omp parallel for schedule(dynamic)
  for(int i=0;i<sun.size();i++){
- auto [b,md,t,l,d]=sun[i];int count=0;
- int n=b==185?N:N/3;
+ auto [b,md,t,l,canes,d]=sun[i];int count=0;
+ int n=b==182?N:N/3;
  for(int j=0;j<n;j++){
  float x=4.902+3.521*frac(j*.7548776662+.137*i),y=.15+2.31*frac(j*.569840291+.296*i);
  if(!glass(x,y))continue;
- int m=test({x,y,-.08},d,l);count++;
+ int m=test({x,y,-.08},d,l,canes);count++;
  for(int k=0;k<K;k++)through[i][k]+=(m>>k&1);
  }
  for(double&v:through[i])v/=count;
- if(beamOnly||b!=185)continue;
+ if(beamOnly||b!=182)continue;
  {
  // Sun on the horizontal tabletop, 12-16h statistics are computed downstream.
  for(int j=0;j<240;j++){
  float x=5.225+2.4*(frac(j*.7548776662+.17*i)-.5),z=1.58+.95*(frac(j*.569840291+.26*i)-.5);
- int m=test({x,.815f,z},d,l);
+ int m=test({x,.815f,z},d,l,canes);
  for(int k=0;k<K;k++)table[i][k]+=(m>>k&1)/240.;
  }}
  for(int v=0;v<H;v++){
@@ -90,7 +91,7 @@ int main(int argc,char**argv){
  for(int a=0;a<W;a++){
  float x=9.335f-(a+.5f)*.05f;
  if(!glass(x+u*d.x,h))continue;
- int m=test({x,.10f,z},d,l);
+ int m=test({x,.10f,z},d,l,canes);
  for(int k=0;k<K;k++)if((m>>k)&1){
  floorArea[i][k]+=.0025;
  int j=((md*K+k)*H+v)*W+a;
@@ -102,7 +103,7 @@ int main(int argc,char**argv){
  }
  ofstream result("sun.csv");
  for(int i=0;i<sun.size();i++){
- auto [b,md,t,l,d]=sun[i];
+ auto [b,md,t,l,canes,d]=sun[i];
  for(int k=0;k<K;k++)result<<b<<','<<md<<','<<t<<','<<l<<','<<d.z<<','<<k<<','<<through[i][k]<<','<<table[i][k]<<','<<floorArea[i][k]<<'\n';
  }
  if(beamOnly)return 0;
@@ -113,7 +114,7 @@ int main(int argc,char**argv){
  #pragma omp parallel for schedule(dynamic)
  for(int idx=0;idx<days*5;idx++){
  int md=idx/5,zone=idx%5;
- float l=0;for(auto&r:sun)if(r.i==md){l=r.leaf;break;}
+ float l=0;bool canes=false;for(auto&r:sun)if(r.i==md){l=r.leaf;canes=r.canes;break;}
  mt19937 gen(33+zone);uniform_real_distribution<float> rnd(0,1);
  int n=zone?N*14:N*60;
  for(int i=0;i<n;i++){
@@ -128,7 +129,7 @@ int main(int argc,char**argv){
  d=origin-point;origin=point;if(d.y<=0)continue;
  float r2=d.dot(d);d=d*(1/sqrt(r2));weight=d.z*d.y*(1+2*d.y)/r2;
  }
- int m=test(origin,d,l);
+ int m=test(origin,d,l,canes);
  for(int k=0;k<K;k++)if(m>>k&1)sky[idx][k]+=weight;
  }
  }

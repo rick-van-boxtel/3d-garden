@@ -148,12 +148,12 @@ export function designLayer(model,redraw){
     }
     const vine=trainedVine(items.pergola,materials,species)
     root.add(...vine)
-    const [,leaves,fruit,flowers]=vine
-    buds=flowers?.geometry
+    const [,leaves,fruit]=vine
+    buds=vine.find(o=>o.userData.buds)?.geometry
     canopy=leaves.geometry
     bunches=fruit.geometry
   }
-  function display(pergola,shelter,leafAmount,cutaway=false,bare=false,clusterAmount=0,budAmount=0,showFurniture={},rainOptions={}){
+  function display(pergola,shelter,leafAmount,cutaway=false,bare=false,clusterAmount=0,budAmount=0,showFurniture={},rainOptions={},canes=true){
     for(const [key,layout] of Object.entries(pending)){
       if(!(key==='pergola'?pergola:shelter)||showFurniture[key]===false)continue
       const makeSet=key==='pergola'?diningSet:loungeSet
@@ -161,8 +161,8 @@ export function designLayer(model,redraw){
       delete pending[key]
     }
     for(const part of root.children){
-      const {design,roof,vine,cover,border}=part.userData
-      part.visible=(design==='pergola'?pergola:shelter)&&!(part.userData.furniture&&showFurniture[design]===false)&&!(cutaway&&roof)&&!((cutaway||bare)&&vine)
+      const {design,roof,vine,cover,border,annual}=part.userData
+      part.visible=(design==='pergola'?pergola:shelter)&&!(part.userData.furniture&&showFurniture[design]===false)&&!(cutaway&&roof)&&!((cutaway||bare)&&vine)&&!(annual&&!canes)
         &&!(cover&&rainOptions.cover===false)&&!(border&&rainOptions.border===false)
     }
     for(const [mesh,fraction] of [[canopy,leafAmount],[bunches,clusterAmount],[buds,budAmount]]){
@@ -202,31 +202,35 @@ function cutMesh({vertices,faces},cx,cy,cz){
 // Mesh batches use the garden's [x,z,height] frame, converted to Three Y-up.
 function trainedVine(pergola,materials,species){
   const {stems,leaves,clusters,colors,buds}=vines(pergola,species)
-  const branches=[],faces=[]
   const palette=['36552a','507334','608239','759742','466c34','8dac46','314d28'].map(hex=>new T.Color('#'+hex))
   const v=([x,z,h])=>new T.Vector3(x,h,z)
-  for(const [a,b,r] of stems){
-    const from=v(a),to=v(b),axis=to.clone().sub(from).normalize()
-    const first=branches.length/3
-    const u=new T.Vector3(1,0,0)
-    if(Math.abs(axis.x)>.9)u.set(0,0,1)
-    u.cross(axis).normalize().multiplyScalar(r)
-    const w=axis.clone().cross(u)
-    for(const p of [from,to]){
+  // This year's canes are a separate mesh, hidden between pruning and new growth.
+  const [wood,shoots]=[false,true].map(annual=>{
+    const branches=[],faces=[]
+    for(const [a,b,r] of stems.filter(stem=>stem[3]===annual)){
+      const from=v(a),to=v(b),axis=to.clone().sub(from).normalize()
+      const first=branches.length/3
+      const u=new T.Vector3(1,0,0)
+      if(Math.abs(axis.x)>.9)u.set(0,0,1)
+      u.cross(axis).normalize().multiplyScalar(r)
+      const w=axis.clone().cross(u)
+      for(const p of [from,to]){
+        for(let i=0;i<6;i++){
+          const angle=i*Math.PI/3
+          branches.push(...p.clone().addScaledVector(u,Math.cos(angle)).addScaledVector(w,Math.sin(angle)).toArray())
+        }
+      }
       for(let i=0;i<6;i++){
-        const angle=i*Math.PI/3
-        branches.push(...p.clone().addScaledVector(u,Math.cos(angle)).addScaledVector(w,Math.sin(angle)).toArray())
+        const j=first+i,k=first+(i+1)%6
+        faces.push(j,k,k+6,j,k+6,j+6)
       }
     }
-    for(let i=0;i<6;i++){
-      const j=first+i,k=first+(i+1)%6
-      faces.push(j,k,k+6,j,k+6,j+6)
-    }
-  }
-  const wood=new T.BufferGeometry()
-  wood.setAttribute('position',new T.Float32BufferAttribute(branches,3))
-  wood.setIndex(faces)
-  wood.computeVertexNormals()
+    const geometry=new T.BufferGeometry()
+    geometry.setAttribute('position',new T.Float32BufferAttribute(branches,3))
+    geometry.setIndex(faces)
+    geometry.computeVertexNormals()
+    return geometry
+  })
   // Keep each compound leaf and cluster together as the season changes.
   function batch(items,tones){
     const geometry=new T.BufferGeometry(),indices=[],vertices=[],rgb=[]
@@ -251,7 +255,12 @@ function trainedVine(pergola,materials,species){
   }
   const tones=colors.map(hex=>new T.Color('#'+hex))
   const meshes=[new T.Mesh(wood,materials.Tak),batch(leaves,palette),batch(clusters,tones)]
-  if(buds.length)meshes.push(batch(buds,tones))
+  if(buds.length){
+    meshes.push(batch(buds,tones))
+    meshes.at(-1).userData.buds=true
+  }
+  meshes.push(new T.Mesh(shoots,materials.Tak))
+  meshes.at(-1).userData.annual=true
   for(const mesh of meshes){
     mesh.castShadow=mesh.receiveShadow=true
     mesh.userData.design='pergola'

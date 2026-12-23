@@ -69,7 +69,7 @@ export function openStudy({mode,initialKind,initialMonth,p,bearing,renderURL,app
         ${slider('seatAngle','Richting naar de tuin',0,359,1,bearing)}
         <button class="resetSeat">Herstel instellingen</button>
         <p class="fine">De stippellijn volgt het zonlicht naar je gezicht van 09.00 tot 17.00 uur. De stip geeft aan waar blad op dat tijdstip de straal kan onderscheppen.</p>
-        <details><summary>Uitgangspunten</summary><p>Je zit in het midden, met je gezicht op 1,20 m hoogte. Bladhoogte ≈ ${metres(canopyHeight(p))}. De beginrichting komt uit de zonstudie, standaard geschat op 185°. Aanpassingen hier zijn tijdelijk. Deze tekening houdt geen rekening met bewolking, bladgroei, latten of omliggende gebouwen.</p></details>
+        <details><summary>Uitgangspunten</summary><p>Je zit in het midden, met je gezicht op 1,20 m hoogte. Bladhoogte ≈ ${metres(canopyHeight(p))}. De beginrichting komt uit de zonstudie, standaard 182° volgens de kaart. Aanpassingen hier zijn tijdelijk. Deze tekening houdt geen rekening met bewolking, bladgroei, latten of omliggende gebouwen.</p></details>
         <details><summary>Voorjaarszon in Kaatsheuvel</summary><p>In mei is de gemiddelde dagelijkse zonnestraling hier al ongeveer 92% van die in juni. De etmaaltemperatuur is gemiddeld 13,7 °C in mei en 16,9 °C in juni. Dat maakt mei een goede maand om de gewenste schaduw te testen.</p><p><a href="https://github.com/rivm-syso/COVID-seasonality/blob/main/data/mean_weatherNL/result%20%2815%29.txt" target="_blank" rel="noopener noreferrer">KNMI-daggegevens via RIVM</a> · Gilze-Rijen, 2000–2022.</p></details>
       </section>
     </div>`

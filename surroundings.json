@@ -1,0 +1,27 @@
+{
+  "about": "Metres in the garden frame, x along the facade and z towards the rear. Footprints and ridge directions follow the as-built and site drawings of the development. Drawings of the elevations behind the garden are missing: eave, ridge and garden buildings are measured in photos.",
+  "eave": 5.8,
+  "ridge": 10.3,
+  "houses": [
+    {"walls": [4.80, 11.11, 20.34, 31.73], "roof": [4.41, 11.50, 19.89, 32.18], "ridge": "z"},
+    {"walls": [11.11, 16.91, 20.66, 31.43], "roof": [7.955, 17.36, 20.27, 31.82], "ridge": "x"},
+    {"walls": [24.02, 36.13, 20.66, 31.43], "roof": [23.57, 36.58, 20.27, 31.82], "ridge": "x"},
+    {"walls": [43.24, 49.04, 20.66, 31.43], "roof": [42.79, 52.195, 20.27, 31.82], "ridge": "x"},
+    {"walls": [49.04, 55.35, 20.34, 31.73], "roof": [48.65, 55.74, 19.89, 32.18], "ridge": "z"}
+  ],
+  "extensions": [
+    [1.25, 4.80, 17.96, 24.73, 3.31],
+    [4.80, 11.11, 17.96, 20.34, 3.31],
+    [11.11, 16.91, 18.26, 20.66, 3.31],
+    [16.91, 24.02, 18.26, 24.73, 3.31],
+    [29.82, 36.13, 18.26, 20.66, 3.31],
+    [36.13, 43.24, 18.26, 24.73, 3.31],
+    [43.24, 49.04, 18.26, 20.66, 3.31],
+    [49.04, 54.90, 17.96, 20.34, 3.31],
+    [54.90, 58.90, 16.36, 24.73, 3.31]
+  ],
+  "gardenHouse": [-0.31, 8.19, 9.65, 12.75, 2.72],
+  "canopy": [11.14, 14.40, 10.00, 14.00, 2.67],
+  "sheds": [[11.65, 18.16, 5.58, 8.08, 2.60]],
+  "row": {"end": 26.3, "extensions": [[20.05, -1.20], [29.61, 0]]}
+}

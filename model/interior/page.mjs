@@ -8,7 +8,7 @@ const css=await read('page.css')
 const controls=await read('controls.js')
 const locations=['Chaise bij de pui','Lange kant bank','Fauteuil','Eettafel']
 const months=['Juni','Juli','Augustus','September','Oktober','November','December']
-const growth={zomer:'Vol in blad',september:'Vol in blad',herfst:'Gedeeltelijke bladval',november:'Laatste bladeren',winter:'Kale ranken'}
+const growth={zomer:'Bijna volgroeid',september:'Volgroeid',herfst:'Gedeeltelijke bladval',november:'Laatste bladeren',winter:'Gesnoeid en kaal'}
 const short={zomer:'21 jun',september:'1 sep',herfst:'21 okt',november:'21 nov',winter:'21 dec'}
 const dateCSS=dates.map(({id})=>`
 main:has(#${id}:checked) .dated:not(.${id}){display:none}
@@ -17,21 +17,14 @@ const choices=(group,title,items,selected)=>`<div class="choices ${group}" role=
 ${Object.entries(items).map(([id,name])=>`<label><input id="${id}" type="radio" name="${group}" value="${id}" ${id===selected?'checked':''}><span>${name}</span></label>`).join('')}</div>`
 
 async function images(offline){
- const records=new Map()
- for(const {id} of dates){
-  for(const light of ['grijs','zon'])for(const plan of ['nu','beide']){
-   let suffix=id
-   if(light==='grijs'&&plan==='nu')suffix='herfst'
-   if(light==='grijs'&&plan==='beide'&&id==='september')suffix='zomer'
-   const url=`renders/salon-${light}-${plan}-${suffix}.webp`
-   if(!records.has(url))records.set(url,{light,plan,when:[]})
-   records.get(url).when.push(id)
-  }
- }
- return (await Promise.all([...records].map(async([url,{light,plan,when}])=>{
+ const shots=[]
+ for(const {id} of dates)for(const light of ['grijs','zon'])for(const plan of ['nu','beide'])shots.push({id,light,plan})
+ return (await Promise.all(shots.map(async({id,light,plan})=>{
+  const url=`renders/salon-${light}-${plan}-${id}.webp`
   const src=offline?'data:image/webp;base64,'+(await readFile(url)).toString('base64'):url
   const alt=['Vanaf de eettafel',light==='grijs'?'bewolkt':'zon om 13.00 uur',plan==='nu'?'huidige tuin':'pergola en overkapping'].join(' · ')
-  return `<img class="dated ${when.join(' ')} ${plan} ${light}" src="${src}" width="1040" height="603" alt="${alt}" fetchpriority="${light==='grijs'&&when.includes('herfst')?'high':'low'}">`
+  const first=light==='grijs'&&plan==='beide'&&id==='herfst'
+  return `<img class="dated ${id} ${plan} ${light}" src="${src}" ${first?'fetchpriority="high"':'loading="lazy"'} width="1040" height="603" alt="${alt}">`
  }))).join('')
 }
 
@@ -43,7 +36,7 @@ const summary=({id,name,date})=>`<article class="dated ${id}">
  <div class="number"><strong>${retained(id,1)}%</strong> daglicht over op de bank</div>
  <p>Op de lange kant van de bank gaat de lichtsterkte bij bewolking van circa <b>${rounded(lux.nu.lux[1])} naar ${rounded(lux[id].design.lux[1])} lux</b> bij 10.000 lux buiten.</p>
  <div class="number amber"><strong>${100-beam[id].design}%</strong> directe zon tegengehouden</div>
- <p>Over de hele dag valt er bij helder weer circa <b>${beam[id].design}%</b> van de huidige directe zon door de achterpui. De zon staat om 13.00 uur ongeveer ${Math.round(daylight('2026-'+date).position(780).altitude)}° boven de horizon.</p>
+ <p>Over de hele dag valt er bij helder weer circa <b>${beam[id].design}%</b> van de huidige directe zon door de achterpui. De zon staat om 13.00 uur ongeveer ${Math.round(daylight('2026-'+date).position(780).altitude)}° boven de horizon.${id==='winter'?' Hij komt dan net langs de nok van de huizen achter de tuin.':''}</p>
  <p class="muted">Beide cijfers vergelijken de pergola en overkapping met de huidige tuin op dezelfde dag. Ze meten verschillende soorten licht.</p>
 </article>`
 function map(side,title){
@@ -84,7 +77,7 @@ ${offline?'Lichtstudie':'<a href="woonkamer.html">Alle seizoenen</a>'}</header>
  <div class="divider"></div><input id="line" type="range" min="0" max="100" value="50" aria-label="Aandeel huidige tuin links">
  </div>
  ${choices('mode','Vergelijking',{before:'Nu',compare:'Vergelijk',after:'Ontwerp'},'after')}
- <figcaption class="caption"><span class="hint">Schuif de lijn om het verschil te zien. </span>Zelfde camera en belichting. De lampen zijn uit.</figcaption>
+ <figcaption class="caption"><span class="hint">Schuif de lijn om het verschil te zien. </span>Zelfde camera, en per weertype dezelfde belichting op elke datum. De lampen zijn uit.</figcaption>
 </figure>
 <aside aria-live="polite">${dates.map(summary).join('')}</aside>
 </div>
@@ -98,9 +91,9 @@ ${offline?'Lichtstudie':'<a href="woonkamer.html">Alle seizoenen</a>'}</header>
 <label class="luxControl" for="level">Buitenlicht <output id="outdoor" for="level"></output></label>
 <input id="level" type="range" min="1000" max="25000" step="500" value="10000">
 <div class="scale"><span>Donkerder</span><span>Lichter</span></div>
-${choices('cover','Bladgroei in de berekening',{design:'Normale groei',thin:'40% minder blad'},'design')}
+${choices('cover','Bladgroei in de berekening',{young:'Eerste jaren',design:'Verwacht',full:'Heel dicht'},'design')}
 </div>
-<p class="muted">Deze instellingen veranderen alleen de berekening voor bewolking. De beelden bovenaan tonen de normale groei.</p>
+<p class="muted">Deze instellingen veranderen alleen de berekening voor bewolking. De beelden bovenaan tonen de verwachte dichtheid van een volwassen druif. Heel dicht is de bovengrens, met een plant die nauwelijks wordt gesnoeid. In de eerste twee à drie jaar is er ongeveer een derde van dat blad.</p>
 <div class="interactive"><table class="lux"><thead><tr><th>Plek</th><th>Nu</th><th>Ontwerp</th><th>Over</th></tr></thead>
 <tbody>${locations.map((title,i)=>`<tr><th><span class="dot">${i+1}</span> ${title}</th>
 <td>${rounded(lux.nu.lux[i])}</td><td>${rounded(lux.herfst.design.lux[i])}</td><td>${retained('herfst',i)}%</td></tr>`).join('')}</tbody></table>
@@ -117,7 +110,7 @@ ${choices('cover','Bladgroei in de berekening',{design:'Normale groei',thin:'40%
 <section class="annual">
 <div><small>Directe zon · juni tot en met december</small>
 <h2>Van zomerschaduw naar najaarslicht</h2>
-<p>In juni, juli en augustus houdt het ontwerp samen ongeveer <b>${100-beam.summer.design}% van de directe zon</b> door de pui tegen. Met 40% minder blad is dat circa <b>${100-beam.summer.thin}%</b>.</p>
+<p>In juni, juli en augustus houdt het ontwerp samen ongeveer <b>${100-beam.summer.design}% van de directe zon</b> door de pui tegen. In de eerste jaren is dat circa <b>${100-beam.summer.young}%</b> en bij een heel dichte plant <b>${100-beam.summer.full}%</b>.</p>
 <p>In september, oktober en november komt samen ongeveer <b>${beam.autumn.design}%</b> van de huidige directe zon binnen. Vooral de bladval in het najaar maakt verschil.</p>
 <p>Deze percentages gelden bij dezelfde zonsterkte loodrecht op de stralen. Ze voorspellen geen binnentemperatuur of energiebesparing.</p></div>
 <div><h3>Deel van de directe zon dat binnenkomt</h3>
@@ -125,16 +118,16 @@ ${beam.months.map((m,i)=>`<div class="bar"><span>${months[i]}</span><div><i styl
 <p class="muted">Per maand is de tuin zonder bouwwerken 100%. Elke dag telt mee, ook de uren vóór en na 13.00 uur.</p></div></section>
 
 <section><small>Toets de schatting thuis</small><h2>Wat betekent dit voor lezen op de bank?</h2>
-<p>Een boek vraagt meer licht dan een gesprek. Gebruik bijvoorbeeld 300 lux als vergelijkingspunt voor lezen. Je eigen voorkeur kan hoger of lager liggen. Op een grijze dag kan een leeslamp nu al prettig zijn. Met een dicht bladerdak zul je die waarschijnlijk eerder aanzetten.</p>
+<p>Een boek vraagt meer licht dan een gesprek. Gebruik bijvoorbeeld 300 lux als vergelijkingspunt voor lezen. Je eigen voorkeur kan hoger of lager liggen. Op een grijze dag kan een leeslamp nu al prettig zijn. Onder de pergola zul je die waarschijnlijk eerder aanzetten.</p>
 <p>Meet op een egaal bewolkte dag op de lange kant van de bank, met de sensor horizontaal op 80 cm van de vloer, gordijnen open en lampen uit. Vul de huidige waarde in om de berekende verhouding voor die plek toe te passen.</p>
 <div class="interactive manual"><label for="measured">Nu op de bank in lux</label><input id="measured" type="number" inputmode="decimal" min="1" max="200000" placeholder="Bijv. 250"><output for="measured" id="estimate" aria-live="polite"></output></div>
 </section>
 <details><summary>Hoe zijn de resultaten berekend?</summary>
 <p>De foto's en de plattegrond zijn gebruikt voor de verhoudingen en inrichting. De camera, positie van het meubilair, kleuren, glaseigenschappen en het keukenraam zijn geschat. Een foto met automatische belichting is geen luxmeting. De render laat een benadering zien en geeft geen absolute helderheid weer.</p>
-<p>Het model gebruikt een pui van circa 3,71 m, een pergola van 5,33 × 3,50 m met zeven latten en zes kabels, een volgroeide druif en de overkapping. Het keukenraam aan de voorzijde is geschat op 1,40 × 1,40 m, met een borstwering van 1 m en vrij zicht naar buiten. Schuttingen, tuin, keuken en gebouwen zijn vereenvoudigd.</p>
+<p>Het model gebruikt een pui van circa 3,71 m, een pergola van 5,33 × 3,50 m met zeven latten en zes kabels, een volwassen druif met 40% minder blad dan een volledig dichtgegroeide plant, en de overkapping. Het keukenraam aan de voorzijde is geschat op 1,40 × 1,40 m, met een borstwering van 1 m en vrij zicht naar buiten. Schuttingen, tuin, keuken en gebouwen zijn vereenvoudigd.</p>
 <p>Radiance 6 berekent licht via de achterpui en het keukenraam onder een standaard bewolkte CIE-hemel met vijf diffuse reflecties. Aangenomen zijn circa 75% lichtdoorlaat van het glas, 80% reflectie aan het plafond, 43–55% aan de wanden en 32% op de vloer. Het model benadert meubels met volumes. Elk meetpunt is het gemiddelde van vier nabijgelegen punten. De kaart heeft een raster van circa 30 cm en een lagere rekenprecisie. Het buitenlicht is een scenario, geen plaatselijke waarneming.</p>
-<p>De directe zon is afzonderlijk berekend met de zonnestand in Kaatsheuvel, gevelrichting circa 185°, en het vrije deel van de achterpui per tien minuten van juni tot en met december 2026. Naar invalshoek gewogen, met ondoorzichtige bladeren voor de directe bundel. De daglichtberekening laat bladeren ook diffuus licht doorgeven. Er is geen lokale weerreeks gebruikt. De kaart en percentages zijn indicatief, zonder toetsing aan bouwnormen.</p>
-<p>De beelden uit Blender tonen een vaste belichting per vergelijking. De bewolkte lucht is op elke datum gelijk, zodat alleen de geometrie en bladgroei verschil maken. Op 1 september is het blad in deze simulatie even dicht als op 21 juni. Ras, snoei, groeijaar en herfstweer kunnen die timing veranderen.</p>
+<p>De directe zon is afzonderlijk berekend met de zonnestand in Kaatsheuvel, gevelrichting 182° volgens de kaart, en het vrije deel van de achterpui per tien minuten van juni tot en met december 2026. Naar invalshoek gewogen, met ondoorzichtige bladeren voor de directe bundel. De daglichtberekening laat bladeren ook diffuus licht doorgeven. Er is geen lokale weerreeks gebruikt. De kaart en percentages zijn indicatief, zonder toetsing aan bouwnormen.</p>
+<p>De beelden uit Blender hebben per weertype één vaste belichting. De sterkte van zon en hemel volgt de zonhoogte om 13.00 uur, zodat een grijze dag in december donkerder is dan een grijze dag in juni. De tabel rekent wel op elke datum met hetzelfde buitenlicht, zodat je alleen het verschil door het ontwerp ziet. Op 1 september is het blad in deze simulatie iets dichter dan op 21 juni. Ras, snoei, groeijaar en herfstweer kunnen die timing veranderen.</p>
 </details></main>
 <script>const study=${JSON.stringify(lux)};\n${controls}</script></body></html>`
 }

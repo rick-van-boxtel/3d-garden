@@ -1,6 +1,5 @@
 import {readFile} from 'node:fs/promises'
 import {daylight} from '../../solar.mjs'
-import {stage} from '../../vines.mjs'
 
 const read=path=>readFile(new URL(path,import.meta.url),'utf8')
 const seasons=JSON.parse(await read('seasons.json'))
@@ -10,9 +9,9 @@ const views={bank:'Vanaf de bank',kamer:'Midden in de kamer'}
 const skies={zon:'Zonnig',grijs:'Bewolkt'}
 const plans={beide:'Pergola + overkapping',pergola:'Alleen pergola'}
 const notes={
- winter:'De lage winterzon schijnt onder de voorbalk door. De overkapping in de hoek kan een deel daarvan tegenhouden.',
+ winter:'Rond het middaguur staat de zon achter de nok van de huizen achter de tuin. Kort na 13.00 uur komt hij erlangs en schijnt hij onder de voorbalk door de kamer in, tot ongeveer 16.25 uur.',
  maart:'De zon staat al hoger dan in december. De kale ranken laten nog veel licht tussen de balken door.',
- mei:'Het jonge blad geeft de eerste schaduw. In een koud voorjaar kan de druif later uitlopen.',
+ mei:'Het jonge blad geeft de eerste schaduw. In een koud voorjaar loopt de druif later uit en komt er meer zon binnen.',
  zomer:'De zon staat hoog. Het blad boven het terras houdt een groot deel van de middagzon uit de kamer.',
  herfst:'De zon staat lager en de druif verliest blad. Het moment van bladval verschilt per jaar.'
 }
@@ -42,6 +41,7 @@ function seasonSelector(){
 
 function results({id,label},key){
  const data=stats[id][key],values=[data.sun,data.east,data.west]
+ const low=Math.min(...values),high=Math.max(...values)
  return `<article class="seasonal ${id} ${key}">
  <small>${label} · ${plans[key]}</small>
  <h2>Hoeveel licht blijft er over?</h2>
@@ -59,7 +59,7 @@ function results({id,label},key){
   <p>Over de hele dag komt er circa ${100-data.sun}% minder directe zon binnen bij een heldere hemel. De huidige situatie op dezelfde dag is 100%.</p>
   <h3>Wat zie je om 13.00 uur?</h3>
   <p>${notes[id]}</p>
-  <p>Bij drie geschatte gevelrichtingen varieert het dagtotaal van ${Math.min(...values)} tot ${Math.max(...values)}%.</p>
+  <p>Wijkt de gevelrichting op de kaart vijf graden af, dan ${low===high?`blijft het dagtotaal ${low}%`:`ligt het dagtotaal tussen ${low} en ${high}%`}.</p>
  </div>
  </article>`
 }
@@ -86,39 +86,63 @@ function floor({id,label}){
 }
 
 function overview(key){
- const day=stats.zomer
- const sparse=day[key==='pergola'?'dunPergola':'dunBeide']
  return `<section class="annual ${key}">
  <div><small>${plans[key]}</small>
  <h2>Van kale ranken tot een groen dak</h2>
  <p>Elke rij vergelijkt het ontwerp met de huidige tuin op diezelfde dag. Een lager percentage betekent meer beschutting. De hoeveelheid zon buiten verschilt per seizoen.</p>
- <p>De bladgroei is een schatting voor een volwassen druif. Met 40% minder bladeren zou op 21 juni circa <b>${sparse.sun}%</b> van de directe zon binnenkomen, tegenover <b>${day[key].sun}%</b> bij volle groei.</p></div>
+ <p>De cijfers horen bij een volwassen druif die elke winter wordt gesnoeid, met 40% minder blad dan een plant die het hele dak dichtgroeit.</p></div>
  <table><thead><tr><th>Dag</th><th>Directe zon</th><th>Hemellicht</th></tr></thead><tbody>
- ${bySeason(({id,label})=>`<tr data-season="${id}"><th scope="row">${label}</th>${['sun','sky'].map(k=>`<td><div><i style="width:${stats[id][key][k]}%"></i></div>${stats[id][key][k]}%</td>`).join('')}</tr>`)}
+ ${bySeason(({id,label})=>`<tr data-season="${id}"><th scope="row">${label}</th>${['sun','sky'].map(k=>`<td>${meter(stats[id][key][k])}</td>`).join('')}</tr>`)}
  </tbody></table></section>`
 }
 
-// Under the same CIE sky the bare March view matches December. The reference
-// garden has no vines, so one overcast reference serves all five dates.
+const meter=n=>`<div><i style="width:${n}%"></i></div>${n}%`
+const lightTable=(title,rows)=>`<table><thead><tr><th>${title}</th><th>Directe zon</th><th>Hemellicht</th></tr></thead><tbody>
+ ${rows.map(([name,{sun,sky},main])=>`<tr${main?' class="main"':''}><th scope="row">${name}</th><td>${meter(sun)}</td><td>${meter(sky)}</td></tr>`).join('')}
+ </tbody></table>`
+
+// How much the planting itself decides, always with both structures.
+function foliage({id,label}){
+ const day=stats[id],leafless=['winter','maart'].includes(id)
+ const rows=[['Eerste jaren',day.jong],['Verwacht',day.beide,true],['Heel dicht',day.volBeide],['Blauwe regen',day.blauweregen.beide]]
+ if(id==='mei')rows.splice(2,0,['Vroeg voorjaar',day.vroeg.beide],['Laat voorjaar',day.laat.beide])
+ return `<section class="annual seasonal ${id}">
+ <div><small>Pergola + overkapping · ${label}</small>
+ <h2>${leafless?'Zonder blad telt vooral het hout':'Hoeveel scheelt het blad?'}</h2>
+ ${leafless?`<p>Op deze dag is de plant kaal en gesnoeid. Leeftijd en plantkeuze maken dan bijna niets uit. De balken, de latten en de overkapping bepalen het verschil met nu.</p>`
+ :`<p>In de eerste twee à drie jaar heeft een jonge druif naar schatting een derde van het blad van een heel dichte plant. Zo valt er op deze dag ongeveer ${day.jong.sun}% van de huidige directe zon binnen, tegenover ${day.beide.sun}% bij de verwachte volwassen plant.</p>
+ <p>Heel dicht is de bovengrens, voor een plant die nauwelijks wordt gesnoeid.${id==='mei'?' Het voorjaar telt in mei net zo zwaar. Bij een vroeg voorjaar loopt het blad een week eerder uit dan gemiddeld, bij een laat voorjaar een week later.':''}</p>`}
+ <p>Blauwe regen is gerekend met dezelfde snoei en 40% minder blad dan een volle plant.</p></div>
+ ${lightTable('Plant',rows)}</section>`
+}
+
+function strip(){
+ const kinds=[['Dicht tot de gevel','beide',true],['Eerste 60 cm open','open60'],['Eerste 1,20 m half blad','half120'],['Eerste 1,20 m open','open120']]
+ const table=id=>`<div><h3>${seasons.find(s=>s.id===id).label}</h3>${lightTable('Strook',kinds.map(([name,key,main])=>[name,stats[id][key],main]))}</div>`
+ const {zomer,herfst}=stats
+ return `<section class="alternative">
+<small>Ontwerpkeuze</small>
+<h2>Een lichte strook langs de gevel</h2>
+<p>Het blad vlak bij de pui houdt het meeste licht tegen. Laat je de eerste 1,20 m half begroeien, dan komt er op een grijze junidag <b>${zomer.half120.sky}%</b> van het huidige hemellicht door het glas in plaats van <b>${zomer.beide.sky}%</b>. De directe zon gaat dan van <b>${zomer.beide.sun}%</b> naar <b>${zomer.half120.sun}%</b>. Bij een volledig open strook is dat <b>${zomer.open120.sun}%</b>, waardoor je de zomerschaduw bij de pui grotendeels kwijt bent.</p>
+<p>In oktober staat de zon laag genoeg om onder het blad door te schijnen. De strook verandert de directe zon dan nauwelijks, van ${herfst.beide.sun}% naar hooguit ${herfst.open120.sun}%. Het hemellicht neemt wel toe.</p>
+<div class="strips">${table('zomer')}${table('herfst')}</div>
+<p>Alle cijfers zijn met pergola, overkapping en een volwassen druif. Je maakt de strook door scheuten langs de gevel weg te snoeien. De latten en kabels blijven liggen.</p>
+</section>`
+}
+
+// Every date has its own light, so all sixty combinations are separate renders.
 async function roomImages(offline){
- const records=new Map()
- for(const {id,date} of seasons){
-  for(const [view,location] of Object.entries(views)){
-   for(const [sky,weather] of Object.entries(skies)){
-    for(const [plan,name] of Object.entries({nu:'Huidige tuin',...plans})){
-     const bare=plan==='nu'||stage('2026-'+date).leaves===0
-     const original=id==='winter'||(sky==='grijs'&&bare)
-     const path='renders/'+[view,sky,plan,...(original?[]:[id])].join('-')+'.webp'
-     if(!records.has(path))records.set(path,{classes:[view,sky,plan,'seasonal'],alt:[location,weather,name],original})
-     records.get(path).classes.push(id)
-    }
-   }
+ const images=[]
+ for(const {id} of seasons)for(const [view,location] of Object.entries(views))for(const [sky,weather] of Object.entries(skies)){
+  for(const [plan,name] of Object.entries({nu:'Huidige tuin',...plans})){
+   images.push({classes:[view,sky,plan,'seasonal',id],alt:[location,weather,name].join(' · ')})
   }
  }
- return (await Promise.all([...records].map(async([path,{classes,alt,original}])=>{
+ return (await Promise.all(images.map(async({classes,alt})=>{
+  const [view,sky,plan,,id]=classes,path='renders/'+[view,sky,plan,id].join('-')+'.webp'
   const src=offline?'data:image/webp;base64,'+(await readFile(path)).toString('base64'):path
-  const priority=['bank','zon','beide','zomer'].every(s=>classes.includes(s))?'high':'low'
-  return `<img class="${classes.join(' ')}" src="${src}" fetchpriority="${priority}" width="${original?1120:1000}" height="${original?582:520}" alt="${alt.join(' · ')}">`
+  const first=[view,sky,plan,id].join()==='bank,zon,beide,zomer'
+  return `<img class="${classes.join(' ')}" src="${src}" ${first?'fetchpriority="high"':'loading="lazy"'} width="1000" height="520" alt="${alt}">`
  }))).join('')
 }
 
@@ -155,14 +179,16 @@ ${await roomImages(offline)}
 ${options('mode','Beelden vergelijken',{before:'Nu',split:'Vergelijk',after:'Ontwerp'},'after')}
 <figcaption><span class="hint">Schuif de lijn om te vergelijken. </span>
 ${bySeason(({id,label,foliage,date})=>`<span class="seasonal ${id}"><b>${label}</b><span class="zon"> · 13.00 uur · zonhoogte ${Math.round(daylight('2026-'+date).position(780).altitude)}°</span><span class="growth"> · ${foliage}</span></span>`)}
-<br><span class="kamer">Staand op circa 4 m van de pui.</span><span class="bank">Zittend op circa 2,3 m van de pui.</span> Vaste belichting per vergelijking.</figcaption>
+<br><span class="kamer">Staand op circa 4 m van de pui.</span><span class="bank">Zittend op circa 2,3 m van de pui.</span> Belichting is per weertype gelijk, ook tussen de seizoenen.</figcaption>
 </figure>
 </section>
 <aside aria-live="polite">${bySeason(s=>byPlan(key=>results(s,key)))}
 <p class="note">De percentages gaan over één deel van het daglicht. De beelden tonen ook weerkaatsing via het terras en de kamer. Hoe licht de kamer aanvoelt, kun je niet rechtstreeks uit de percentages aflezen.</p></aside>
 </div>
 ${byPlan(overview)}
+${bySeason(foliage)}
 ${bySeason(floor)}
+${strip()}
 <section class="alternative">
 <small>Ontwerpkeuze</small>
 <h2>Meer winterlicht met minder latten</h2>
@@ -170,10 +196,10 @@ ${bySeason(floor)}
 </section>
 <details><summary>Waar zijn de beelden en cijfers op gebaseerd?</summary>
 <p>De vier glasvakken, open gordijnen, wanden en vloer zijn gemodelleerd aan de hand van de foto's en de plattegrond. De kamer is circa 5,40 m breed, met een geschatte plafondhoogte van 2,62 m en 35 cm geveldikte. Ooghoogtes zijn circa 1,57 m en 1,14 m. Meubels, losse tuinspullen, regenton en kunstlicht zijn weggelaten.</p>
-<p>De pui is circa 3,71 m breed. De pergola van 5,33 × 3,50 m staat tegen de gevel. De zeven houten latten en zes kabels dragen een volwassen druif. De overkapping meet 3 × 3 m. Schuttingen, haag en omliggende bebouwing zijn vereenvoudigd.</p>
-<p>De beelden gebruiken een vaste camera per standpunt, circa 75% lichtdoorlaat van het glas en dezelfde belichting voor alle ontwerpen. Bij zon zie je steeds 13.00 uur lokale tijd, inclusief zomertijd. Bij bewolking blijft de hemel gelijk om het effect van het blad te isoleren. Daarom zien maart en december er bij bewolking hetzelfde uit. De haag en de omgeving blijven gelijk.</p>
-<p>De percentages komen uit een afzonderlijke stralenberekening met de oorspronkelijke tuinmaten. Voor bewolking is een standaard bewolkte hemel van de CIE gebruikt. Voor directe zon is de inval door de pui elke tien minuten gewogen naar de invalshoek op vijf dagen in 2026 bij constante zonsterkte. De gevelrichting is geschat op 185° en ook getest op 170° en 200°.</p>
-<p>Bladeren tellen in de berekening als ondoorzichtig. Weerkaatsing, glascoatings, andere ramen, gordijnen en het werkelijke weer zijn buiten beschouwing gelaten. De snoei, groeisnelheid, gevelrichting en hoogtes van de omliggende huizen zijn onzeker. De aparte terrasstudie gebruikt ook tuinmeubels, waardoor die cijfers afwijken.</p>
+<p>De pui is circa 3,71 m breed. De pergola van 5,33 × 3,50 m staat tegen de gevel. De zeven houten latten en zes kabels dragen een volwassen druif met 40% minder blad dan een volledig dichtgegroeide plant. Dat is een schatting voor een druif die elke winter wordt gesnoeid. Tussen half december en het uitlopen zijn alleen de stam en de vaste armen over. De overkapping meet 3 × 3 m. Schuttingen, haag en omliggende bebouwing zijn vereenvoudigd.</p>
+<p>De beelden gebruiken een vaste camera per standpunt, circa 75% lichtdoorlaat van het glas en per weertype dezelfde belichting voor alle ontwerpen en seizoenen. Je ziet steeds 13.00 uur lokale tijd, inclusief zomertijd. De sterkte van zon en hemel volgt de zonhoogte op die dag. Een grijze dag in december is daardoor een stuk donkerder dan een grijze dag in juni. Zonnige en bewolkte beelden hebben elk een eigen belichting en zijn onderling niet te vergelijken. De haag en de omgeving blijven gelijk.</p>
+<p>De percentages komen uit een afzonderlijke stralenberekening met de oorspronkelijke tuinmaten. Voor bewolking is een standaard bewolkte hemel van de CIE gebruikt. Voor directe zon is de inval door de pui elke tien minuten gewogen naar de invalshoek op vijf dagen in 2026 bij constante zonsterkte. De gevelrichting is 182° volgens de gebouwomtrek op de kaart en ook getest op 177° en 187°. De kaart is van © OpenStreetMap-bijdragers. De plek en de dakvorm van de huizen achter de tuin volgen de bouwtekeningen. Hun goot (circa 5,80 m) en nok (circa 10,30 m) zijn gemeten in foto's, met een marge van ongeveer 25 cm.</p>
+<p>Bladeren tellen in de berekening als ondoorzichtig. Weerkaatsing, glascoatings, andere ramen, gordijnen en het werkelijke weer zijn buiten beschouwing gelaten. De snoei, de groeisnelheid en het moment van uitlopen zijn onzeker. Met een nok van 10,00 of 10,60 m bij de huizen achter de tuin blijft de uitkomst voor december vrijwel gelijk. De aparte terrasstudie gebruikt ook tuinmeubels, waardoor die cijfers afwijken.</p>
 </details>
 ${offline?'':'<footer><a href="licht.html">Bekijk de zon op het terras door het jaar heen →</a></footer>'}
 </main>
