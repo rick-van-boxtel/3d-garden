@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
-import {createElement,ChevronLeft,ChevronRight,ChevronUp,ChevronDown,Sun,ArrowLeft,Glasses,CircleHelp,X} from 'lucide'
+import {createElement,Map as Plan,Sun,ArrowLeft,Glasses,CircleHelp,X} from 'lucide'
 import base from '../layout.json'
 import {fitModel,layout,transforms} from '../measurements.mjs'
 import {design} from '../design.mjs'
@@ -10,12 +10,16 @@ import {daylight,direction,facadeBearing,timeText} from '../solar.mjs'
 import {stage} from '../vines.mjs'
 import {neighborhood} from '../neighbors.mjs'
 import {surroundings} from '../sun-shadows.mjs'
-import {route,ground,eye} from './navigation.mjs'
+import {route,eye} from './navigation.mjs'
+import {interior,openHouse,openUpper} from './house.mjs'
+import {skylight,front} from './house-plan.mjs'
+import {drawPlan} from './plan.mjs'
+import {joystick} from './joystick.mjs'
 import {grass,contact,surfaces,skyDome} from './materials.mjs'
 import {headset} from './xr.mjs'
 
 const $=selector=>document.querySelector(selector)
-const icons={left:ChevronLeft,right:ChevronRight,up:ChevronUp,down:ChevronDown,back:ArrowLeft,
+const icons={map:Plan,back:ArrowLeft,
   sun:Sun,vr:Glasses,help:CircleHelp,close:X}
 for(const i of document.querySelectorAll('i[data-icon]')){
   i.replaceWith(createElement(icons[i.dataset.icon],{width:21,height:21,'aria-hidden':'true'}))
@@ -50,6 +54,7 @@ async function start(){
   const keys=new Set()
   let dirty=true,proposed=true,immersive=false,bearing=facadeBearing,L=layout(base,{}),warning=''
   const redraw=()=>{dirty=true}
+  let date='2026-06-21'
   try{
     L=layout(base,JSON.parse(localStorage.getItem('tuin33.metingen.1')||'{}'))
     const saved=localStorage.getItem('tuin33.tuinrichting')
@@ -57,7 +62,9 @@ async function start(){
   }catch{warning='Opgeslagen maten onbruikbaar. Je ziet de basismaten.'}
   const model=await load()
   const {scene:root}=await new GLTFLoader().parseAsync(fitModel(model,base,L),'')
-  const {lucht,reflect}=await surfaces(root)
+  const {door,panes}=openHouse(root,L)
+  const {lucht,reflect,textures}=await surfaces(root,panes)
+  const room=interior(L,textures)
   const layer=designLayer(root,redraw),plan=design(L,0,true,true)
   const sets=placement(L,plan)
   layer.rebuild(plan,'druif',{...sets,styles:{pergola:'zwart',shelter:'zwart'}})
@@ -71,17 +78,15 @@ async function start(){
     const {position}=o.geometry.attributes,[x,y,z]=maps[o.userData.layer]
     for(let i=0;i<position.count;i++)position.setXYZ(i,x(position.getX(i)),y(position.getY(i)),z(position.getZ(i)))
   })
+  openUpper(root,L)
   houses.fit(L)
   const blades=grass(L,plan.shelter),occlusion=contact(L,plan,sets)
   const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight(0xfffcf6,0xcac1aa,1.52)
   const ray=new T.Vector3()
-  scene.add(root,layer.root,houses.group,context.group,sun,sun.target,ambient,skyDome(lucht,ray),occlusion,...blades.meshes)
+  scene.add(root,room.group,layer.root,houses.group,context.group,sun,sun.target,ambient,skyDome(lucht,ray),occlusion,...blades.meshes)
   scene.fog=new T.FogExp2(0xd3e0e6,.012)
-  sun.target.position.set((L.X+L.left)/2,1.3,L.D/2)
+  sun.target.position.set((L.X+L.left)/2,1.3,(L.D-front)/2)
   sun.castShadow=true
-  const extent=Math.max(8,Math.hypot(L.X-L.left,L.D)/2+1)
-  Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.25,far:90})
-  sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.mapSize.set(2048,2048)
   sun.shadow.normalBias=.007
   sun.shadow.bias=-.00009
@@ -90,26 +95,80 @@ async function start(){
   renderer.shadowMap.type=T.PCFSoftShadowMap
   const routes=[false,true].map(value=>route(L,plan,sets,value))
   const path=()=>routes[+proposed]
-  let pose=path().pose('gazon'),spot='gazon',refresh
+  const best=1.55
+  let sharp=best,slow=16,restore=0
+  let pose=path().pose('uitzicht'),spot='uitzicht',refresh,walk=null,height=pose.sit??eye
+  const plan2d=drawPlan($('#map'),L)
   function move(){
-    rig.position.set(pose.x,ground,pose.z)
+    rig.position.set(pose.x,path().level(pose.z),pose.z)
     rig.rotation.y=pose.yaw
-    camera.position.set(0,eye,0)
+    camera.position.set(0,height,0)
     camera.rotation.set(pose.pitch,0,0)
+    // The eyes adapt: from the garden the room looks dark, once inside it does not.
+    const inside=T.MathUtils.smoothstep(-pose.z,-1,1.1)
+    room.uniforms.adapt.value=.36+.94*inside
+    if(!$('#places').hidden)plan2d.here(pose)
     redraw()
   }
   function select(name){
     spot=name
     for(const b of document.querySelectorAll('[data-spot]'))b.setAttribute('aria-pressed',String(spot===b.dataset.spot))
   }
-  for(const b of document.querySelectorAll('[data-spot]'))b.onclick=()=>{
-    select(b.dataset.spot)
-    pose=path().pose(spot)
+  // Leave the seat before taking the first step.
+  function rise(){
+    if(!pose.sit)return
+    const [x,z]=path().nearest(pose.x,pose.z)
+    pose={x,z,yaw:pose.yaw,pitch:pose.pitch}
+  }
+  function arrive(end){
+    walk=null
+    pose=end
+    height=end.sit??eye
     move()
   }
+  function walkTo(x,z,end=null){
+    const from=[pose.x,pose.z]
+    const points=path().path(from,[x,z])
+    if(!points||matchMedia('(prefers-reduced-motion:reduce)').matches){
+      const [u,v]=path().nearest(x,z)
+      arrive(end??{x:u,z:v,yaw:pose.yaw,pitch:pose.pitch})
+      return
+    }
+    // From a seat the first point is the free place next to it, so start where we are.
+    walk={points:[from,...points,...(end?[[end.x,end.z]]:[])],i:1,end,look:true,speed:end?2:1.5}
+    pose={x:pose.x,z:pose.z,yaw:pose.yaw,pitch:pose.pitch}
+    marker.position.set(points.at(-1)[0],path().level(points.at(-1)[1])+.012,points.at(-1)[1])
+    marker.visible=!end
+    redraw()
+  }
+  for(const b of document.querySelectorAll('[data-spot]'))b.onclick=()=>{
+    const name=b.dataset.spot,end=path().pose(name)
+    if(walk&&spot===name){arrive(end);return}
+    select(name)
+    sheet(null)
+    walkTo(end.x,end.z,end)
+  }
+  function sheet(id){
+    for(const s of document.querySelectorAll('.sheet'))s.hidden=s.id!==id
+    for(const b of document.querySelectorAll('#open button'))b.setAttribute('aria-expanded',String(b.getAttribute('aria-controls')===id))
+    $('#open').hidden=$('#stick').hidden=!!id
+    if(id==='places'){plan2d.boxes(path().boxes);plan2d.here(pose)}
+  }
+  for(const b of document.querySelectorAll('#open button'))b.onclick=()=>sheet(b.getAttribute('aria-controls'))
+  for(const b of document.querySelectorAll('.sheet .close'))b.onclick=()=>sheet(null)
+  $('#map').onclick=e=>{
+    const [x,z]=plan2d.point(e)
+    select(null)
+    sheet(null)
+    walkTo(...path().nearest(x,z))
+  }
+  const marker=new T.Mesh(new T.RingGeometry(.10,.15,40).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthWrite:false}))
+  marker.visible=false
+  scene.add(marker)
   function resize(){
     if(immersive)return
-    renderer.setPixelRatio(Math.min(1.55,devicePixelRatio))
+    renderer.setPixelRatio(Math.min(sharp,devicePixelRatio))
     renderer.setSize(innerWidth,innerHeight,false)
     camera.aspect=innerWidth/innerHeight
     camera.fov=innerWidth<innerHeight?83:66
@@ -117,18 +176,41 @@ async function start(){
     redraw()
   }
   window.addEventListener('resize',resize)
+  // Cover house and garden as tightly as the direction of the sun allows.
+  const corner=new T.Vector3(),view=new T.Matrix4()
+  function frameShadow(){
+    const camera=sun.shadow.camera
+    view.lookAt(sun.position,sun.target.position,camera.up).setPosition(sun.position).invert()
+    let [l,r,b,t]=[Infinity,-Infinity,Infinity,-Infinity]
+    for(const x of [L.left-.4,L.X+.1])for(const y of [0,3.4])for(const z of [-front-.4,L.D+.1]){
+      corner.set(x,y,z).applyMatrix4(view)
+      l=Math.min(l,corner.x);r=Math.max(r,corner.x);b=Math.min(b,corner.y);t=Math.max(t,corner.y)
+    }
+    Object.assign(camera,{left:l,right:r,bottom:b,top:t,near:.25,far:95})
+    camera.updateProjectionMatrix()
+  }
   function show(){
-    const date=$('#date').value,minutes=Number($('#time').value)
+    const minutes=Number($('#time').value)
     const position=daylight(date).position(minutes)
     ray.fromArray(direction(position,bearing))
     sun.position.copy(sun.target.position).addScaledVector(ray,46)
+    frameShadow()
     const high=T.MathUtils.clamp(ray.y,0,1)
     sun.intensity=ray.y>0?1.39+high*1.78:0
     sun.color.setRGB(1,.79+.17*high,.59+.30*high)
     ambient.intensity=1.09+.73*high
     $('output').textContent=timeText(minutes)
+    const button=document.querySelector(`[data-date="${date}"]`)
+    for(const b of document.querySelectorAll('[data-date]'))b.setAttribute('aria-pressed',String(b===button))
+    $('#when').textContent=button.textContent+' · '+timeText(minutes)
     const phase=stage(date,'druif','verwacht')
     const p=proposed&&plan.pergola.valid,s=proposed&&plan.shelter.valid
+    // Sky light through the glazing, relative to the garden without pergola.
+    const share=p||s?skylight[date]:1,level=.55+.45*high
+    room.uniforms.garden.value.setRGB(1,.975,.93).multiplyScalar(level*share)
+    room.uniforms.street.value.setRGB(.93,.97,1).multiplyScalar(level)
+    $('#daylight').textContent=share<1?`Van het hemellicht dat nu binnenkomt, blijft met dit ontwerp ongeveer ${Math.round(share*100)}% over.`:
+      'Binnen zie je het daglicht zonder pergola en overkapping.'
     layer.display(p,s,phase.leaves,false,false,phase.clusters,phase.buds,{}, {},phase.canes)
     occlusion.visible=proposed
     blades.display(s,immersive)
@@ -143,7 +225,15 @@ async function start(){
     proposed=value
     $('#now').setAttribute('aria-pressed',String(!value))
     $('#future').setAttribute('aria-pressed',String(value))
-    if(!path().free(pose.x,pose.z)){
+    walk=null
+    marker.visible=false
+    if(!$('#places').hidden)plan2d.boxes(path().boxes)
+    if(['tafel','lounge'].includes(spot)){
+      const {yaw,pitch}=pose
+      pose={...path().pose(spot),yaw,pitch}
+      height=pose.sit??eye
+      move()
+    }else if(!pose.sit&&!path().free(pose.x,pose.z)){
       const [x,z]=path().nearest(pose.x,pose.z)
       pose.x=x;pose.z=z
       select(null)
@@ -154,7 +244,7 @@ async function start(){
   }
   $('#now').onclick=()=>change(false)
   $('#future').onclick=()=>change(true)
-  $('#date').oninput=show
+  for(const b of document.querySelectorAll('[data-date]'))b.onclick=()=>{date=b.dataset.date;show()}
   $('#time').oninput=show
   $('#help').onclick=()=>{keys.clear();$('dialog').showModal()}
   const controls=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD']
@@ -166,30 +256,42 @@ async function start(){
   })
   window.addEventListener('keyup',e=>keys.delete(e.code))
   window.addEventListener('blur',()=>keys.clear())
-  for(const b of document.querySelectorAll('[data-key]')){
-    b.onpointerdown=e=>{
-      b.setPointerCapture(e.pointerId)
-      keys.add(b.dataset.key)
-    }
-    b.onlostpointercapture=()=>keys.delete(b.dataset.key)
-    b.oncontextmenu=e=>e.preventDefault()
-  }
+  const stick=joystick($('#stick'),redraw)
   let drag
+  const ray2=new T.Raycaster()
   canvas.onpointerdown=e=>{
+    if(drag)return
     canvas.focus()
     canvas.setPointerCapture(e.pointerId)
-    drag=[e.clientX,e.clientY]
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,far:0,time:e.timeStamp,closing:!!document.querySelector('.sheet:not([hidden])')}
+    sheet(null)
   }
   canvas.onpointermove=e=>{
-    if(!drag||!canvas.hasPointerCapture(e.pointerId)||immersive)return
-    pose.yaw+=(e.clientX-drag[0])*.005
-    pose.pitch=T.MathUtils.clamp(pose.pitch+(e.clientY-drag[1])*.005,-1.47,1.47)
-    drag=[e.clientX,e.clientY]
+    if(drag?.id!==e.pointerId||immersive)return
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+    drag.far+=Math.hypot(dx,dy)
+    drag.x=e.clientX
+    drag.y=e.clientY
+    if(drag.far<8)return
+    if(walk)walk.look=false
+    // The view follows the finger: drag to the upper left to look to the upper left.
+    pose.yaw-=dx*.005
+    pose.pitch=T.MathUtils.clamp(pose.pitch-dy*.005,-1.47,1.47)
     move()
   }
-  canvas.onlostpointercapture=()=>{drag=null}
+  canvas.onpointerup=e=>{
+    if(drag?.id!==e.pointerId||immersive||drag.closing||drag.far>=8||e.timeStamp-drag.time>450)return
+    ray2.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
+    const goal=path().target(ray2.ray.origin.toArray(),ray2.ray.direction.toArray())
+    if(!goal)return
+    select(null)
+    walkTo(...goal)
+  }
+  canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null}
   function mode(value){
     keys.clear()
+    walk=null
+    marker.visible=false
     immersive=value
     blades.display(proposed&&plan.shelter.valid,value)
     if(value){
@@ -202,19 +304,79 @@ async function start(){
   }
   let xrTick,prev=0
   headset({renderer,scene,rig,camera,route:path,mode,message}).then(tick=>xrTick=tick)
-  function frame(t){
-    const distance=1.28*Math.min(.05,Math.max(0,(t-prev)/1000))
-    prev=t
-    if(immersive)xrTick?.()
-    else if(keys.size){
-      const f=Number(keys.has('ArrowUp')||keys.has('KeyW'))-Number(keys.has('ArrowDown')||keys.has('KeyS'))
-      const r=Number(keys.has('ArrowRight')||keys.has('KeyD'))-Number(keys.has('ArrowLeft')||keys.has('KeyA'))
-      const a=pose.yaw,c=Math.cos(a),s=Math.sin(a),k=distance/Math.max(1,Math.hypot(f,r))
-      const [x,z]=path().step(pose.x,pose.z,k*(r*c-f*s),-k*(r*s+f*c))
-      pose.x=x;pose.z=z
-      if(spot)select(null)
-      move()
+  // Follow the planned walk. The view turns along until you look around yourself.
+  function follow(time){
+    let left=walk.speed*time
+    while(left>0&&walk.i<walk.points.length){
+      const [x,z]=walk.points[walk.i],d=Math.hypot(x-pose.x,z-pose.z)
+      if(d<=left){pose.x=x;pose.z=z;walk.i++;left-=d;continue}
+      pose.x+=(x-pose.x)*left/d
+      pose.z+=(z-pose.z)*left/d
+      if(walk.look)walk.yaw=Math.atan2(pose.x-x,pose.z-z)
+      left=0
     }
+    const done=walk.i>=walk.points.length
+    const yaw=done&&walk.end&&walk.look?walk.end.yaw:walk.yaw
+    const pitch=walk.end&&done?walk.end.pitch:-.12
+    if(walk.look&&yaw!==undefined){
+      const turn=Math.atan2(Math.sin(yaw-pose.yaw),Math.cos(yaw-pose.yaw)),k=1-Math.exp(-time*4.2)
+      pose.yaw+=turn*k
+      pose.pitch+=(pitch-pose.pitch)*k
+      if(done&&Math.abs(turn)>.012&&walk.end)return
+    }
+    if(!done)return
+    if(walk.end?.sit)pose.sit=walk.end.sit
+    walk=null
+    marker.visible=false
+  }
+  function frame(t){
+    const time=Math.min(.05,Math.max(0,(t-prev)/1000)),passed=t-prev
+    prev=t
+    if(immersive){
+      xrTick?.()
+      rig.getWorldPosition(corner)
+    }else{
+      const [sx,sy]=stick()
+      const f=Number(keys.has('ArrowUp')||keys.has('KeyW'))-Number(keys.has('ArrowDown')||keys.has('KeyS'))-sy
+      const r=Number(keys.has('ArrowRight')||keys.has('KeyD'))-Number(keys.has('ArrowLeft')||keys.has('KeyA'))+sx
+      if(f||r){
+        rise()
+        walk=null
+        marker.visible=false
+        const a=pose.yaw,c=Math.cos(a),s=Math.sin(a),k=1.45*time/Math.max(1,Math.hypot(f,r))
+        const [x,z]=path().step(pose.x,pose.z,k*(r*c-f*s),-k*(r*s+f*c))
+        pose.x=x;pose.z=z
+        if(spot)select(null)
+        move()
+      }else if(walk){
+        follow(time)
+        move()
+      }
+      const goal=pose.sit??eye
+      if(Math.abs(goal-height)>.001){
+        height+=(goal-height)*(1-Math.exp(-time*5))
+        move()
+      }
+    }
+    // The garden door opens when you come near.
+    const near=Math.hypot(rig.position.x-(L.fixed+L.middle)/2,rig.position.z)<1.7
+    const angle=near||immersive?1.62:0
+    if(Math.abs(door.rotation.y-angle)>.002){
+      door.rotation.y+=(angle-door.rotation.y)*(1-Math.exp(-time*5))
+      if(Math.abs(door.rotation.y-angle)<=.002)door.rotation.y=angle
+      renderer.shadowMap.needsUpdate=true
+      redraw()
+    }
+    // A slower phone gets a coarser picture while moving and a sharp one at rest.
+    const busy=!!(walk||keys.size||stick().some(Boolean)||drag)
+    if(busy&&!immersive&&dirty&&passed<400){
+      slow=slow*.9+.1*passed
+      if(slow>30&&sharp>1){sharp=Math.max(1,sharp-.25);slow=20;resize()}
+    }else if(!busy&&sharp<best&&!immersive&&!dirty){
+      if(!restore)restore=t
+      if(t-restore>350){sharp=best;restore=0;resize()}
+    }
+    if(busy)restore=0
     if(!dirty&&!immersive)return
     dirty=false
     renderer.render(scene,camera)
@@ -227,8 +389,9 @@ async function start(){
   frame(0)
   renderer.setAnimationLoop(frame)
   $('#load').hidden=true
+  window.wandeling={get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},renderer,scene,door}
   if(!plan.pergola.valid||!plan.shelter.valid)warning='Een constructie past niet binnen je opgeslagen maten en is verborgen.'
-  message(warning||'Sleep om te kijken · Loop met de pijlen of WASD')
+  message(warning||(matchMedia('(pointer:coarse)').matches?'Sleep om te kijken · Tik op de grond om erheen te lopen':'Sleep om te kijken · Klik op de grond of gebruik WASD om te lopen'))
   canvas.addEventListener('webglcontextlost',failure)
 }
 start().catch(e=>{console.error(e);failure()})

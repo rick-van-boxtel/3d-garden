@@ -6,6 +6,7 @@ import {design} from './design.mjs'
 import {placement} from './furniture.mjs'
 import {route} from './walk/navigation.mjs'
 import {grass} from './walk/materials.mjs'
+import {skylight} from './walk/house-plan.mjs'
 
 const base=JSON.parse(readFileSync('layout.json'))
 const plan=design(base,0,true,true)
@@ -18,9 +19,15 @@ test('Elk kijkpunt past bij de basismaten en bij aangepaste tuinmaten',()=>{
     const L=layout(base,edits),P=design(L,0,true,true)
     for(const active of [false,true]){
       const walk=route(L,P,placement(L,P),active)
-      for(const key of ['gazon','terras','pui','lounge']){
-        const pose=walk.pose(key)
-        assert.ok(walk.free(pose.x,pose.z))
+      const start=walk.pose('uitzicht')
+      for(const key of walk.spots){
+        const pose=walk.pose(key),stand=walk.nearest(pose.x,pose.z)
+        if(!pose.sit)assert.deepEqual(stand,[pose.x,pose.z])
+        assert.ok(walk.free(...stand))
+        // Every place can be reached on foot from the living room.
+        const points=walk.path([start.x,start.z],stand)
+        assert.ok(points,key)
+        assert.deepEqual(points.at(-1),stand)
         assert.ok(Number.isFinite(pose.yaw))
       }
     }
@@ -39,10 +46,42 @@ test('Grenzen, meubilair en palen begrenzen zowel lopen als teleportatie',()=>{
   assert.ok(!current.free(NaN,1))
 })
 test('Vrije looplijn van de pui langs het eetgedeelte tot onder het afdak',()=>{
-  const {x,z}=proposed.pose('pui'),end=proposed.pose('lounge')
+  const {x,z}=proposed.pose('pui'),end={x:plan.shelter.x+.59,z:plan.shelter.z+.72}
   const [a,b]=proposed.step(x,z,0,end.z-z)
   assert.ok(Math.abs(end.z-b)<1e-6)
   assert.ok(Math.abs(proposed.step(a,b,end.x-a,0)[0]-end.x)<1e-6)
+})
+test('Muren en meubels houden tegen en de deur is de enige doorgang',()=>{
+  const middle=(base.fixed+base.middle)/2
+  assert.ok(proposed.free(middle,-.2))
+  assert.ok(!proposed.free(base.glass+.5,-.2))
+  // Next to the opening you slide along the frame and still get outside.
+  assert.ok(proposed.step(middle+.5,-1.2,0,2.2)[1]>.6)
+  assert.ok(proposed.step(8.2,-.9,0,2)[1]<-.5)
+  assert.ok(!proposed.free(9.2,-7)&&!proposed.free(5.2,-6))
+  const route=proposed.path([middle,-3.5],[5.7,2.4])
+  for(let i=1;i<route.length;i++)for(let j=0;j<=20;j++){
+    const at=k=>route[i-1][k]+(route[i][k]-route[i-1][k])*j/20
+    assert.ok(proposed.free(at(0),at(1)))
+  }
+  assert.equal(proposed.level(-1),.10)
+  assert.equal(proposed.level(1),.05)
+})
+test('Een tik door de pui wijst naar buiten en een tik op de muur blijft binnen',()=>{
+  const eyes=[7.1,1.7,-4]
+  assert.ok(proposed.target(eyes,[0,-.25,1])[1]>.34)
+  assert.ok(proposed.target(eyes,[1.9,-.2,3.6])[1]<-.5)
+  assert.ok(proposed.target([7.1,1.66,3],[0,-.25,-1])[1]<-.5)
+  assert.equal(proposed.target(eyes,[0,0,0]),null)
+})
+test('Het daglicht binnen volgt de uitkomsten van de lichtstudie',()=>{
+  const study=JSON.parse(readFileSync('model/light/room.json'))
+  for(const {id,date} of JSON.parse(readFileSync('model/light/seasons.json'))){
+    const share=skylight['2026-'+date]
+    if(share!==undefined)assert.equal(Math.round(share*100),Math.round(study[id].beide.sky))
+  }
+  const page=readFileSync('walk/index.html','utf8')
+  for(const [,date] of page.matchAll(/data-date="([^"]+)"/g))assert.ok(skylight[date])
 })
 test('De extra graslaag wijkt voor tegels en is uitgeschakeld in VR',()=>{
   const lawn=grass(base,plan.shelter)

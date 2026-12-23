@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-export async function surfaces(root){
+export async function surfaces(root,windows=[]){
   const textures={}
   const loader=new T.TextureLoader()
   await Promise.all(['douglas','nerf','korrel','mat','lucht'].map(async name=>{
@@ -10,6 +10,10 @@ export async function surfaces(root){
     t.anisotropy=4
     textures[name]=t
   }))
+  textures.floor=await loader.loadAsync('meubelhout.jpg')
+  textures.floor.wrapS=textures.floor.wrapT=T.RepeatWrapping
+  textures.floor.colorSpace=T.SRGBColorSpace
+  textures.floor.anisotropy=4
   const {douglas,nerf,korrel,mat,lucht}=textures
   douglas.colorSpace=T.SRGBColorSpace
   const materials=new Set(),panes=[]
@@ -20,6 +24,7 @@ export async function surfaces(root){
     o.receiveShadow=true
     materials.add(m)
     if(m.name==='Glas')panes.push(o)
+    if(windows.includes(o))o.castShadow=false
   })
   for(const m of materials){
     if(m.map)m.map.anisotropy=4
@@ -53,7 +58,9 @@ export async function surfaces(root){
   const target=new T.WebGLRenderTarget(512,320)
   const probe=new T.PerspectiveCamera(116,512/320,.04,90)
   probe.rotation.y=Math.PI
-  const glass=new T.ShaderMaterial({
+  // The panes of the living room let you look in and out. The garage stays opaque.
+  const glass=clear=>new T.ShaderMaterial({
+    defines:clear?{CLEAR:''}:{},transparent:clear,depthWrite:!clear,
     uniforms:{garden:{value:target.texture},centre:{value:probe.position}},
     vertexShader:`
       varying vec3 world;
@@ -74,10 +81,15 @@ export async function surfaces(root){
         float strength=.155+.40*pow(1.-abs(dir.z),3.);
         vec3 tint=vec3(.019,.024,.027);
         gl_FragColor=vec4(tint+reflected*strength,1.);
+        #ifdef CLEAR
+          // From inside the garden is far brighter than any reflection of the room.
+          gl_FragColor=dir.z>0.?vec4(.55,.62,.6,.035):vec4(reflected,strength*.85);
+        #endif
         #include <colorspace_fragment>
       }`
   })
-  for(const o of panes)o.material=glass
+  const opaque=glass(false),open=glass(true)
+  for(const o of panes)o.material=windows.includes(o)?open:opaque
   function reflect(scene,renderer,L){
     if(!panes.length||renderer.xr.isPresenting)return
     probe.position.set((L.glass+L.end)/2,1.52,.21)
@@ -91,7 +103,7 @@ export async function surfaces(root){
       for(const o of panes)o.visible=true
     }
   }
-  return {lucht,reflect}
+  return {lucht,reflect,textures}
 }
 
 export function skyDome(clouds,sun){
