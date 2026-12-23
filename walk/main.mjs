@@ -19,11 +19,13 @@ import {fenceDetail} from './fence.mjs'
 import {grapeLeaves,wisteriaLeaves,gardenColors} from './foliage.mjs'
 import {skylight,front} from './house-plan.mjs'
 import {shadows} from './shadows.mjs'
+import {bake,bounce,gardenLight} from './bake.mjs'
+import {soften,sunRadius} from './softness.mjs'
 import {dateOf,dayOf,daysIn,first,last,long,shift,shiftedClock,short,summer,valid} from './calendar.mjs'
 import {panels} from './panels.mjs'
 import {drawPlan} from './plan.mjs'
 import {joystick} from './joystick.mjs'
-import {grass,contact,surfaces,skyDome} from './materials.mjs'
+import {grass,surfaces,skyDome} from './materials.mjs'
 import {headset} from './xr.mjs'
 import {unpack} from './pack.mjs'
 import {expected,loading,paint} from './loading.mjs'
@@ -70,6 +72,7 @@ async function load(){
 }
 
 async function start(){
+  soften()
   const canvas=$('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(66,1,.04,110)
   const rig=new T.Group()
@@ -117,15 +120,10 @@ async function start(){
   const blades=grass(L,plan.shelter)
   const lawn=gardenColors(root,blades.meshes[0].material)
   scene.add(fenceDetail(root,base.FH,maps.Achter[1]))
-  // Shade below each structure and its furniture, so the phases can differ.
-  const occlusion=['pergola','shelter'].map((key,i)=>{
-    const other=['shelter','pergola'][i]
-    return contact(L,{...plan,[other]:{...plan[other],valid:false}},sets)
-  })
   const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight(0xfffcf6,0xcac1aa,1.52)
   const ray=new T.Vector3()
   const sky=skyDome(lucht,ray)
-  scene.add(root,room.group,layer.root,houses.group,sun,sun.target,ambient,sky,...occlusion,...blades.meshes)
+  scene.add(root,room.group,layer.root,houses.group,sun,sun.target,ambient,sky,...blades.meshes)
   scene.fog=new T.FogExp2(0xd3e0e6,.012)
   sun.target.position.set((L.X+L.left)/2,1.3,(L.D-front)/2)
   sun.castShadow=true
@@ -138,6 +136,10 @@ async function start(){
   await progress.step('light')
   room.group.userData.shadowGrid=.02
   const cast=await shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door],layer:layer.root},progress.pass)
+  // Light from the sky, the windows and the surroundings. See bake.mjs.
+  const outdoor=gardenLight(L),relight=bounce(renderer,sun,L,outdoor.uniforms,room.uniforms)
+  let baked=false
+  const drawShade=()=>{cast.draw();relight()}
   let shade=true
   const routes=[0,1,2].map(n=>route(L,plan,sets,{pergola:n>0,shelter:n>1}))
   const path=()=>routes[phase]
@@ -230,6 +232,10 @@ async function start(){
     }
     Object.assign(camera,{left:l,right:r,bottom:b,top:t,near:.25,far:95})
     camera.updateProjectionMatrix()
+    // Size of the penumbra on the shadow map. Thin clouds make the sun a larger lamp.
+    const disc=sunRadius*(settings.weather==='sluier'?5:1)
+    sun.shadow.radius=(camera.far-camera.near)*disc/(r-l)*sun.shadow.mapSize.x
+    sun.shadow.intensity=(t-b)/(r-l)
   }
   // What depends on the date: leaves, light through the roof and the calendar itself.
   let light,tomorrow,clock=780,minutes=clock,share=1
@@ -261,8 +267,9 @@ async function start(){
     layer.display(p,s,plant.leaves*density(size,species),false,false,plant.clusters*crop,plant.buds*crop,{}, {},plant.canes)
     // Sky light through the glazing, relative to the garden without pergola.
     share=skylight(s?2:p?1:0,size===Infinity?plant:{leaves:layer.cover(),canes:plant.canes&&size>2},species)
-    occlusion[0].visible=p
-    occlusion[1].visible=s
+    if(baked)baked.phase(s?2:p?1:0)
+    // Leaves stop most of the light above the table, the rest comes through them.
+    outdoor.uniforms.through.value=p?1-.82*layer.cover():1
     blades.display(s,immersive)
     // The slider keeps the same scale all year. A bar below it shows when the sun is up.
     const place=time=>(time-slider.min)/(slider.max-slider.min)
@@ -347,7 +354,7 @@ async function start(){
   // The reflection in the glass is drawn once, when the light has come to rest.
   function mirror(){
     if(immersive)return
-    if(shade){shade=false;cast.draw()}
+    if(shade){shade=false;drawShade()}
     reflect(scene,renderer,L)
     redraw()
   }
@@ -645,7 +652,7 @@ async function start(){
     if(busy)restore=0
     if(!dirty&&!immersive)return
     dirty=false
-    if(shade){shade=false;cast.draw()}
+    if(shade){shade=false;drawShade()}
     renderer.render(scene,camera)
   }
   resize()
@@ -653,10 +660,21 @@ async function start(){
   // Every viewpoint is within the plot. Use a world-space eye for the surrounding streets.
   houses.look(rig)
   show()
+  await progress.step('indirect')
+  const inGarden=[]
+  for(const group of [root,layer.root])group.traverse(o=>{
+    if(!o.isMesh||!o.material.isMeshStandardMaterial||o.userData.vine||/^(Haag|Woning_Rij)/.test(o.name))return
+    outdoor.apply(o.material)
+    if(!/^Gazon/.test(o.name))inGarden.push(o)
+  })
+  outdoor.apply(blades.meshes[0].material,true)
+  baked=await bake(renderer,{L,plan,garden:inGarden,room:room.group.children,casters:cast.casters(),
+    outdoor:outdoor.uniforms,indoor:room.uniforms},progress.part)
+  season()
   await progress.step('colour')
   await compile(renderer,scene,camera,progress.part)
   await progress.step('picture')
-  cast.draw()
+  drawShade()
   shade=false
   await upload(renderer,scene,camera,done=>progress.part(done*.85))
   clearTimeout(refresh)
@@ -667,7 +685,7 @@ async function start(){
   await settled(renderer.getContext())
   await progress.finish()
   renderer.setAnimationLoop(frame)
-  window.wandeling={get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},renderer,scene,door,cast,
+  window.wandeling={get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},renderer,scene,door,cast,drawShade,
     get vine(){return {species,age,size:grown??reach(age,date,species),share}},
     get light(){return {...settings,date,minutes,share,ray:ray.toArray()}}}
   if(!plan.pergola.valid||!plan.shelter.valid)warning='Een constructie past niet binnen je opgeslagen maten en is verborgen.'

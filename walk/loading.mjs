@@ -8,6 +8,7 @@ export const steps={
   garden:['Pergola en planten plaatsen',300],
   street:['Straat en buren neerzetten',600],
   light:['Zon en schaduw berekenen',700],
+  indirect:['Licht laten weerkaatsen',2500],
   colour:['Materialen voorbereiden',900],
   picture:['Huis en tuin tekenen',1500],
 }

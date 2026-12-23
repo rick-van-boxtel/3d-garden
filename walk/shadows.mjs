@@ -138,5 +138,11 @@ export async function shadows(renderer,sun,{fixed,moving,layer},pass=()=>{}){
       renderer.xr.enabled=xr
     }
   }
-  return {draw,scene}
+  // What stands in the way of the sky: the fixed parts and each structure, without the vine.
+  function casters(){
+    sync()
+    const of=name=>pairs.filter(([o])=>o.userData.design===name&&!o.userData.vine).map(([,mesh])=>mesh)
+    return {fixed:scene.children.filter(o=>o.isMesh&&!pairs.some(([,mesh])=>mesh===o)),pergola:of('pergola'),shelter:of('shelter')}
+  }
+  return {draw,scene,casters}
 }
