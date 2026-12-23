@@ -274,8 +274,9 @@ async function start(){
     drag.y=e.clientY
     if(drag.far<8)return
     if(walk)walk.look=false
-    pose.yaw+=dx*.005
-    pose.pitch=T.MathUtils.clamp(pose.pitch+dy*.005,-1.47,1.47)
+    // The view follows the finger: drag to the upper left to look to the upper left.
+    pose.yaw-=dx*.005
+    pose.pitch=T.MathUtils.clamp(pose.pitch-dy*.005,-1.47,1.47)
     move()
   }
   canvas.onpointerup=e=>{
