@@ -16,9 +16,21 @@ export const pieces={
 }
 export const boxes=[...walls,...Object.values(pieces)].map(([a,b,c,d])=>[a,b,-d,-c])
 
-// Share of sky light that remains per phase: now, pergola, pergola and shelter.
-// Expected foliage, from model/light/room.json (`sky`), checked in walk.test.mjs.
-export const skylight={
-  '2026-03-21':[1,.77,.76],'2026-05-15':[1,.57,.57],'2026-06-21':[1,.33,.32],
-  '2026-10-21':[1,.41,.40],'2026-12-21':[1,.77,.76]
+// Share of sky light that remains with pergola and with pergola and shelter, for the
+// share of leaves on the vine. All values come from the runs in model/light/room.json
+// (`sky`), which cover a young, an expected and a dense vine on five dates.
+const measured=[
+  [[0,.77],[.143,.57],[.239,.50],[.375,.41],[.548,.33],[.626,.30],[.913,.25]],
+  [[0,.76],[.080,.64],[.143,.57],[.209,.52],[.239,.49],[.304,.45],[.375,.40],[.548,.32],[.626,.30],[.913,.25]]
+]
+// Bare canes before the winter pruning were not measured. Estimated from the slope above.
+const bareCanes=.04
+export function skylight(phase,{leaves,canes}){
+  if(!phase)return 1
+  const points=measured[phase-1].map(([x,y])=>[x,x||!canes?y:y-bareCanes])
+  const i=points.findIndex(([x])=>x>=leaves)
+  if(i<0)return points.at(-1)[1]
+  if(!i)return points[0][1]
+  const [[x,y],[u,v]]=[points[i-1],points[i]]
+  return y+(v-y)*(leaves-x)/(u-x)
 }

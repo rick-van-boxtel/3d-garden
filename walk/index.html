@@ -43,15 +43,25 @@
   </section>
   <section id="light" class="sheet" aria-label="Seizoen en tijd" hidden>
     <button class="close" aria-label="Sluiten"><i data-icon="close"></i></button>
-    <div id="date" class="switch" role="group" aria-label="Datum">
-      <button data-date="2026-03-21">21 mrt</button><button data-date="2026-05-15">15 mei</button><button data-date="2026-06-21">21 jun</button>
-      <button data-date="2026-10-21">21 okt</button><button data-date="2026-12-21">21 dec</button>
+    <div id="date" role="group" aria-label="Datum">
+      <button id="earlier" type="button" aria-label="Een dag eerder"><i data-icon="earlier"></i></button>
+      <label><span></span><input id="day" type="date" aria-label="Kies een datum"></label>
+      <button id="later" type="button" aria-label="Een dag later"><i data-icon="later"></i></button>
     </div>
-    <label>
-      <button id="play" type="button" aria-label="Dag afspelen"></button>
+    <div class="track">
+      <button id="playyear" class="play" type="button"></button>
+      <div>
+        <input id="year" type="range" min="1" max="365" step="1" aria-label="Dag van het jaar">
+        <div id="months" aria-hidden="true"><i>j</i><i>f</i><i>m</i><i>a</i><i>m</i><i>j</i><i>j</i><i>a</i><i>s</i><i>o</i><i>n</i><i>d</i></div>
+      </div>
+      <output for="year"></output>
+    </div>
+    <div class="track">
+      <button id="play" class="play" type="button"></button>
       <input id="time" type="range" min="540" max="960" step="5" value="780" aria-label="Lokale tijd in Kaatsheuvel">
       <output for="time"></output>
-    </label>
+    </div>
+    <p id="sun"></p>
     <p id="daylight"></p>
   </section>
   <div id="hint" role="status" hidden></div>
@@ -62,7 +72,7 @@
     <p><b>Kijken</b> doe je door te slepen. <b>Lopen</b> kan op twee manieren. Tik op de grond en je loopt erheen, of duw de ronde knop in de richting die je op wilt. Op een toetsenbord gebruik je de pijlen of WASD.</p>
     <p>Onder <b>Plekken</b> kies je waar je naartoe gaat. Tik nog een keer op dezelfde plek om er direct te zijn. De tuindeur gaat vanzelf open.</p>
     <p>Bovenin vergelijk je de fases. <b>Nu</b> is de tuin zoals die is, <b>Pergola</b> voegt de pergola met druif en de eettafel toe en <b>Compleet</b> ook de overkapping met de loungebank. Binnen verandert het daglicht mee.</p>
-    <p>Met de knop met de zon kies je de datum en de tijd. De afspeelknop laat een hele dag voorbijkomen, van zonsopkomst tot zonsondergang. Je kunt ondertussen rondkijken.</p>
+    <p>Met de knop met de zon kies je elke gewenste dag en tijd. Tik op de datum voor de kalender, of schuif door het jaar. De bovenste afspeelknop laat een heel jaar voorbijkomen op hetzelfde tijdstip, de onderste een hele dag van zonsopkomst tot zonsondergang. Je kunt ondertussen rondkijken. De druif is steeds zo groot als na ongeveer vijf jaar.</p>
     <p>De wandeling gebruikt je opgeslagen maten en het compacte ontwerp met kabels. Ooghoogte is 1,61 m staand en ongeveer 1,20 m zittend. De keuken, de binnendeur en de meubels in huis zijn een schatting. Schaduw en materialen zijn indicatief. Bekijk voor de berekening de <a href="daglicht.html">daglichtstudie</a>.</p>
     <h2>Quest 2 · proefversie</h2>
     <p id="support">De VR-knop verschijnt in een browser met ondersteuning voor immersive WebXR. Open deze pagina via HTTPS in de Quest-browser.</p>
