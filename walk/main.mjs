@@ -43,7 +43,7 @@ import {drawPlan} from './plan.mjs'
 import {joystick} from './joystick.mjs'
 import {surfaces,skyDome} from './materials.mjs'
 import {headset} from './xr.mjs'
-import {lighter,recipes} from './lighter.mjs'
+import {calm,lighter,recipes} from './lighter.mjs'
 import {unpack} from './pack.mjs'
 import {expected,loading,paint} from './loading.mjs'
 import {compile,settled,upload} from './warm.mjs'
@@ -95,7 +95,9 @@ async function load(){
 }
 
 async function start(){
-  soften()
+  // The browser of a headset also draws the lighter copy, or it is slow before VR starts.
+  const glasses=/OculusBrowser|Quest|Pico/i.test(navigator.userAgent)||/[?&]bril=aan/.test(location.search)
+  soften(glasses)
   const store=lightStore(versioned('licht.bin.gz'))
   const canvas=$('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(66,1,.04,110)
@@ -105,8 +107,6 @@ async function start(){
   const keys=new Set()
   let dirty=true,phase=2,immersive=false,bearing=facadeBearing,L=layout(base,{}),warning=''
   const redraw=()=>{dirty=true}
-  // The browser of a headset also draws the lighter copy, or it is slow before VR starts.
-  const glasses=/OculusBrowser|Quest|Pico/i.test(navigator.userAgent)||/[?&]bril=aan/.test(location.search)
   const spare=()=>glasses||immersive
   let levels
   // `vers=1` is for bake-light.mjs, which has to work everything out again.
@@ -173,6 +173,7 @@ async function start(){
   root.traverse(o=>{
     if(o.isMesh&&(/^(Garagedeur_(Kozijn|Blad)|Gevel_Metselwerk)$/.test(o.name)||/^(Regenpijp\w*|Keramiek\d)$/.test(o.material.name)))lit(o.material)
   })
+  if(glasses)calm(root)
   scene.add(fenceDetail(root,base.FH,maps.Achter[1],boards))
   const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight(0xfffcf6,0xcac1aa,1.52)
   const ray=new T.Vector3()

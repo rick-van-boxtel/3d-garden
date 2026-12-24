@@ -11,7 +11,9 @@ export function stick(source){
 
 // The sharpest picture that the headset can keep up with. `scale` is the share of the
 // pixels in each direction, `edge` how much coarser the corners of the eyes are drawn.
-export const steps=[{scale:1,edge:.25},{scale:.92,edge:.4},{scale:.84,edge:.55},{scale:.76,edge:.7},{scale:.68,edge:1},{scale:.6,edge:1}]
+// Coarse edges flicker with the smallest movement: at half the pixels leaves and lines
+// flicker more than twice as much. So they come last.
+export const steps=[{scale:1,edge:0},{scale:.9,edge:0},{scale:.82,edge:0},{scale:.75,edge:0},{scale:.7,edge:.33},{scale:.62,edge:.67}]
 export function governor(start=1){
   let at=Math.min(steps.length-1,Math.max(0,start)),count=0,sum=0,calm=0,tries=0,mean=0
   return {
@@ -72,9 +74,9 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
   const button=env.document.querySelector('#vr')
   if(!env.navigator.xr||!env.isSecureContext)return
   try{if(!await env.navigator.xr.isSessionSupported('immersive-vr'))return}catch{return}
-  const xr=renderer.xr,memory='tuin33.bril'
-  let level=2,last={}
-  try{last=JSON.parse(env.localStorage?.getItem(memory))??{};level=last.level??2}catch{/* Start without a memory. */}
+  const xr=renderer.xr,memory='tuin33.scherpte'
+  let level=1,last={}
+  try{last=JSON.parse(env.localStorage?.getItem(memory))??{};level=last.level??1}catch{/* Start without a memory. */}
   xr.enabled=true
   xr.setReferenceSpaceType('local-floor')
   const head=new T.Vector3(),ahead=new T.Vector3(),origin=new T.Vector3(),dir=new T.Vector3()
