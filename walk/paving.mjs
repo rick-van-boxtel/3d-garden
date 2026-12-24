@@ -69,30 +69,23 @@ export function loose(kind){
   return maps(colour,height,n,70)
 }
 
-// Light floors to choose from. `size` is the width of the picture in metres and `plain` the
-// corners of 60 x 40 cm in it without a joint, for the stepping stones.
-export const patches={
-  travertijn:{size:1.2,plain:[[0,0]]},
-  zand:{size:2,plain:[[.2,.3],[1.2,.3],[.2,1.3]]},
-  patroon:{size:1.2}
-}
+// Light floors to choose from, with the width of each picture in metres. The travertine
+// starts with a piece of 60 x 40 cm, the size of a stepping stone.
+export const patches={travertijn:1.2,natuursteen:3,stapsteen:.8}
 // Travertine in the Roman pattern, on a grid of 20 cm that runs on past every edge.
 const roman=[[0,0,3,2],[3,5,1,2],[4,0,2,3],[3,1,1,2],[0,2,2,1],[2,2,1,2],[5,3,2,1],[1,3,1,2],[3,3,2,1],[5,4,2,2],[2,4,2,1],[4,4,1,2],[1,5,2,1]]
-export function flags(kind){
-  const n=1024,[colour,height]=canvases(n),random=seeded({travertijn:81,zand:83,patroon:84}[kind]),m=n/patches[kind].size
-  for(let i=0;i<4;i++)random()
-  const square=(u,w)=>Array.from({length:u*u},(_,i)=>[i%u*w,Math.floor(i/u)*w,w,w])
-  const stones=kind==='travertijn'?roman.map(r=>r.map(v=>v*.2)):kind==='zand'?square(2,1):square(6,.2)
-  const joint=m*({travertijn:.003,zand:.006,patroon:.0015}[kind]),tones={travertijn:['#d9ccb2','#e0d4bd','#d3c5aa','#ddd0b8'],zand:['#c5b79f','#c9bca5','#c2b49c'],patroon:['#e6dfd0','#e9e3d5','#e3dbcb']}[kind]
-  colour.fillStyle={travertijn:'#a59a86',zand:'#857a68',patroon:'#bdb4a3'}[kind]
+function travertine(){
+  const n=1024,[colour,height]=canvases(n),random=seeded(81),m=n/patches.travertijn,joint=.003*m
+  const tones=['#d9ccb2','#e0d4bd','#d3c5aa','#ddd0b8']
+  colour.fillStyle='#a59a86'
   height.fillStyle='#505050'
   for(const c of [colour,height])c.fillRect(0,0,n,n)
-  for(const [x,y,w,h] of stones.map(r=>r.map(v=>v*m))){
-    const tone=pick(tones),level=Math.round(random(172,184)),area=w*h/(m*m)
-    const spots=Array.from({length:Math.ceil(area*(kind==='zand'?90:150))},()=>[random(0,w),random(0,h),random(.02,.10)*m,random(0,1)>.5?'255,248,232':'120,98,68',random(.02,.07)])
-    // Travertine has soft bands and small open pits.
-    const bands=kind==='travertijn'?Array.from({length:Math.ceil(h/m*36)},()=>[random(0,h),random(.002,.012)*m,random(0,1)>.4?'150,122,84':'255,250,238',random(.04,.13),random(-.02,.02)*m]):[]
-    const pits=kind==='travertijn'?Array.from({length:Math.ceil(area*420)},()=>[random(0,w),random(0,h),random(.0012,.007)*m,random(.0008,.0022)*m]):[]
+  for(const [x,y,w,h] of roman.map(r=>r.map(v=>v*.2*m))){
+    const tone=tones[Math.floor(random(0,3.999))],level=Math.round(random(172,184)),area=w*h/(m*m)
+    // Soft bands and small open pits.
+    const bands=Array.from({length:Math.ceil(h/m*36)},()=>[random(0,h),random(.002,.012)*m,random(0,1)>.4?'150,122,84':'255,250,238',random(.04,.13),random(-.02,.02)*m])
+    const pits=Array.from({length:Math.ceil(area*420)},()=>[random(0,w),random(0,h),random(.0012,.007)*m,random(.0008,.0022)*m])
+    const spots=blotches(random,w,h,m,150)
     const edge=v=>v>n+1?[0,-n]:[0]
     for(const dx of edge(x+w))for(const dy of edge(y+h)){
       for(const c of [colour,height]){
@@ -106,13 +99,7 @@ export function flags(kind){
       colour.fillRect(0,0,w,h)
       height.fillStyle=`rgb(${level},${level},${level})`
       height.fillRect(0,0,w,h)
-      for(const [u,v,r,rgb,a] of spots){
-        const g=colour.createRadialGradient(u,v,0,u,v,r)
-        g.addColorStop(0,`rgba(${rgb},${a})`)
-        g.addColorStop(1,`rgba(${rgb},0)`)
-        colour.fillStyle=g
-        colour.fillRect(0,0,w,h)
-      }
+      stain(colour,spots,w,h)
       for(const [v,thick,rgb,a,bend] of bands){
         colour.strokeStyle=`rgba(${rgb},${a})`
         colour.lineWidth=thick
@@ -127,32 +114,112 @@ export function flags(kind){
         c.ellipse(u,v,a,b,0,0,7)
         c.fill()
       }
-      if(kind==='patroon')motif(colour,w)
       for(const c of [colour,height])c.restore()
     }
   }
   return maps(colour,height,n,95)
-  function pick(list){return list[Math.floor(random(0,list.length-.001))]}
 }
-// An eight-pointed star with a quarter ring in every corner, which four tiles make round.
-function motif(c,w){
-  const star=(r,inner,ink)=>{
-    c.fillStyle=ink
-    c.beginPath()
-    for(let i=0;i<16;i++){
-      const a=i*Math.PI/8,l=(i%2?inner:r)*w
-      c.lineTo(w/2+l*Math.cos(a),w/2+l*Math.sin(a))
+function blotches(random,w,h,m,each,size=.10){
+  return Array.from({length:Math.ceil(w*h/(m*m)*each)},()=>[random(0,w),random(0,h),random(.02,size)*m,random(0,1)>.5?'255,248,232':'120,98,68',random(.02,.07)])
+}
+function stain(c,spots,w,h,x=0,y=0){
+  for(const [u,v,r,rgb,a] of spots){
+    const g=c.createRadialGradient(x+u,y+v,0,x+u,y+v,r)
+    g.addColorStop(0,`rgba(${rgb},${a})`)
+    g.addColorStop(1,`rgba(${rgb},0)`)
+    c.fillStyle=g
+    c.fillRect(x,y,w,h)
+  }
+}
+// Irregular flat stones of all sizes that fill a square of `size` metres. Circles are
+// packed from large to small, and each stone takes the ground around its own circle.
+export function flagstones(size,seed,joint=.022){
+  const random=seeded(seed),circles=[]
+  for(const [r,tries] of [[.27,40],[.22,220],[.17,700],[.125,1500],[.085,900]])for(let i=0;i<tries;i++){
+    const c=[random(-.3,size+.3),random(-.3,size+.3),r*random(.9,1.05)]
+    if(circles.every(([x,y,q])=>Math.hypot(x-c[0],y-c[1])>.8*(q+c[2])))circles.push(c)
+  }
+  const stones=[]
+  for(const [x,y,r] of circles){
+    let shape=[[x-.6,y-.6],[x+.6,y-.6],[x+.6,y+.6],[x-.6,y+.6]]
+    for(const [u,v,q] of circles){
+      const dx=u-x,dy=v-y,d=Math.hypot(dx,dy)
+      if(!d||d>1.4)continue
+      // Keep the side of the line where both circles are equally near, less half a joint.
+      const limit=(d*d+r*r-q*q)/(2*d)-joint/2,side=([a,b])=>((a-x)*dx+(b-y)*dy)/d-limit,next=[]
+      shape.forEach((a,i)=>{
+        const b=shape[(i+1)%shape.length],s=side(a),t=side(b)
+        if(s<=0)next.push(a)
+        if(s<0&&t>0||s>0&&t<0)next.push([a[0]+(b[0]-a[0])*s/(s-t),a[1]+(b[1]-a[1])*s/(s-t)])
+      })
+      shape=next
+      if(shape.length<3)break
     }
-    c.closePath()
-    c.fill()
+    if(shape.length<3)continue
+    // Broken edges and worn corners.
+    let line=[]
+    shape.forEach((a,i)=>{
+      const b=shape[(i+1)%shape.length],long=Math.hypot(b[0]-a[0],b[1]-a[1]),cut=Math.min(.022,long*.28),k=Math.max(1,Math.round((long-2*cut)/.07))
+      for(let j=0;j<=k;j++){
+        const t=(cut+(long-2*cut)*j/k)/(long||1),off=random(-.008,.003)
+        line.push([a[0]+(b[0]-a[0])*t+(b[1]-a[1])/(long||1)*-off,a[1]+(b[1]-a[1])*t+(b[0]-a[0])/(long||1)*off])
+      }
+    })
+    for(let n=0;n<2;n++)line=line.flatMap((a,i)=>{
+      const b=line[(i+1)%line.length]
+      return [[.75*a[0]+.25*b[0],.75*a[1]+.25*b[1]],[.25*a[0]+.75*b[0],.25*a[1]+.75*b[1]]]
+    })
+    stones.push(line)
   }
-  star(.33,.17,'#8e9a98')
-  star(.17,.09,'#e6dfd0')
-  for(const [x,y] of [[0,0],[w,0],[0,w],[w,w]])for(const [r,width,ink] of [[.24,.05,'#a89a80'],[.10,.20,'#8e9a98']]){
-    c.strokeStyle=ink
-    c.lineWidth=width*w
-    c.beginPath()
-    c.arc(x,y,r*w,0,7)
-    c.stroke()
-  }
+  return stones
 }
+function limestone(whole){
+  const size=whole?patches.stapsteen:patches.natuursteen,n=whole?512:1536,m=n/size
+  const [colour,height]=canvases(n),random=seeded(whole?92:91)
+  const stones=whole?[[[0,0],[size,0],[size,size],[0,size]]]:flagstones(size,93)
+  const tones=['#d6c4a4','#c9b48f','#dfcfb2','#d1bb98','#c3ac86','#dac5a0','#d3c3a8']
+  colour.fillStyle='#e4d8c1'
+  height.fillStyle='#8a8a8a'
+  for(const c of [colour,height])c.fillRect(0,0,n,n)
+  stain(colour,blotches(random,n,n,m,30),n,n)
+  for(const line of stones){
+    const points=line.map(p=>p.map(v=>v*m)),xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
+    const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y,level=Math.round(random(166,182))
+    for(const c of [colour,height]){
+      c.save()
+      c.beginPath()
+      for(const p of points)c.lineTo(...p)
+      c.closePath()
+      c.clip()
+    }
+    colour.fillStyle=tones[Math.floor(random(0,tones.length-.001))]
+    colour.fillRect(x,y,w,h)
+    height.fillStyle=`rgb(${level},${level},${level})`
+    height.fillRect(x,y,w,h)
+    stain(colour,blotches(random,w,h,m,220,.14),w,h,x,y)
+    stain(height,blotches(random,w,h,m,160,.09).map(([u,v,r,rgb,a])=>[u,v,r,rgb,a*2.2]),w,h,x,y)
+    if(!whole){
+      // The edge slopes down into the joint.
+      for(const [wide,a] of [[.022,.10],[.010,.18]]){
+        height.lineWidth=wide*m
+        height.strokeStyle=`rgba(90,90,90,${a})`
+        height.stroke()
+      }
+      colour.lineWidth=.007*m
+      colour.strokeStyle='rgba(128,102,66,.28)'
+      colour.stroke()
+    }
+    for(const c of [colour,height])c.restore()
+  }
+  // Fine grain over stone and joint.
+  for(const [c,much] of [[colour,9],[height,7]]){
+    const image=c.getImageData(0,0,n,n),{data}=image
+    for(let i=0;i<data.length;i+=4){
+      const d=random(-much,much)
+      data[i]+=d;data[i+1]+=d;data[i+2]+=d
+    }
+    c.putImageData(image,0,0)
+  }
+  return maps(colour,height,n,95)
+}
+export const flags=kind=>kind==='travertijn'?travertine():limestone(kind==='stapsteen')

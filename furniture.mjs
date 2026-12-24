@@ -20,7 +20,9 @@ export function placement(L,plan,pulled=false){
   const length=2.40,width=.95,height=.76
   // Keep the doorway and its full outward sweep clear. Four seats per long edge.
   const x=Math.min(p.x+p.width/2,L.fixed-.20-length/2)
-  const z=(L.tz+L.tz1)/2
+  // Towards the lawn, so there is room to walk along the house. A chair that is pulled
+  // out reaches exactly to the grass, over the grating of the drain.
+  const z=L.gz-1.24
   const chairs=[]
   for(const sign of [-1,1])for(const offset of [-.90,-.30,.30,.90]){
     chairs.push({x:x+offset,z:z+sign*(.67+(pulled ? .30 : 0)),sign})
@@ -28,10 +30,10 @@ export function placement(L,plan,pulled=false){
   // Round the curved back rail outwards to the nearest centimetre.
   const front=chairs[0].z-.27,back=chairs[4].z+.27
   const right=x+length/2,left=x-length/2
-  const fits=p.valid&&left>=p.x&&right<=p.x+p.width&&front>=L.tz&&back<=L.tz1
+  const fits=p.valid&&left>=p.x&&right<=p.x+p.width&&front>=L.tz&&back<=(pulled?L.gz:L.tz1)+1e-6
   const wall=s.x+s.width-.17,rear=s.z+s.depth-.17
   return {
-    dining:{x,z,length,width,height,chairs,front,back,doorGap:L.fixed-right,grassGap:L.tz1-back,wallGap:front,fits},
+    dining:{x,z,length,width,height,chairs,front,back,doorGap:L.fixed-right,grassGap:L.gz-back,wallGap:front,fits},
     lounge:{wall,rear,coffeeX:wall-1.42,coffeeZ:rear-1.42,
       fits:s.valid&&Math.max(soulac.width,soulac.side)<=s.width-.29,
       gap:1.42-soulac.depth-soulac.diameter/2}

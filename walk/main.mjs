@@ -161,8 +161,7 @@ async function start(){
   let baked=false
   const drawShade=()=>{cast.draw();relight()}
   let shade=true
-  const plans=()=>[0,1,2].map(n=>route(L,plan,sets,{pergola:n>0,shelter:n>1,vegetables:n>1,screen:n>1?settings.screen:'open'}))
-  let routes=plans()
+  const routes=[0,1,2].map(n=>route(L,plan,sets,{pergola:n>0,shelter:n>1,vegetables:n>1}))
   const path=()=>routes[phase]
   // At rest the picture uses every pixel of the screen. While moving, the resolution
   // drops to a pace that the phone can keep up with.
@@ -291,13 +290,9 @@ async function start(){
     hout:'Houten planken geven ongeveer de helft meer teeltgrond dan de muurtjes. Boomschors loopt door tot onder de klimop.'}
   const looksNote={hout:'Balken, palen, wanden en plafond van hetzelfde warme hout.',
     zwart:'Zwart gebeitste balken en palen, met latten en wanden van warm hout.'}
-  const floorNote={tegels:'Dezelfde lichte tegels als het terras.',
-    travertijn:'Lichte travertijn in verschillende maten door elkaar, met stapstenen uit één stuk.',
-    zand:'Grote tegels van 100 × 100 cm, een tint donkerder dan het terras.',
-    patroon:'Cementtegels met een rustig patroon onder het dak, en effen travertijn in het gras.'}
-  const screenNote={open:'Vanaf het terras kijk je zo de moestuin in.',
-    potten:'Twee potten lavendel en een olijfboom breken het zicht op de moestuin. Een olijf in pot heeft bij strenge vorst bescherming nodig.',
-    latten:'Het lattenscherm van 180 cm schermt meer af en maakt het terras meer besloten.'}
+  const floorNote={travertijn:'Lichte travertijn in verschillende maten door elkaar, met stapstenen uit één stuk.',
+    natuursteen:'Onregelmatige platte stenen met brede, lichte voegen, en losse stapstenen in het gras.',
+    tegels:'Dezelfde lichte tegels als het terras.'}
   const slider=$('#time'),year=$('#year')
   const write=(selector,text)=>{
     const node=$(selector)
@@ -318,7 +313,7 @@ async function start(){
     const years=grown??reach(age,date,species),size=years>=growth[species].full?Infinity:years,crop=harvest(size,species)
     layer.grow(size)
     layer.display(p,s,plant.leaves*density(size,species),false,false,plant.clusters*crop,plant.buds*crop,{}, {},plant.canes)
-    finish.show(settings,p,s,date)
+    finish.show(settings,p,s)
     foliage[species](date,plant.growth,size)
     plot.show(date,phase>1)
     const there=phase>1&&plot.plot.valid
@@ -326,10 +321,10 @@ async function start(){
     $('#beds').hidden=!there
     write('#gardenNote',beds[settings.garden])
     missing('#plot',there,phase>1,'Je ziet de moestuin bij Compleet.','De moestuin past niet binnen je opgeslagen maten.')
-    for(const key of ['look','floor','screen'])for(const b of document.querySelectorAll(`[data-${key}]`))b.setAttribute('aria-pressed',String(b.dataset[key]===settings[key]))
+    for(const key of ['look','floor'])for(const b of document.querySelectorAll(`[data-${key}]`))b.setAttribute('aria-pressed',String(b.dataset[key]===settings[key]))
     $('#finish').hidden=!p&&!s
-    for(const row of ['#floors','#screens'])$(row).hidden=!s
-    write('#styleNote',[looksNote[settings.look],s&&floorNote[settings.floor],s&&screenNote[settings.screen]].filter(Boolean).join(' '))
+    $('#floors').hidden=!s
+    write('#styleNote',[looksNote[settings.look],s&&floorNote[settings.floor]].filter(Boolean).join(' '))
     missing('#style',p||s,phase>0,'Hiervoor heb je de pergola nodig.','Pergola en overkapping passen niet binnen je opgeslagen maten.')
     // Sky light through the glazing, relative to the garden without pergola.
     share=skylight(s?2:p?1:0,size===Infinity?plant:{leaves:layer.cover(),canes:plant.canes&&size>2},species)
@@ -479,18 +474,8 @@ async function start(){
     season()
     shine(playing?.part)
   }
-  for(const key of ['look','floor','screen'])for(const b of document.querySelectorAll(`[data-${key}]`))b.onclick=()=>{
+  for(const key of ['look','floor'])for(const b of document.querySelectorAll(`[data-${key}]`))b.onclick=()=>{
     settings[key]=b.dataset[key]
-    if(key==='screen'){
-      routes=plans()
-      walk=null
-      marker.visible=false
-      if(!pose.sit&&!path().free(pose.x,pose.z)){
-        const [x,z]=path().nearest(pose.x,pose.z)
-        pose.x=x;pose.z=z
-        move()
-      }
-    }
     season()
     shine(playing?.part)
   }

@@ -925,8 +925,8 @@ function syncFurniture(){
   $('moveSeats').checked=pulled
   $('fitDining').hidden=$('moveSeats').closest('label').hidden
   $('fitDining').textContent=dining.fits?
-    `≈ ${Math.round(dining.wallGap*100)} cm tot de gevel en ≈ ${Math.round(dining.grassGap*100)} cm tot de goot achter de stoelen. `+
-    (pulled?'Te krap om achterlangs te lopen. ':'')+(plan&&dimensions?'Oranje toont de geschatte draai van de tuindeur.':''):
+    `≈ ${Math.round(dining.wallGap*100)} cm tot de gevel en ≈ ${Math.round(dining.grassGap*100)} cm tot het gras achter de stoelen. `+
+    (dining.wallGap<.6?'Te krap om achterlangs te lopen. ':'')+(plan&&dimensions?'Oranje toont de geschatte draai van de tuindeur.':''):
     'De eethoek past zo niet op het terras en is verborgen.'
   $('fitLounge').hidden=!included('shelter')||!furnished.shelter
   $('fitLounge').textContent=lounge.fits?'Bank van 243 × 243 cm met ronde tafel van Ø 75 cm.':'De loungeset past niet en is verborgen.'

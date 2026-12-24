@@ -84,7 +84,7 @@ int main(int argc,char**argv){
  {
  // Sun on the horizontal tabletop, 12-16h statistics are computed downstream.
  for(int j=0;j<240;j++){
- float x=5.225+2.4*(frac(j*.7548776662+.17*i)-.5),z=1.58+.95*(frac(j*.569840291+.26*i)-.5);
+ float x=5.225+2.4*(frac(j*.7548776662+.17*i)-.5),z=1.95+.95*(frac(j*.569840291+.26*i)-.5);
  int m=test({x,.815f,z},d,l,canes);
  for(int k=0;k<K;k++)table[i][k]+=(m>>k&1)/240.;
  }}

@@ -3,40 +3,48 @@ import assert from 'node:assert/strict'
 import base from './layout.json' with {type:'json'}
 import {design} from './design.mjs'
 import {placement} from './furniture.mjs'
-import {vegetablePlot} from './vegetable-plan.mjs'
-import {defaults,floors,looks,screenPlan,screens} from './style-plan.mjs'
+import {defaults,floors,looks,olivePlan} from './style-plan.mjs'
 import {route} from './walk/navigation.mjs'
 import {conditions} from './walk/conditions.mjs'
+import {flagstones} from './walk/paving.mjs'
 
 const plan=design(base,0,true,true),sets=placement(base,plan)
-const walk=screen=>route(base,plan,sets,{pergola:true,shelter:true,vegetables:true,screen})
 
-test('het scherm staat vrij van tafel, afvoergoot, deur en moestuin',()=>{
-  assert.equal(screenPlan(base,plan,sets,'open').valid,false)
-  for(const kind of ['potten','latten']){
-    const s=screenPlan(base,plan,sets,kind)
-    assert.ok(s.valid)
-    assert.ok(sets.dining.x-sets.dining.length/2-s.x1>=.1,'te dicht op de tafel')
-    assert.ok(s.z1<base.tz1&&s.z0>=1.2,'geen doorloop langs de gevel')
-    assert.ok(s.x0-vegetablePlot(base).beds[0].x1>=1.7,'te smal terras voor de grijze deur')
+test('langs de gevel loop je vrij naar de grijze deur en de poort',()=>{
+  const r=route(base,plan,sets,true),pulled=placement(base,plan,true).dining
+  assert.ok(sets.dining.wallGap>=1&&pulled.wallGap>=.7&&pulled.back<=base.gz+1e-6)
+  // A straight line behind the chairs, and on to the path without a detour.
+  for(let x=2.7;x<=6.6;x+=.05)assert.ok(r.free(x,.6),`gevel bij ${x.toFixed(2)}`)
+  for(let z=.6;z<=base.D-.33;z+=.05)assert.ok(r.free(2.7,z),`pad bij ${z.toFixed(2)}`)
+  for(const spot of ['moestuin','gazon','lounge','tafel']){
+    const from=r.pose('pui'),{x,z}=r.pose(spot)
+    assert.ok(r.path([from.x,from.z],[x,z]),spot)
   }
 })
-test('met elk scherm blijft alles te bereiken',()=>{
-  for(const kind of Object.keys(screens)){
-    const r=walk(kind),from=r.pose('pui')
-    for(const spot of ['moestuin','gazon','lounge','tafel']){
-      const {x,z}=r.pose(spot),path=r.path([from.x,from.z],[x,z])
-      assert.ok(path,`${spot} bij ${kind}`)
-    }
-    assert.ok(r.path([from.x,from.z],[2.7,.6]),'grijze deur')
-  }
-  assert.equal(walk('potten').free(3.78,2),false)
-  assert.equal(walk('open').free(3.55,2),true)
+test('de olijfboom staat op het terras, naast het pad en vrij van tafel en paal',()=>{
+  const t=olivePlan(base,plan,sets),[x,z]=plan.pergola.posts[0]
+  assert.ok(t.valid&&t.x-t.radius>base.px1&&t.z+t.radius<base.tz1)
+  assert.ok(Math.hypot(t.x-x,t.z-z)>t.radius+.2)
+  assert.equal(route(base,plan,sets,true).free(t.x,t.z),false)
+  assert.equal(route(base,plan,sets,false).free(t.x,t.z),true)
 })
-test('stijl, vloer en scherm uit de link',()=>{
-  const read=q=>conditions(new URLSearchParams(q),'2027-06-21'),pick=({look,floor,screen})=>({look,floor,screen})
+test('natuursteen vult de vloer zonder dat stenen elkaar raken',()=>{
+  const area=s=>Math.abs(s.reduce((sum,[x,y],i)=>{const [u,v]=s[(i+1)%s.length];return sum+x*v-u*y},0))/2
+  const inside=([x,y],s)=>s.reduce((on,[a,b],i)=>{const [c,d]=s[(i+1)%s.length];return b>y!==d>y&&x<a+(c-a)*(y-b)/(d-b)?!on:on},false)
+  const stones=flagstones(3,93)
+  assert.ok(stones.length>40&&stones.filter(s=>s.every(p=>p.every(v=>v>0&&v<3))).every(s=>area(s)<.4))
+  let covered=0
+  for(let i=0;i<60;i++)for(let j=0;j<60;j++){
+    const hits=stones.filter(s=>inside([(i+.5)/20,(j+.5)/20],s)).length
+    assert.ok(hits<2)
+    covered+=hits
+  }
+  assert.ok(covered/3600>.75&&covered/3600<.95,String(covered/3600))
+})
+test('stijl en vloer uit de link',()=>{
+  const read=q=>conditions(new URLSearchParams(q),'2027-06-21'),pick=({look,floor})=>({look,floor})
   assert.deepEqual(pick(read('')),defaults)
-  assert.deepEqual(pick(read('stijl=zwart&vloer=patroon&zicht=potten')),{look:'zwart',floor:'patroon',screen:'potten'})
-  assert.deepEqual(pick(read('stijl=constructor&vloer=terracotta&zicht=muur')),defaults)
-  assert.ok(defaults.look in looks&&defaults.floor in floors&&defaults.screen in screens)
+  assert.deepEqual(pick(read('stijl=zwart&vloer=natuursteen')),{look:'zwart',floor:'natuursteen'})
+  assert.deepEqual(pick(read('stijl=constructor&vloer=patroon')),defaults)
+  assert.ok(defaults.look in looks&&defaults.floor in floors)
 })
