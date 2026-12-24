@@ -289,16 +289,15 @@ async function start(){
   const beds={'stuc-schors':'Gestucte muurtjes van 12 cm dik met een deksteen, en boomschors tot onder de klimop.',
     stuc:'Gestucte muurtjes van 12 cm dik met een deksteen, en licht split tot onder de klimop.',
     hout:'Houten planken geven ongeveer de helft meer teeltgrond dan de muurtjes. Boomschors loopt door tot onder de klimop.'}
-  const looksNote={stuc:'Balken, palen en plafond van warm hout, de wanden van de overkapping wit gestuct zoals de moestuinbakken.',
-    hout:'Alles van hetzelfde warme hout, ook de wanden van de overkapping.',
+  const looksNote={hout:'Balken, palen, wanden en plafond van hetzelfde warme hout.',
     zwart:'Zwart gebeitste balken en palen, met latten en wanden van warm hout.'}
-  const floorNote={terracotta:'Terracotta tegels van 20 × 20 cm sluiten aan bij de baksteen van het huis. Kies een vorstbestendige soort.',
-    klinkers:'Gebakken klinkers zoals op het pad langs de moestuin.',
-    vlonder:'Houten planken onder het dak en klinkers in het gras, want hout in het gazon wordt glad en rot.',
-    tegels:'Dezelfde lichte tegels als het terras.'}
-  const screenNote={muur:'Het muurtje van 110 cm verbergt vanaf de tafel ongeveer twee derde van de moestuinbakken. De klimmers steken erboven uit.',
-    latten:'Het lattenscherm van 180 cm verbergt ook de klimmers grotendeels, maar maakt het terras meer besloten.',
-    open:'Vanaf het terras kijk je zo de moestuin in.'}
+  const floorNote={tegels:'Dezelfde lichte tegels als het terras.',
+    travertijn:'Lichte travertijn in verschillende maten door elkaar, met stapstenen uit één stuk.',
+    zand:'Grote tegels van 100 × 100 cm, een tint donkerder dan het terras.',
+    patroon:'Cementtegels met een rustig patroon onder het dak, en effen travertijn in het gras.'}
+  const screenNote={open:'Vanaf het terras kijk je zo de moestuin in.',
+    potten:'Twee potten lavendel en een olijfboom breken het zicht op de moestuin. Een olijf in pot heeft bij strenge vorst bescherming nodig.',
+    latten:'Het lattenscherm van 180 cm schermt meer af en maakt het terras meer besloten.'}
   const slider=$('#time'),year=$('#year')
   const write=(selector,text)=>{
     const node=$(selector)
@@ -319,7 +318,7 @@ async function start(){
     const years=grown??reach(age,date,species),size=years>=growth[species].full?Infinity:years,crop=harvest(size,species)
     layer.grow(size)
     layer.display(p,s,plant.leaves*density(size,species),false,false,plant.clusters*crop,plant.buds*crop,{}, {},plant.canes)
-    finish.show(settings,p,s)
+    finish.show(settings,p,s,date)
     foliage[species](date,plant.growth,size)
     plot.show(date,phase>1)
     const there=phase>1&&plot.plot.valid
@@ -827,7 +826,7 @@ async function start(){
     inGarden.push(o)
   }
   for(const m of finish.materials)outdoor.apply(m)
-  inGarden.push(...finish.group.children)
+  inGarden.push(...finish.group.children.filter(o=>!o.userData.leafy))
   outdoor.apply(blades.meshes[0].material,true)
   baked=await bake(renderer,{L,plan,garden:inGarden,room:room.group.children,casters:cast.casters(),
     outdoor:outdoor.uniforms,indoor:room.uniforms},progress.part,store)

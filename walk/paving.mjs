@@ -69,44 +69,90 @@ export function loose(kind){
   return maps(colour,height,n,70)
 }
 
-// Baked clay: square tiles of 20 cm, or bricks of 20 x 6.7 cm in running bond like the
-// path along the vegetable garden. The picture is 1.2 m wide and starts at a joint.
-export const patch=1.2
-export function clay(kind){
-  const n=1024,[colour,height]=canvases(n),square=kind==='terracotta',random=seeded(square?81:82)
+// Light floors to choose from. `size` is the width of the picture in metres and `plain` the
+// corners of 60 x 40 cm in it without a joint, for the stepping stones.
+export const patches={
+  travertijn:{size:1.2,plain:[[0,0]]},
+  zand:{size:2,plain:[[.2,.3],[1.2,.3],[.2,1.3]]},
+  patroon:{size:1.2}
+}
+// Travertine in the Roman pattern, on a grid of 20 cm that runs on past every edge.
+const roman=[[0,0,3,2],[3,5,1,2],[4,0,2,3],[3,1,1,2],[0,2,2,1],[2,2,1,2],[5,3,2,1],[1,3,1,2],[3,3,2,1],[5,4,2,2],[2,4,2,1],[4,4,1,2],[1,5,2,1]]
+export function flags(kind){
+  const n=1024,[colour,height]=canvases(n),random=seeded({travertijn:81,zand:83,patroon:84}[kind]),m=n/patches[kind].size
   for(let i=0;i<4;i++)random()
-  const columns=6,rows=square?6:18,w=n/columns,h=n/rows,joint=square?3.2:1.6,round=square?5:2.5
-  const tones=square?['#b8714f','#c07c5a','#b16a49','#c48662','#ba7653','#bd7d5d']:['#5d514b','#6b5b52','#4e4541','#75645a','#5a4b46']
-  colour.fillStyle=square?'#a8977d':'#3b3530'
-  height.fillStyle='#303030'
+  const square=(u,w)=>Array.from({length:u*u},(_,i)=>[i%u*w,Math.floor(i/u)*w,w,w])
+  const stones=kind==='travertijn'?roman.map(r=>r.map(v=>v*.2)):kind==='zand'?square(2,1):square(6,.2)
+  const joint=m*({travertijn:.003,zand:.006,patroon:.0015}[kind]),tones={travertijn:['#d9ccb2','#e0d4bd','#d3c5aa','#ddd0b8'],zand:['#c5b79f','#c9bca5','#c2b49c'],patroon:['#e6dfd0','#e9e3d5','#e3dbcb']}[kind]
+  colour.fillStyle={travertijn:'#a59a86',zand:'#857a68',patroon:'#bdb4a3'}[kind]
+  height.fillStyle='#505050'
   for(const c of [colour,height])c.fillRect(0,0,n,n)
-  for(let row=0;row<rows;row++)for(let k=0;k<columns;k++){
-    const tone=tones[Math.floor(random(0,tones.length-.001))],level=Math.round(random(168,188)),lean=random(-5,5)
-    const spots=Array.from({length:square?34:9},()=>[random(0,w),random(0,h),random(5,square?38:20),random(0,1)>.5?'255,226,190':'70,28,12',random(.02,.075)])
-    const x=(k+(square?0:row%2/2))*w,y=row*h
-    // A brick over the edge returns on the other side.
-    for(const dx of x+w>n+1?[0,-n]:[0]){
+  for(const [x,y,w,h] of stones.map(r=>r.map(v=>v*m))){
+    const tone=pick(tones),level=Math.round(random(172,184)),area=w*h/(m*m)
+    const spots=Array.from({length:Math.ceil(area*(kind==='zand'?90:150))},()=>[random(0,w),random(0,h),random(.02,.10)*m,random(0,1)>.5?'255,248,232':'120,98,68',random(.02,.07)])
+    // Travertine has soft bands and small open pits.
+    const bands=kind==='travertijn'?Array.from({length:Math.ceil(h/m*36)},()=>[random(0,h),random(.002,.012)*m,random(0,1)>.4?'150,122,84':'255,250,238',random(.04,.13),random(-.02,.02)*m]):[]
+    const pits=kind==='travertijn'?Array.from({length:Math.ceil(area*420)},()=>[random(0,w),random(0,h),random(.0012,.007)*m,random(.0008,.0022)*m]):[]
+    const edge=v=>v>n+1?[0,-n]:[0]
+    for(const dx of edge(x+w))for(const dy of edge(y+h)){
       for(const c of [colour,height]){
         c.save()
+        c.translate(x+dx,y+dy)
         c.beginPath()
-        c.roundRect(x+dx+joint,y+joint,w-2*joint,h-2*joint,round)
+        c.roundRect(joint/2,joint/2,w-joint,h-joint,joint)
         c.clip()
       }
       colour.fillStyle=tone
-      colour.fillRect(x+dx,y,w,h)
+      colour.fillRect(0,0,w,h)
+      height.fillStyle=`rgb(${level},${level},${level})`
+      height.fillRect(0,0,w,h)
       for(const [u,v,r,rgb,a] of spots){
-        const g=colour.createRadialGradient(x+dx+u,y+v,0,x+dx+u,y+v,r)
+        const g=colour.createRadialGradient(u,v,0,u,v,r)
         g.addColorStop(0,`rgba(${rgb},${a})`)
         g.addColorStop(1,`rgba(${rgb},0)`)
         colour.fillStyle=g
-        colour.fillRect(x+dx,y,w,h)
+        colour.fillRect(0,0,w,h)
       }
-      const g=height.createLinearGradient(x+dx,y,x+dx+w,y+h)
-      for(const [t,l] of [[0,level-lean],[1,level+lean]])g.addColorStop(t,`rgb(${l},${l},${l})`)
-      height.fillStyle=g
-      height.fillRect(x+dx,y,w,h)
+      for(const [v,thick,rgb,a,bend] of bands){
+        colour.strokeStyle=`rgba(${rgb},${a})`
+        colour.lineWidth=thick
+        colour.beginPath()
+        colour.moveTo(-9,v)
+        colour.bezierCurveTo(w*.3,v+bend,w*.7,v-bend,w+9,v+bend/2)
+        colour.stroke()
+      }
+      for(const [u,v,a,b] of pits)for(const [c,ink] of [[colour,'rgba(112,90,60,.5)'],[height,'#8c8c8c']]){
+        c.fillStyle=ink
+        c.beginPath()
+        c.ellipse(u,v,a,b,0,0,7)
+        c.fill()
+      }
+      if(kind==='patroon')motif(colour,w)
       for(const c of [colour,height])c.restore()
     }
   }
   return maps(colour,height,n,95)
+  function pick(list){return list[Math.floor(random(0,list.length-.001))]}
+}
+// An eight-pointed star with a quarter ring in every corner, which four tiles make round.
+function motif(c,w){
+  const star=(r,inner,ink)=>{
+    c.fillStyle=ink
+    c.beginPath()
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8,l=(i%2?inner:r)*w
+      c.lineTo(w/2+l*Math.cos(a),w/2+l*Math.sin(a))
+    }
+    c.closePath()
+    c.fill()
+  }
+  star(.33,.17,'#8e9a98')
+  star(.17,.09,'#e6dfd0')
+  for(const [x,y] of [[0,0],[w,0],[0,w],[w,w]])for(const [r,width,ink] of [[.24,.05,'#a89a80'],[.10,.20,'#8e9a98']]){
+    c.strokeStyle=ink
+    c.lineWidth=width*w
+    c.beginPath()
+    c.arc(x,y,r*w,0,7)
+    c.stroke()
+  }
 }
