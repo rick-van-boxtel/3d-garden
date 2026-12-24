@@ -307,8 +307,8 @@ test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{
   source[0].gamepad.buttons[3]={pressed:true}
   tick(.02)
   source[0].gamepad.buttons[3]={pressed:false}
-  close(rig.position.y,.05+.51)
-  camera.position.y=1.75
+  close(rig.position.y,.05+.68)
+  camera.position.y=1.9
   tick(.02)
   close(rig.position.y,.05)
   // The button that puts the view straight measures the height again and stays in place.
@@ -317,7 +317,7 @@ test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{
   camera.rotation.y=0
   space.dispatchEvent({type:'reset'})
   tick(.02)
-  close(pose.x,spot.x);close(pose.z,spot.z);close(pose.yaw,spot.yaw);close(rig.position.y,.05+.41)
+  close(pose.x,spot.x);close(pose.z,spot.z);close(pose.yaw,spot.yaw);close(rig.position.y,.05+.58)
   camera.position.set(.4,1.61,-.3)
   space.dispatchEvent({type:'reset'})
   tick(.02)

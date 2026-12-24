@@ -1,6 +1,7 @@
 import * as T from 'three'
-import {eye} from './navigation.mjs'
 
+// The eyes of someone of 1.89 m, who this garden is for.
+const eye=1.78
 const reach=12,pace=1.5,turn=Math.PI/6
 
 // The state of a stick on a controller, without the small drift around its middle.
@@ -153,7 +154,7 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
   // Someone on a real chair, or a headset that has the floor wrong, would see the garden from
   // the height of a child. Then raise the eyes to those of a standing person.
   function stand(always=false){
-    lift=always||camera.position.y<1.4?Math.max(0,eye-camera.position.y):0
+    lift=always||camera.position.y<1.5?Math.max(0,eye-camera.position.y):0
   }
   function settle(x,z){
     // Not on top of the real height once the user does get up.
