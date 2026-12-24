@@ -4,8 +4,10 @@ import {paint} from './loading.mjs'
 import {settled} from './warm.mjs'
 
 // How much of the sky, the window and the rest of the room does each point see?
-// Computed once while loading, on the graphics chip, from the shapes that are really
-// there. Moving a chair or changing a measurement therefore needs no new images.
+// Computed on the graphics chip, from the shapes that are really there. That takes a phone
+// several seconds, so licht.bin.gz holds the outcome for the garden as it is in the
+// repository. A key made of all the shapes tells whether it still fits. After moving a
+// chair or changing a measurement it does not, and the light is computed while loading.
 // Every vertex keeps the answer, terrace, lawn and living room floor get a fine map.
 // None of this feeds the daylight study: it only decides where the light in the
 // picture falls.
@@ -212,7 +214,7 @@ const paving=(p,v)=>v.every(i=>p.getY(i)<.07)
 
 // garden and room are lists of meshes. occluders come from the light copy of the model
 // in shadows.mjs, layers holds the two structures as [name, meshes].
-export async function bake(renderer,{L,plan,garden,room,casters,outdoor,indoor},report=()=>{}){
+export async function bake(renderer,{L,plan,garden,room,casters,outdoor,indoor},report=()=>{},store={sources:[],save(){}}){
   const {extensions}=renderer
   if(!extensions.has('EXT_color_buffer_float'))return false
   const deep=extensions.has('EXT_float_blend')
@@ -231,7 +233,7 @@ export async function bake(renderer,{L,plan,garden,room,casters,outdoor,indoor},
       parts.push(o)
     }
     const total=parts.reduce((n,o)=>n+o.geometry.attributes.position.count,0)
-    const width=1024,height=Math.max(1,Math.ceil(total*sides/width)),data=new Float32Array(width*height*4)
+    const width=pointsWide,height=Math.max(1,Math.ceil(total*sides/width)),data=new Float32Array(width*height*4)
     const v=new T.Vector3(),n=new T.Vector3(),turn=new T.Matrix3()
     let i=0
     for(let side=1;side>=1-2*(sides-1);side-=2)for(const o of parts){
@@ -243,14 +245,21 @@ export async function bake(renderer,{L,plan,garden,room,casters,outdoor,indoor},
         data[i++]=v.x;data[i++]=v.y;data[i++]=v.z;data[i++]=pack([n.x,n.y,n.z])
       }
     }
-    return {parts,points:keep(new Points(data,width,height,deep))}
+    return {parts,data,width,height,total}
   }
   const outside=gather(garden,.5,.03,paving)
   await paint()
   const inside=gather(room,.25,.008,unseen,2)
   await paint()
-  const soil=keep(new Points(gridPoints(L.left,L.X,0,L.D,.058,1024,1024),1024,1024,deep))
-  const boards=keep(new Points(gridPoints(west,east,-front,-inner,floor+.019,512,1024),512,1024,deep))
+  const key=fingerprint(outside.data,inside.data,...[...casters.fixed,...casters.pergola,...casters.shelter,...room.filter(o=>o.castShadow)]
+    .flatMap(o=>[(o.userData.shadow??o.geometry).attributes.position.array,o.matrixWorld.elements]))
+  for(const source of store.sources){
+    const answer=recall(await source(),key,outside,inside)
+    if(answer)return use(renderer,answer,outside,inside,outdoor,indoor)
+  }
+  for(const area of [outside,inside])area.points=keep(new Points(area.data,area.width,area.height,deep))
+  const soil=keep(new Points(gridPoints(L.left,L.X,0,L.D,.058,...soilSize),...soilSize,deep))
+  const boards=keep(new Points(gridPoints(west,east,-front,-inner,floor+.019,...boardsSize),...boardsSize,deep))
 
   // Occluders. Everything is drawn from both sides, thin sheets included.
   const shape=o=>o.userData.shadow??o.geometry
@@ -477,19 +486,37 @@ export async function bake(renderer,{L,plan,garden,room,casters,outdoor,indoor},
     material.dispose()
     return target
   }
-  function deliver({parts,points},kind){
-    const target=keep(resolve(points,kind,{minFilter:T.NearestFilter,magFilter:T.NearestFilter}))
-    const {width,height}=target,read=[0,1].map(i=>{
+  // Read the answers back, so that the next visit can start with them.
+  function collect(points,kind){
+    const target=resolve(points,kind,{minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+    const {width,height}=target,read=(kind==='sky'?[0,1]:[0]).map(i=>{
       const bytes=new Uint8Array(width*height*4)
-      if(kind==='sky'||!i)renderer.readRenderTargetPixels(target,0,0,width,height,bytes,undefined,i)
+      renderer.readRenderTargetPixels(target,0,0,width,height,bytes,undefined,i)
       return bytes
     })
-    const half=parts.reduce((n,o)=>n+o.geometry.attributes.position.count,0)
+    target.dispose()
+    return read
+  }
+  const answer={key,outside:collect(outside.points,'sky'),inside:collect(inside.points,'room'),
+    soil:collect(soil,'sky'),boards:collect(boards,'room')}
+  for(const item of made)item.dispose()
+  for(const o of loose.children)o.geometry.dispose()
+  for(const m of [sky,around,opening,solid])m.dispose()
+  report(1)
+  const fresh=()=>record(answer,outside,inside)
+  // Not worth a pause while loading.
+  setTimeout(()=>store.save(fresh()),4000)
+  return {...use(renderer,answer,outside,inside,outdoor,indoor),fresh}
+}
+
+// Hand the answers to the meshes and the two maps.
+function use(renderer,answer,outside,inside,outdoor,indoor){
+  function deliver({parts,total},read,kind){
     let from=0
     for(const {geometry:g} of parts){
       const n=g.attributes.position.count
       const [a,b]=kind==='sky'?read.map(bytes=>bytes.slice(from*4,(from+n)*4)):
-        [from,from+half].map(i=>read[0].slice(i*4,(i+n)*4))
+        [from,from+total].map(i=>read[0].slice(i*4,(i+n)*4))
       for(let i=0;i<a.length;i+=4){
         // Stored as what is missing, see gardenLight and roomLight.
         a[i]=255-a[i];a[i+1]=255-a[i+1]
@@ -501,29 +528,103 @@ export async function bake(renderer,{L,plan,garden,room,casters,outdoor,indoor},
       from+=n
     }
   }
-  deliver(outside,'sky')
-  deliver(inside,'room')
+  deliver(outside,answer.outside,'sky')
+  deliver(inside,answer.inside,'room')
+  const texture=(bytes,[width,height],more)=>{
+    const t=new T.DataTexture(bytes,width,height)
+    Object.assign(t,more).needsUpdate=true
+    return t
+  }
   const smooth={minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,generateMipmaps:true}
-  const floorMap=resolve(boards,'room',{...smooth,anisotropy:4})
-  const soilMap=keep(resolve(soil,'sky',{minFilter:T.NearestFilter,magFilter:T.NearestFilter}))
-  indoor.boards.value=floorMap.texture
+  indoor.boards.value=texture(answer.boards[0],boardsSize,{...smooth,anisotropy:4})
   indoor.baked.value=outdoor.baked.value=1
+  const [open,through]=answer.soil.map(bytes=>texture(bytes,soilSize))
   // The map of the ground for the phase on screen: open sky and sky through the vine.
-  const now=new T.WebGLRenderTarget(1024,1024,{depthBuffer:false,...smooth})
+  const now=new T.WebGLRenderTarget(...soilSize,{depthBuffer:false,...smooth})
   const compose=pass(precisions+`out vec4 o;uniform sampler2D s0,s1;uniform vec3 phase;
     void main(){ivec2 i=ivec2(gl_FragCoord.xy);vec4 x=texelFetch(s0,i,0),y=texelFetch(s1,i,0);
       o=vec4(dot(phase,vec3(x.rg,y.r)),dot(phase.yz,vec2(x.b,y.g)),0.,1.);}`,
-    {s0:{value:soilMap.textures[0]},s1:{value:soilMap.textures[1]},phase:outdoor.phase})
+    {s0:{value:open},s1:{value:through},phase:outdoor.phase})
   outdoor.ground.value=now.texture
-  await settled(renderer.getContext())
-  for(const item of made)if(item!==soilMap)item.dispose()
-  for(const o of loose.children)o.geometry.dispose()
-  for(const m of [sky,around,opening,solid])m.dispose()
-  report(1)
   return {phase(n){
     outdoor.phase.value.set(+(n===0),+(n===1),+(n===2))
     draw(renderer,compose,now)
   }}
+}
+
+// --- Keeping the answers ------------------------------------------------------------
+
+const pointsWide=1024,soilSize=[1024,1024],boardsSize=[512,1024]
+// Raise this number when the calculation above changes.
+const method=2
+// One number for all shapes, in tenths of a millimetre.
+function fingerprint(...lists){
+  let a=method,b=0x9e3779b9
+  for(const list of lists){
+    for(let i=0;i<list.length;i++){
+      const v=Math.round(list[i]*1e4)|0
+      a=Math.imul(a^v,0x01000193)
+      b=Math.imul(b^v,0x85ebca6b)+(b<<13|b>>>19)|0
+    }
+    a=Math.imul(a^list.length,0x01000193)
+  }
+  return [a>>>0,b>>>0]
+}
+// Each colour channel is a plane of its own, in steps of 1/127, which nobody can see. The
+// value stored is the difference with an estimate from the neighbours, less that same
+// difference in the plane it resembles most. Gzip packs those small numbers far better.
+const twin={1:0,2:null,3:1,4:2}
+const coarse=v=>v>>1,full=v=>v*2+(v>>6)
+function planes(outside,inside){
+  const line=n=>[pointsWide,Math.ceil(n/pointsWide),n]
+  const area=([w,h])=>[w,h,w*h]
+  // Name, size, picture or list, and for every plane its picture and channel.
+  const five=[[0,0],[0,1],[0,2],[1,0],[1,1]],three=five.slice(0,3)
+  return [['outside',line(outside.total),false,five],['inside',line(2*inside.total),false,three],
+    ['soil',area(soilSize),true,five],['boards',area(boardsSize),true,three]]
+}
+const guess=(p,i,w,flat)=>{
+  const left=i%w?p[i-1]:0
+  if(!flat||i<w)return left
+  if(!(i%w))return p[i-w]
+  const up=p[i-w],both=p[i-w-1],most=Math.max(left,up),least=Math.min(left,up)
+  return both>=most?least:both<=least?most:left+up-both
+}
+const bulk=list=>16+list.reduce((n,[,[,,size],,parts])=>n+parts.length*size,0)
+function record(answer,outside,inside){
+  const list=planes(outside,inside),out=new Uint8Array(bulk(list)),head=new DataView(out.buffer)
+  ;[...answer.key,outside.total,inside.total].forEach((v,i)=>head.setUint32(4*i,v,true))
+  let at=16
+  for(const [name,[w,,size],flat,parts] of list){
+    const rests=[]
+    parts.forEach(([k,c],j)=>{
+      const p=new Uint8Array(size),rest=rests[j]=new Uint8Array(size),like=parts.length>3&&rests[twin[j]]
+      for(let i=0;i<size;i++)p[i]=coarse(answer[name][k][4*i+c])
+      for(let i=0;i<size;i++)rest[i]=p[i]-guess(p,i,w,flat)
+      for(let i=0;i<size;i++)out[at++]=rest[i]-(like?like[i]:0)
+    })
+  }
+  return out
+}
+function recall(bytes,key,outside,inside){
+  const list=planes(outside,inside)
+  if(bytes?.length!==bulk(list))return null
+  const head=new DataView(bytes.buffer,bytes.byteOffset)
+  if([...key,outside.total,inside.total].some((v,i)=>v!==head.getUint32(4*i,true)))return null
+  const answer={key}
+  let at=16
+  for(const [name,[w,h,size],flat,parts] of list){
+    const rests=[],to=answer[name]=[0,1].map(()=>new Uint8Array(w*h*4).fill(255))
+    parts.forEach(([k,c],j)=>{
+      const p=new Uint8Array(size),rest=rests[j]=new Uint8Array(size),like=parts.length>3&&rests[twin[j]]
+      for(let i=0;i<size;i++){
+        rest[i]=bytes[at++]+(like?like[i]:0)
+        p[i]=rest[i]+guess(p,i,w,flat)
+        to[k][4*i+c]=full(p[i])
+      }
+    })
+  }
+  return answer
 }
 const sceneBounds=meshes=>{
   const group=new T.Group()

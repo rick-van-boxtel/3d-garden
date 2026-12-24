@@ -58,6 +58,9 @@ export async function surfaces(root,windows=[]){
   // One wide shot from the glazing replaces six cube faces. The projected
   // reflection approximates parallax at 5 m, without redrawing per eye or frame.
   const target=new T.WebGLRenderTarget(512,320)
+  // Drawn exactly like the screen, or every material would need a second program for it.
+  target.isXRRenderTarget=true
+  target.texture.colorSpace=T.SRGBColorSpace
   const probe=new T.PerspectiveCamera(116,512/320,.04,90)
   probe.rotation.y=Math.PI
   // The panes of the living room let you look in and out. The garage stays opaque.
@@ -80,6 +83,7 @@ export async function surfaces(root,windows=[]){
         vec2 shift=(world.xy-centre.xy)/5.;
         vec2 uv=.5+(shift+dir.xy/max(.08,-dir.z))*vec2(-.1953,.31245);
         vec3 reflected=texture2D(garden,clamp(uv,.001,.999)).rgb;
+        reflected=mix(reflected/12.92,pow((reflected+.055)/1.055,vec3(2.4)),step(.04045,reflected));
         float strength=.155+.40*pow(1.-abs(dir.z),3.);
         vec3 tint=vec3(.019,.024,.027);
         gl_FragColor=vec4(tint+reflected*strength,1.);

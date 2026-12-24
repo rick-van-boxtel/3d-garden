@@ -5,6 +5,8 @@
 
 // The upper floors and roof are replaced by those from neighbors.mjs.
 const replaced=/^Woning_(Rood|Voeg|Verdieping|Glas|Kit|Pan|Kader\.00)/
+// The walk only reads where these leaves and twigs are and draws its own. See plants.mjs.
+const bare=/^Haag_(Blad|Tak)/
 // materials.mjs uses its own wood map instead of the one in the model.
 const wood=/^Hout/
 const scale={POSITION:1e4,NORMAL:127,TEXCOORD_0:4096}
@@ -71,8 +73,9 @@ export function pack(glb){
     if(node.children||node.matrix||node.translation||node.rotation||node.scale)throw Error('Onverwacht 3D-formaat')
     if(!used.has(node.mesh)){
       const mesh=doc.meshes[node.mesh]
+      const wanted=([name])=>name!=='NORMAL'||!bare.test(node.name)
       used.set(node.mesh,meshes.push({...mesh,primitives:mesh.primitives.map(p=>({...p,
-        attributes:Object.fromEntries(Object.entries(p.attributes).map(([k,i])=>[k,accessor(i,k)])),
+        attributes:Object.fromEntries(Object.entries(p.attributes).filter(wanted).map(([k,i])=>[k,accessor(i,k)])),
         indices:accessor(p.indices,'INDEX')}))})-1)
     }
     node.mesh=used.get(node.mesh)

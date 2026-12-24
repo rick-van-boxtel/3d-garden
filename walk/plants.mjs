@@ -3,6 +3,7 @@ import {directions} from './bake.mjs'
 import {seasonalTint} from './foliage.mjs'
 import {leafMaps,place,shapes} from './leaf-maps.mjs'
 import {girth} from '../vines.mjs'
+import {sphereOf} from './split.mjs'
 import {swaying,swayingShadow,windCode,windUniforms} from './wind.mjs'
 
 // The climber and the ivy, drawn with one well shaped leaf that is repeated. Every leaf
@@ -270,6 +271,17 @@ export function plainer(g,far){
   return copy
 }
 
+// For the shadow of a nearly flat leaf the picture alone gives the outline, on two triangles.
+export function sheet(g,shape){
+  const copy=plainer(g,new T.BufferAttribute(new Uint16Array([0,1,2,2,1,3]),1))
+  const us=shape.hull.map(([u])=>u),high=Math.max(...shape.hull.map(([,v])=>v))
+  const corners=[Math.min(...us),Math.max(...us)].flatMap(u=>[[u,-high],[u,high]])
+  copy.setAttribute('position',new T.Float32BufferAttribute(corners.flatMap(([u,v])=>[u,v,0]),3))
+  copy.setAttribute('normal',new T.Float32BufferAttribute(corners.flatMap(()=>[0,0,1]),3))
+  copy.setAttribute('uv',new T.Float32BufferAttribute(corners.flatMap(([u,v])=>place(shape,u,v)),2))
+  return copy
+}
+
 // Frame of one leaf of vines.mjs, in the axes of the walk.
 export function frame({at:[x,z,y],a,tilt,drop,size}){
   const c=Math.cos(a),s=Math.sin(a),across=[-s*size,0,c*size]
@@ -302,36 +314,106 @@ export function climber(layer,mesh,species){
   const inside=woods.map(o=>plain(o,uniforms,species==='druif'?items:[]))
   const hanging=swayingShadow()
   for(const o of woods)o.userData.shadowMaterial=hanging
-  const attributes=Object.keys(sizes).map(name=>g.attributes[name]),full=attributes.map(a=>a.array.slice())
+  // In view, the leaves and the wood are drawn in bays, so those behind you cost nothing.
+  // The shadow uses the whole plant.
+  const bays=bayed(mesh,items),pieces=woods.flatMap(o=>o.geometry.userData.far?pieced(o):[])
+  const sets=[{g,list:items.map((_,i)=>i)},...bays].map(({g,list})=>{
+    const attributes=Object.keys(sizes).map(name=>g.attributes[name])
+    return {g,list,attributes,full:attributes.map(a=>a.array.slice())}
+  })
   let young=false
   // Follow what the design layer shows: the drawn share and the age of the plant.
-  return (date,growth,reach)=>{
-    const tint=seasonalTint(date),{shown=0}=simple.userData
+  function show(date,growth,reach){
+    const tint=seasonalTint(date),{shown=0}=simple.userData,partly=Number.isFinite(reach)
     uniforms.fresh.value=tint.fresh
     uniforms.gold.value=tint.gold
-    let n=0
-    if(Number.isFinite(reach)){
-      items.forEach(({rank,onset},i)=>{
-        if(rank>=shown||onset>reach)return
-        attributes.forEach((a,k)=>{for(let j=0;j<a.itemSize;j++)a.array[n*a.itemSize+j]=full[k][i*a.itemSize+j]})
-        n++
-      })
-      young=true
-      for(const a of attributes)a.needsUpdate=true
-    }else{
-      if(young){
-        attributes.forEach((a,k)=>{a.array.set(full[k]);a.needsUpdate=true})
-        young=false
+    for(const {g,list,attributes,full} of sets){
+      let n=0
+      if(partly){
+        list.forEach((at,i)=>{
+          const {rank,onset}=items[at]
+          if(rank>=shown||onset>reach)return
+          attributes.forEach((a,k)=>{for(let j=0;j<a.itemSize;j++)a.array[n*a.itemSize+j]=full[k][i*a.itemSize+j]})
+          n++
+        })
+        for(const a of attributes)a.needsUpdate=true
+      }else{
+        if(young)attributes.forEach((a,k)=>{a.array.set(full[k]);a.needsUpdate=true})
+        while(n<list.length&&items[list[n]].rank<shown)n++
       }
-      while(n<items.length&&items[n].rank<shown)n++
+      g.instanceCount=n
     }
-    g.instanceCount=low.instanceCount=n
-    uniforms.amount.value=n/items.length
+    young=partly
+    low.instanceCount=g.instanceCount
+    uniforms.amount.value=g.instanceCount/items.length
     const spring=date.slice(5)<'07-01'?.14*(1-growth):0
-    uniforms.unfold.value.set(shown,spring,Number.isFinite(reach)?reach:1e6)
+    uniforms.unfold.value.set(shown,spring,partly?reach:1e6)
     uniforms.thick.value=girth(reach,species)
     for(const paint of inside)paint(tint)
   }
+  const eye=new T.Vector3()
+  // From a distance a leaf needs no relief and a cane fewer rings.
+  show.near=(x,y,z)=>{
+    eye.set(x,y,z)
+    for(const {g} of bays)g.setIndex(shape.userData.far&&g.boundingSphere.distanceToPoint(eye)>3?shape.userData.far:shape.index)
+    for(const {geometry:g,close,far} of pieces)g.setIndex(g.boundingSphere.distanceToPoint(eye)>3?far:close)
+  }
+  return show
+}
+// The leaves of a climber per square metre.
+function bayed(mesh,items){
+  const cells=new Map(),whole=mesh.geometry
+  items.forEach(({frame:{at:[x,z]}},i)=>{
+    const key=Math.floor(x)+'/'+Math.floor(z)
+    if(!cells.has(key))cells.set(key,[])
+    cells.get(key).push(i)
+  })
+  mesh.layers.disableAll()
+  return Array.from(cells.values(),list=>{
+    const g=new T.InstancedBufferGeometry(),box=new T.Box3(),spot=new T.Vector3()
+    g.index=whole.index
+    Object.assign(g.attributes,whole.attributes)
+    for(const [name,n] of Object.entries(sizes)){
+      const from=whole.attributes[name].array,own=new Float32Array(list.length*n)
+      list.forEach((i,k)=>{for(let j=0;j<n;j++)own[k*n+j]=from[i*n+j]})
+      g.setAttribute(name,new T.InstancedBufferAttribute(own,n))
+    }
+    for(const i of list)box.expandByPoint(spot.fromBufferAttribute(whole.attributes.leafAt,i))
+    g.boundingSphere=box.getBoundingSphere(new T.Sphere())
+    // Half a leaf, and room for the wind.
+    g.boundingSphere.radius+=.45
+    const part=new T.Mesh(g,mesh.material)
+    part.userData.vine=true
+    part.receiveShadow=mesh.receiveShadow
+    mesh.add(part)
+    return {g,list}
+  })
+}
+// The same for the canes. Every block has all rings of `bent` and only the main ones.
+function pieced(o){
+  const {geometry:g}=o,{position}=g.attributes,close=g.index.array,{far,own:[n,m]}=g.userData,cells=new Map()
+  for(let i=0;i*n<close.length;i++){
+    const p=close[i*n],key=[position.getX(p),position.getY(p),position.getZ(p)].map(Math.floor).join()
+    if(!cells.has(key))cells.set(key,[])
+    cells.get(key).push(i)
+  }
+  o.layers.disableAll()
+  return Array.from(cells.values(),list=>{
+    const take=(from,n)=>{
+      const own=new Uint32Array(list.length*n)
+      list.forEach((i,k)=>own.set(from.subarray(i*n,i*n+n),k*n))
+      return new T.BufferAttribute(own,1)
+    }
+    const geometry=new T.BufferGeometry(),near=take(close,n)
+    Object.assign(geometry.attributes,g.attributes)
+    geometry.setIndex(near)
+    geometry.boundingSphere=sphereOf(position,near.array,.35)
+    const part=new T.Mesh(geometry,o.material)
+    part.userData.vine=true
+    part.receiveShadow=o.receiveShadow
+    o.add(part)
+    return {geometry,close:near,far:take(far,m)}
+  })
 }
 
 // The straight pieces of wood from design-layer.mjs as one smooth cane through the same
@@ -339,7 +421,7 @@ export function climber(layer,mesh,species){
 // `extra` holds loose curves in the same form: tendrils of the grape.
 function bent(simple,extra=[]){
   const {centre,radial,items}=simple.userData,at=(a,i)=>new T.Vector3().fromArray(a,3*i)
-  const position=[],ring=[],normal=[],index=[],sides=6,cut=3,canes=[...extra]
+  const position=[],ring=[],normal=[],index=[],far=[],sides=6,cut=3,canes=[...extra]
   for(let i=0;i<items.length;){
     const points=[at(centre,12*i)],radius=[],onset=[]
     do{
@@ -369,10 +451,15 @@ function bent(simple,extra=[]){
         if(k===n*cut)continue
         const p=first+k*sides+s,q=first+k*sides+(s+1)%sides
         index.push(p,q,p+sides,q,q+sides,p+sides)
+        // From a distance only the points where the straight pieces met.
+        const on=cut*sides
+        if(k%cut===0)far.push(p,q,p+on,q,q+on,p+on)
       }
     }
   }
-  const g=new T.BufferGeometry().setIndex(index)
+  const g=new T.BufferGeometry().setIndex(new T.BufferAttribute(new Uint32Array(index),1))
+  // Both lists follow the pieces: so many numbers belong to one of them.
+  g.userData={far:new Uint32Array(far),own:[6*sides*cut,6*sides]}
   g.setAttribute('position',new T.Float32BufferAttribute(position,3))
   g.setAttribute('normal',new T.Float32BufferAttribute(normal,3))
   g.setAttribute('ring',new T.Float32BufferAttribute(ring,4))
@@ -595,7 +682,7 @@ function petioles(leaves,curves){
 
 export function ivy(root){
   const found=readIvy(root),group=new T.Group()
-  if(!found)return {group,materials:[],near(){}}
+  if(!found)return {group,hidden:[],materials:[],near(){}}
   const {leaves,chains,hidden}=found
   const curves=chains.filter(c=>c.length>2).map(c=>new T.CatmullRomCurve3(c,false,'centripetal'))
   settle(leaves)
@@ -622,7 +709,7 @@ export function ivy(root){
     const mesh=new T.Mesh(repeated(shape,part,sphere),m)
     mesh.castShadow=mesh.receiveShadow=true
     cast(mesh)
-    mesh.userData.shadow=plainer(mesh.geometry,shape.userData.far)
+    mesh.userData.shadow=sheet(mesh.geometry,shapes.ivy)
     // The stalks are two millimetres thick. Nobody sees them from further away.
     const stalks=new T.Mesh(petioles(part,curves),stem)
     stalks.receiveShadow=true
@@ -658,7 +745,7 @@ export function ivy(root){
   wood.castShadow=wood.receiveShadow=true
   group.add(wood)
   const eye=new T.Vector3()
-  return {group,materials:[m],near(x,y,z){
+  return {group,hidden,materials:[m],near(x,y,z){
     eye.set(x,y,z)
     for(const {mesh,stalks} of parts){
       const g=mesh.geometry,far=g.boundingSphere.distanceToPoint(eye)

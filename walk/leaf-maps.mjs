@@ -96,7 +96,14 @@ function painted({base='#d9d9d9',ink='255,255,225',veins,root,width,strong,stalk
 }
 
 // Fine net between the veins, as on a real leaf: the borders of scattered cells.
+// Every plant uses the same one.
+const nets=new Map()
 function net(n,cells){
+  const key=n+'/'+cells
+  if(!nets.has(key))nets.set(key,weave(n,cells))
+  return nets.get(key)
+}
+function weave(n,cells){
   const out=new Float32Array(n*n),spot=(i,j)=>{
     const a=Math.sin((i*127.1+j*311.7))*43758.5453,b=Math.sin((i*269.5+j*183.3))*43758.5453
     return [i+.15+.7*(a-Math.floor(a)),j+.15+.7*(b-Math.floor(b))]
@@ -115,44 +122,86 @@ function net(n,cells){
   return out
 }
 
+// Distance from each of n by n points to the outline, positive inside the leaf. Measuring
+// every edge for every point takes seconds, so each small block first picks the edges that
+// can be nearest to any of its points. The result is exactly the same.
+export function edgeDistance(outline,[x,y,size],n,block=8){
+  const edges=outline.map(([a,b],k)=>{
+    const [c,d]=outline[(k||outline.length)-1]
+    return {a,b,d,ex:c-a,ey:d-b}
+  })
+  const squared=({a,b,ex,ey},u,v)=>{
+    const px=u-a,py=v-b,t=Math.max(0,Math.min(1,(px*ex+py*ey)/(ex*ex+ey*ey))),qx=px-ex*t,qy=py-ey*t
+    return qx*qx+qy*qy
+  }
+  const out=new Float32Array(n*n),place=i=>size*(i+.5)/n,far=edges.map(()=>0)
+  // Where each row of points crosses the outline.
+  const crossings=Array.from({length:n},(_,j)=>{
+    const v=y+place(j)
+    return edges.filter(({b,d})=>(b>v)!==(d>v)).map(({a,b,ex,ey})=>ex*(v-b)/ey+a)
+  })
+  for(let top=0;top<n;top+=block)for(let left=0;left<n;left+=block){
+    // No point of the block lies further than `radius` from its middle.
+    const u0=x+size*(left+block/2)/n,v0=y+size*(top+block/2)/n,radius=size*block/n*Math.SQRT1_2
+    let least=Infinity
+    edges.forEach((e,k)=>{far[k]=Math.sqrt(squared(e,u0,v0));least=Math.min(least,far[k])})
+    const near=edges.filter((_,k)=>far[k]<=least+2*radius)
+    for(let j=top;j<Math.min(n,top+block);j++)for(let i=left;i<Math.min(n,left+block);i++){
+      const u=x+place(i),v=y+place(j)
+      let best=1e9,inside=false
+      for(const e of near)best=Math.min(best,squared(e,u,v))
+      for(const at of crossings[j])if(u<at)inside=!inside
+      out[j*n+i]=(inside?1:-1)*Math.sqrt(best)
+    }
+  }
+  return out
+}
+
 // Colour with the distance to the edge as alpha, which stays sharp at every distance.
 // The second picture holds the relief and, as alpha, where the veins stop the light.
 // Both outlines of a plant lie side by side.
-export function leafMaps(shape,n=512){
+const ready=new Map()
+export function leafMaps(shape){
+  if(!ready.has(shape))ready.set(shape,drawn(shape))
+  return ready.get(shape)
+}
+// Draw them one by one while the model is still on its way.
+export async function drawAhead(list){
+  for(const shape of list){
+    await new Promise(done=>setTimeout(done))
+    leafMaps(shape)
+  }
+}
+function drawn(shape,n=512){
   const {outlines,smooth=1,box:[x,y,size]}=shape,wide=2*n,half=n/2,fine=net(half,34)
   const map=new Uint8Array(wide*n*4),relief=new Uint8Array(wide*n*4)
   const clamp=(v,m)=>Math.min(m-1,Math.max(0,v))
   // `each` holds veins of its own for each outline, when two plants share a picture.
   let root,stalk,colour,height
-  const at=(i,j)=>{i=clamp(i,n);j=clamp(j,n);return height[4*(j*n+i)]-20*smooth*fine[(j>>1)*half+(i>>1)]}
+  const level=new Float64Array(n*n)
   outlines.forEach((outline,kind)=>{
     if(!kind||shape.each){
       const own={...shape,...shape.each?.[kind]}
       ;({root,stalk}=own)
       colour=painted(own,n,false)
       height=painted(own,n,true)
+      for(let j=0;j<n;j++)for(let i=0;i<n;i++)level[j*n+i]=height[4*(j*n+i)]-20*smooth*fine[(j>>1)*half+(i>>1)]
     }
-    const distance=new Float32Array(half*half)
+    const distance=edgeDistance(outline,shape.box,half)
     for(let j=0;j<half;j++)for(let i=0;i<half;i++){
       const u=x+size*(i+.5)/half,v=y+size*(j+.5)/half
-      let best=1e9,inside=false
-      for(let k=0,m=outline.length-1;k<outline.length;m=k++){
-        const [a,b]=outline[k],[c,d]=outline[m],ex=c-a,ey=d-b,px=u-a,py=v-b
-        const t=Math.max(0,Math.min(1,(px*ex+py*ey)/(ex*ex+ey*ey))),qx=px-ex*t,qy=py-ey*t
-        best=Math.min(best,qx*qx+qy*qy)
-        if((b>v)!==(d>v)&&u<ex*(v-b)/ey+a)inside=!inside
-      }
-      const along=Math.max(stalk,Math.min(root[0]+.05,u)),stem=.022-Math.hypot(u-along,v)
-      distance[j*half+i]=Math.max((inside?1:-1)*Math.sqrt(best),stem)
+      const along=Math.max(stalk,Math.min(root[0]+.05,u)),stem=.022-Math.sqrt((u-along)**2+v*v)
+      if(stem>distance[j*half+i])distance[j*half+i]=stem
     }
     const far=(i,j)=>distance[clamp(j,half)*half+clamp(i,half)]
     for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+      const up=Math.max(0,j-1)*n,down=Math.min(n-1,j+1)*n
       const o=4*(j*wide+kind*n+i),from=4*(j*n+i),a=(i-.5)/2,b=(j-.5)/2,i0=Math.floor(a),j0=Math.floor(b),f=a-i0,g=b-j0
       const d=(far(i0,j0)*(1-f)+far(i0+1,j0)*f)*(1-g)+(far(i0,j0+1)*(1-f)+far(i0+1,j0+1)*f)*g
       const thread=fine[(j>>1)*half+(i>>1)],shade=1-.10*smooth*(1-thread)-.10*Math.max(0,1-d/.12)
       map[o]=colour[from]*shade;map[o+1]=colour[from+1]*shade;map[o+2]=colour[from+2]*shade
       map[o+3]=Math.max(0,Math.min(255,127.5+d/.08*127.5))
-      const dx=(at(i-1,j)-at(i+1,j))/42,dy=(at(i,j-1)-at(i,j+1))/42,l=127.5/Math.hypot(dx,dy,1)
+      const dx=(level[j*n+Math.max(0,i-1)]-level[j*n+Math.min(n-1,i+1)])/42,dy=(level[up+i]-level[down+i])/42,l=127.5/Math.sqrt(dx*dx+dy*dy+1)
       relief[o]=127.5+dx*l;relief[o+1]=127.5+dy*l;relief[o+2]=127.5+l
       relief[o+3]=Math.max(0,Math.min(255,(128-height[from])*3+60*thread))
     }

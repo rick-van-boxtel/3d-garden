@@ -30,6 +30,8 @@ const compact=pack(glb)
 await writeFile('dist/wandelen.bin',compact)
 const zipped=gzipSync(compact,{level:9})
 await writeFile('dist/wandelen.bin.gz',zipped)
+// The light of bake.mjs, computed beforehand by bake-light.mjs.
+await copyFile('walk/licht.bin.gz','dist/licht.bin.gz')
 // Separate entry so the planner does not load the walk or its material maps.
 await build({entryPoints:['walk/main.mjs'],bundle:true,minify:true,outfile:'dist/wandelen.js',
   define:{MODEL_SIZES:JSON.stringify({raw:compact.length,zipped:zipped.length})}})
