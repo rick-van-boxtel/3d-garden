@@ -32,13 +32,14 @@
   </header>
   <div id="stick" aria-hidden="true"><span></span></div>
   <nav id="open" aria-label="Wandeling">
-    <button aria-expanded="false" aria-controls="places"><i data-icon="map"></i>Plekken<i data-icon="later"></i></button>
-    <button aria-expanded="false" aria-controls="light"><i data-icon="sun"></i><span>Daglicht<small id="when"></small></span><i data-icon="later"></i></button>
+    <button aria-expanded="false" aria-controls="places"><i data-icon="map"></i><span>Plekken<small id="where"></small></span></button>
+    <button aria-expanded="false" aria-controls="light"><i data-icon="sun"></i><span>Licht<small id="when"></small></span></button>
+    <button aria-expanded="false" aria-controls="garden"><i data-icon="spring"></i><span>Tuin<small id="grown"></small></span></button>
   </nav>
   <button id="pause" hidden><i data-icon="pause"></i><span></span></button>
-  <section id="places" class="sheet" aria-labelledby="placesTitle" hidden>
+  <section id="places" class="sheet" aria-label="Plekken" hidden>
     <div class="heading">
-      <h2 id="placesTitle" tabindex="-1">Plekken</h2>
+      <h2>Waar wil je heen?</h2>
       <button class="close" aria-label="Plekken sluiten"><i data-icon="close"></i></button>
     </div>
     <div class="destinations">
@@ -57,38 +58,31 @@
       </div>
     </div>
   </section>
-  <section id="light" class="sheet" aria-labelledby="lightTitle" hidden>
+  <section id="light" class="sheet" aria-label="Licht" hidden>
     <div class="heading">
-      <button id="return" aria-label="Terug naar Daglicht" hidden><i data-icon="back"></i></button>
-      <h2 id="lightTitle" tabindex="-1">Daglicht</h2>
-      <button class="close" aria-label="Daglicht sluiten"><i data-icon="close"></i></button>
+      <button class="tab" aria-controls="moment">Dag en weer</button>
+      <button class="tab" aria-controls="calendar">Datum</button>
+      <button class="close" aria-label="Licht sluiten"><i data-icon="close"></i></button>
     </div>
-    <div id="quick" class="page">
+    <div id="moment" class="page">
       <div class="choice seasons" role="group" aria-label="Kies een seizoen">
         <button data-season="05-15" title="15 mei"><i data-icon="spring"></i>Lente</button>
         <button data-season="06-21" title="21 juni"><i data-icon="sun"></i>Zomer</button>
         <button data-season="10-21" title="21 oktober"><i data-icon="fall"></i>Herfst</button>
         <button data-season="12-21" title="21 december"><i data-icon="winter"></i>Winter</button>
       </div>
-      <div id="quickTime">
-        <div id="timeTrack" class="track">
-          <div>
-            <input id="time" type="range" min="300" max="1350" step="5" value="780" aria-label="Lokale tijd in Kaatsheuvel">
-            <div id="sunlight" aria-hidden="true"><b></b><i></i><i></i></div>
-          </div>
-          <div class="clock"><output for="time"></output><small id="zone"></small></div>
+      <div class="track">
+        <button id="play" class="play" type="button"></button>
+        <div>
+          <input id="time" type="range" min="300" max="1350" step="5" value="780" aria-label="Lokale tijd in Kaatsheuvel">
+          <div id="sunlight" aria-hidden="true"><b></b><i></i><i></i></div>
         </div>
+        <div class="clock"><output for="time"></output><small id="zone"></small></div>
       </div>
       <div class="choice" role="group" aria-label="Weer">
         <button data-weather="zon"><i data-icon="sun"></i>Zon</button>
         <button data-weather="sluier"><i data-icon="haze"></i>Sluier</button>
         <button data-weather="bewolkt"><i data-icon="cloud"></i>Bewolkt</button>
-      </div>
-      <div class="options">
-        <button aria-controls="calendar"><i data-icon="calendar"></i>Datum en afspelen<span id="dateText"></span><i data-icon="later"></i></button>
-        <button aria-controls="canopy"><i data-icon="fall"></i>Klimplant<span id="coverText"></span><i data-icon="later"></i></button>
-        <button aria-controls="cover"><i data-icon="shade"></i>Tijdelijke schaduw<span id="shadeText"></span><i data-icon="later"></i></button>
-        <button aria-controls="garden"><i data-icon="spring"></i>Moestuin<span id="gardenText"></span><i data-icon="later"></i></button>
       </div>
     </div>
     <div id="calendar" class="page" hidden>
@@ -98,86 +92,98 @@
         <button id="later" type="button" aria-label="Een dag later"><i data-icon="later"></i></button>
       </div>
       <div class="track">
+        <button id="playyear" class="play" type="button"></button>
         <div>
           <input id="year" type="range" min="1" max="365" step="1" aria-label="Dag van het jaar">
           <div id="months" aria-hidden="true"><b></b><i>j</i><i>f</i><i>m</i><i>a</i><i>m</i><i>j</i><i>j</i><i>a</i><i>s</i><i>o</i><i>n</i><i>d</i></div>
         </div>
         <output for="year"></output>
       </div>
-      <div id="exactTime"></div>
-      <p id="sun"></p>
-      <div id="playback">
-        <button id="play" class="play" type="button"></button>
-        <button id="playyear" class="play" type="button"></button>
-      </div>
       <label id="timeMode"><input id="fixedClock" type="checkbox" checked>Zelfde kloktijd bij seizoensknoppen</label>
+      <p id="sun"></p>
+    </div>
+  </section>
+  <section id="garden" class="sheet" aria-label="Tuin" hidden>
+    <div class="heading">
+      <button class="tab" aria-controls="canopy">Klimplant</button>
+      <button class="tab" aria-controls="cover">Schaduwdoek</button>
+      <button class="tab" aria-controls="plot">Moestuin</button>
+      <button class="close" aria-label="Tuin sluiten"><i data-icon="close"></i></button>
+    </div>
+    <div id="canopy" class="page">
+      <div id="vine" class="rows">
+        <div class="row"><h3>Plant</h3>
+          <div class="choice two" role="group" aria-label="Klimplant">
+            <button data-plant="druif">Druif</button>
+            <button data-plant="blauweregen">Blauwe regen</button>
+          </div>
+        </div>
+        <div class="row"><h3>Jaar</h3>
+          <div class="choice years" role="group" aria-label="Jaar na het planten">
+            <button data-year="1">1</button>
+            <button data-year="2">2</button>
+            <button data-year="3">3</button>
+            <button data-year="4">4</button>
+            <button data-year="5">5</button>
+            <button data-year="6">6</button>
+            <button data-year="7">7+</button>
+          </div>
+          <button id="playvine" class="play" type="button"></button>
+        </div>
+        <div class="row"><h3>Blad</h3>
+          <div class="choice two" role="group" aria-label="Dichtheid van het bladerdak">
+            <button data-cover="verwacht">Verwacht</button>
+            <button data-cover="vol">Dicht</button>
+          </div>
+        </div>
+        <details>
+          <summary><span>Hemellicht binnen <strong id="daylight"></strong></span><em>Uitleg</em></summary>
+          <p id="growth"></p>
+          <p>Hemellicht via de pui bij bewolking, vergeleken met de tuin van nu. Directe zon valt buiten deze schatting.</p>
+        </details>
+      </div>
+      <div class="missing" hidden><p></p><button data-show="1">Toon de pergola</button></div>
     </div>
     <div id="cover" class="page" hidden>
-      <div id="shades">
-        <div class="choice covers" role="group" aria-label="Tijdelijke schaduw">
-          <button data-shade="">Geen</button>
-          <button data-shade="harmonica">Harmonicadoek</button>
-          <button data-shade="spandoek">Spandoek</button>
+      <div id="shades" class="rows">
+        <div class="row"><h3>Doek</h3>
+          <div class="choice" role="group" aria-label="Tijdelijke schaduw">
+            <button data-shade="">Geen</button>
+            <button data-shade="harmonica" title="Harmonicadoek">Harmonica</button>
+            <button data-shade="spandoek">Spandoek</button>
+          </div>
         </div>
-        <div id="size">
-          <h3>Grootte</h3>
-          <div class="choice covers" role="group" aria-label="Grootte">
+        <div id="size" class="row"><h3>Grootte</h3>
+          <div class="choice two" role="group" aria-label="Grootte">
             <button data-size="heel">Hele pergola</button>
             <button data-size="voor">Voorste 2 meter</button>
           </div>
         </div>
-        <div id="position">
-          <h3>Stand van het doek</h3>
+        <div id="position" class="row"><h3>Stand</h3>
           <div class="choice" role="group" aria-label="Stand van het doek">
             <button data-position="open">Ingeschoven</button>
             <button data-position="half">Half</button>
             <button data-position="dicht">Uitgetrokken</button>
           </div>
         </div>
-        <dl>
-          <div><dt>Schaduw op tafel</dt><dd id="tableShade"></dd></div>
-          <div><dt>Hemellicht binnen</dt><dd id="roomLight"></dd></div>
-        </dl>
+        <p id="stored" role="status" hidden></p>
+        <details>
+          <summary><span>Schaduw tafel <strong id="tableShade"></strong></span><span>Licht binnen <strong id="roomLight"></strong></span><em>Uitleg</em></summary>
+          <p id="shadeNote"></p>
+        </details>
       </div>
-      <p id="shadeNote" aria-live="polite"></p>
+      <div class="missing" hidden><p></p><button data-show="1">Toon de pergola</button></div>
     </div>
-    <div id="garden" class="page" hidden>
-      <div id="beds" class="choice covers" role="group" aria-label="Bakken en paden van de moestuin">
-        <button data-garden="stuc-schors">Wit stuc met boomschors</button>
-        <button data-garden="stuc">Wit stuc met split</button>
-        <button data-garden="hout">Hout met boomschors</button>
-      </div>
-      <p id="gardenNote" aria-live="polite"></p>
-    </div>
-    <div id="canopy" class="page" hidden>
-      <div id="vine">
-        <div class="choice covers" role="group" aria-label="Klimplant">
-          <button data-plant="druif">Druif</button>
-          <button data-plant="blauweregen">Blauwe regen</button>
+    <div id="plot" class="page" hidden>
+      <div id="beds" class="rows">
+        <div class="choice styles" role="group" aria-label="Bakken en paden van de moestuin">
+          <button data-garden="stuc-schors">Wit stuc<small>met schors</small></button>
+          <button data-garden="stuc">Wit stuc<small>met split</small></button>
+          <button data-garden="hout">Hout<small>met schors</small></button>
         </div>
-        <h3>Jaar na het planten</h3>
-        <div class="choice years" role="group" aria-label="Jaar na het planten">
-          <button data-year="1">1</button>
-          <button data-year="2">2</button>
-          <button data-year="3">3</button>
-          <button data-year="4">4</button>
-          <button data-year="5">5</button>
-          <button data-year="6">6</button>
-          <button data-year="7">7+</button>
-        </div>
-        <button id="playvine" class="play" type="button"></button>
-        <h3>Bladerdak</h3>
-        <div class="choice covers" role="group" aria-label="Dichtheid van het bladerdak">
-          <button data-cover="verwacht">Verwacht</button>
-          <button data-cover="vol">Dicht</button>
-        </div>
+        <p id="gardenNote" aria-live="polite"></p>
       </div>
-      <p id="growth" aria-live="polite"></p>
-      <div id="estimate">
-        <div>Hemellicht via de pui <strong id="daylight"></strong></div>
-        <div class="meter" aria-hidden="true"><div></div></div>
-        <p>Bij bewolking, vergeleken met de tuin van nu. Directe zon valt buiten deze schatting.</p>
-      </div>
+      <div class="missing" hidden><p></p><button data-show="2">Toon de complete tuin</button></div>
     </div>
   </section>
   <div id="hint" role="status" hidden></div>
@@ -192,19 +198,19 @@
     <p>Sleep om rond te kijken. Tik op de grond om te lopen, gebruik de ronde knop of druk op de pijltjes of WASD.</p>
     <details>
       <summary>De tuin vergelijken</summary>
-      <p><b>Nu</b> toont je huidige tuin. <b>Pergola</b> voegt de pergola met klimplant en de eettafel toe. Bij <b>Compleet</b> zie je ook de overkapping met loungebank en de moestuin langs de hedera.</p>
+      <p><b>Nu</b> toont je huidige tuin. <b>Pergola</b> voegt de pergola met klimplant en de eettafel toe. Bij <b>Compleet</b> zie je ook de overkapping met loungebank en de moestuin langs de hedera. De afwerking van de moestuin kies je bij <b>Tuin</b>.</p>
       <p>Kies bij <b>Plekken</b> een bestemming of tik op de plattegrond. Kies Woonkamer om terug te keren naar het beginbeeld. De tuindeur opent vanzelf.</p>
     </details>
     <details>
       <summary>Seizoenen, weer en afspelen</summary>
-      <p>Open <b>Daglicht</b> en kies een seizoen, tijd en weertype. De gele balk geeft aan wanneer de zon boven de horizon staat.</p>
-      <p>Bij <b>Datum en afspelen</b> kun je een datum kiezen, een dag van zonsopkomst tot zonsondergang bekijken of een jaar afspelen. De blauwe streep geeft de zomertijd aan. Bij het schuiven en afspelen gaat de klok een uur mee bij de tijdwissel. Zo blijven de schaduwen vloeiend bewegen.</p>
-      <p>Bij <b>Klimplant</b> wissel je tussen druif en blauwe regen. Kies hoeveel jaar geleden hij is geplant, of laat hem volgroeien. Speel je een jaar af, dan wordt de plant na de jaarwisseling een jaar ouder. De druif begint met ongeveer 1,8 meter per jaar en haalt later 2,7 meter. De blauwe regen begint met ongeveer een halve meter en haalt later 2,5 meter. Dit is een gemiddeld verloop tussen de bronnen. Grond, ras en snoei kunnen flink schelen.</p>
-      <p>De vier seizoensknoppen vergelijken standaard dezelfde lokale tijd. Zet <b>Zelfde kloktijd</b> uit om ook hier de klok mee te laten schuiven.</p>
+      <p>Open <b>Licht</b> en kies een seizoen, tijd en weertype. Met de afspeelknop zie je de dag van zonsopkomst tot zonsondergang. De gele balk geeft aan wanneer de zon boven de horizon staat.</p>
+      <p>Bij <b>Datum</b> kun je een datum kiezen of een jaar afspelen. De blauwe streep geeft de zomertijd aan. Bij het schuiven en afspelen gaat de klok een uur mee bij de tijdwissel. Zo blijven de schaduwen vloeiend bewegen.</p>
+      <p>Bij <b>Tuin</b> en dan <b>Klimplant</b> wissel je tussen druif en blauwe regen. Kies hoeveel jaar geleden hij is geplant, of laat hem volgroeien. Speel je een jaar af, dan wordt de plant na de jaarwisseling een jaar ouder. De druif begint met ongeveer 1,8 meter per jaar en haalt later 2,7 meter. De blauwe regen begint met ongeveer een halve meter en haalt later 2,5 meter. Dit is een gemiddeld verloop tussen de bronnen. Grond, ras en snoei kunnen flink schelen.</p>
+      <p>De vier seizoensknoppen vergelijken standaard dezelfde lokale tijd. Zet bij <b>Datum</b> de optie <b>Zelfde kloktijd</b> uit om ook hier de klok mee te laten schuiven.</p>
     </details>
     <details>
       <summary>Schaduw zolang de plant klein is</summary>
-      <p>Open <b>Daglicht</b> en daarna <b>Tijdelijke schaduw</b>. De doeken kunnen de hele pergola bedekken of alleen de voorste twee meter. De tafel krijgt in de zomer bijna evenveel schaduw. Met een open strook langs het huis blijft het binnen lichter.</p>
+      <p>Open <b>Tuin</b> en daarna <b>Schaduwdoek</b>. De doeken kunnen de hele pergola bedekken of alleen de voorste twee meter. De tafel krijgt in de zomer bijna evenveel schaduw. Met een open strook langs het huis blijft het binnen lichter.</p>
       <p>De schaduw op tafel is berekend voor 21 juni tussen 12 en 16 uur, met een kale pergola. Voor doek is aangenomen dat het 10% van het licht doorlaat. De doeken zijn van november tot en met maart opgeborgen.</p>
     </details>
     <details>

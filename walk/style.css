@@ -1,5 +1,6 @@
 @font-face{font-family:Manrope;src:url(manrope.woff2);font-display:swap}
-:root{--ink:#193f31;--sheet:#fffffff5;--shadow:0 3px 22px #12281b27;--gap:clamp(12px,2.35vw,32px)}
+/* --bar is the height of the buttons at the bottom, --low the free edge below them. */
+:root{--bar:58px;--low:max(var(--gap),env(safe-area-inset-bottom));--ink:#193f31;--sheet:#fffffff5;--shadow:0 3px 22px #12281b27;--gap:clamp(12px,2.35vw,32px)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:#d8e1de;font:650 14px Manrope,Arial,sans-serif;color:var(--ink);overflow:hidden}
@@ -25,58 +26,69 @@ input{accent-color:#225641;min-width:0;flex:1;height:32px}
 output{font-variant-numeric:tabular-nums}
 #stick{position:fixed;left:var(--gap);bottom:max(var(--gap),env(safe-area-inset-bottom));width:118px;height:118px;border-radius:50%;background:#ffffff59;border:2px solid #ffffffb8;box-shadow:var(--shadow);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 #stick span{position:absolute;inset:32px;border-radius:50%;background:var(--sheet);box-shadow:var(--shadow)}
-#open,#pause,.sheet{position:fixed;right:var(--gap);bottom:max(var(--gap),env(safe-area-inset-bottom))}
-#open{display:grid;min-width:176px;padding:4px 8px}
-#open button,.options button{justify-content:flex-start;gap:10px;padding:0 6px}
-#open button{height:48px}
-#open button+button{height:58px}
-#open button+button,.options button{border-radius:0;border-top:1px solid #dfe7df}
-#open button>svg:last-child,.options svg:last-child{width:16px;margin-left:auto;color:#60786e}
-#open span{text-align:left}
-#when{display:block;color:#526b61;font-size:12px;line-height:1.35;font-variant-numeric:tabular-nums}
-#pause{bottom:calc(max(var(--gap),env(safe-area-inset-bottom)) + 124px);height:44px;background:var(--ink);color:#fff;box-shadow:var(--shadow)}
-#open[hidden]+#pause{display:none}
-.sheet{width:min(370px,calc(100vw - 2*var(--gap)));padding:0 16px 8px;border-radius:22px;background:#fffefa;overflow:auto;overscroll-behavior:contain;max-height:calc(100dvh - max(var(--gap),env(safe-area-inset-bottom)) - max(var(--gap),env(safe-area-inset-top)) - 60px)}
-.heading{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;min-height:60px;background:inherit}
-.heading h2{margin:0;font-size:19px;letter-spacing:-.55px;outline:none}
-.heading button{width:44px;height:44px;padding:0;border-radius:50%}
-.heading .close{margin-left:auto;margin-right:-7px}
-#return{margin-left:-9px}
-.destinations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding-bottom:6px}
-.destinations h3{margin:0 0 3px;padding-left:9px;font-size:12px;color:#577268}
-.destinations h3~h3{margin-top:10px}
-.destinations button{width:100%;height:42px;justify-content:flex-start;padding:0 9px}
-#map{width:100%;height:100%;max-height:360px;cursor:pointer;touch-action:manipulation}
-.page{display:grid;gap:12px;min-width:0}
+#open,#pause,.sheet{position:fixed;right:var(--gap);bottom:var(--low)}
+#open{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;width:min(400px,calc(100vw - 2*var(--gap)));height:var(--bar);padding:4px}
+#open button{height:100%;min-width:0;padding:0 4px;gap:8px;border-radius:12px}
+#open svg{flex:none;width:20px}
+#open span{min-width:0;text-align:left;line-height:1.3}
+#open small{display:block;color:#526b61;font-size:11.5px;line-height:1.3;white-space:nowrap;font-variant-numeric:tabular-nums}
+#open button[aria-expanded=true]{background:#1b503e;color:#fff}
+#open button[aria-expanded=true] small,#open button:active small{color:#d5e4d9}
+#pause{bottom:calc(var(--low) + var(--bar) + 10px);height:44px;background:var(--ink);color:#fff;box-shadow:var(--shadow)}
+.choosing #stick,.choosing #pause{display:none}
+.sheet{bottom:calc(var(--low) + var(--bar) + 6px);width:min(400px,calc(100vw - 2*var(--gap)));min-height:228px;padding:0 12px 10px;background:#fffefa;overflow:auto;overscroll-behavior:contain;max-height:calc(100dvh - var(--low) - var(--bar) - max(var(--gap),env(safe-area-inset-top)) - 62px)}
+/* One height for all tabs, so they stay in place under your thumb. */
+#light{min-height:236px}
+#garden{min-height:260px}
+.heading{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:2px;min-height:48px;margin-bottom:4px;background:inherit}
+.heading h2{margin:0 0 0 4px;font-size:15px;letter-spacing:-.3px}
+.heading .tab{height:44px;padding:0 8px;color:#5b7267;border-radius:8px;white-space:nowrap}
+.heading .tab[aria-expanded=true]{color:var(--ink);box-shadow:inset 0 -3px #1b503e;border-radius:0}
+.heading .tab:active{color:#fff}
+.heading .close{width:44px;height:44px;padding:0;margin:0 -6px 0 auto;border-radius:50%}
+.destinations{display:grid;grid-template-columns:112px minmax(0,1fr);gap:12px}
+.destinations>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;align-content:start}
+.destinations h3{grid-column:1/-1;margin:0;font-size:12px;color:#577268}
+.destinations h3~h3{margin-top:4px}
+.destinations button{justify-content:flex-start;padding:0 9px;font-size:13px;background:#eef2ec}
+.destinations button[aria-pressed=true],.destinations button:active{background:#1b503e}
+#map{width:100%;height:238px;cursor:pointer;touch-action:manipulation}
+.page,.rows{display:grid;gap:8px;min-width:0}
 .choice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;background:#eef2ec;border-radius:14px;padding:3px}
-.choice button{padding:0 2px;gap:5px;font-size:13px;height:42px}
-.choice svg,.options svg{width:18px}
+.choice button{padding:0 2px;gap:5px;font-size:13px;height:38px}
+.choice svg{width:18px}
 .seasons{grid-template-columns:repeat(4,1fr);background:transparent;gap:6px;padding:0}
-.seasons button{height:63px;flex-direction:column;gap:4px;background:#eef2ec}
+.seasons button{height:44px;gap:4px;background:#eef2ec}
 .seasons button:hover{background:#e2ebdf}
 .seasons button[aria-pressed=true]{background:#1b503e}
-.seasons svg{width:21px;color:var(--tone)}
+.seasons svg{color:var(--tone)}
 .seasons button[aria-pressed=true] svg{color:#e1f3ab}
 [data-season="05-15"]{--tone:#548431}
 [data-season="06-21"]{--tone:#bb7508}
 [data-season="10-21"]{--tone:#bf5b25}
 [data-season="12-21"]{--tone:#3679a6}
-.options button{width:100%;height:46px;font-size:14px;padding:0 1px}
-.options span{margin-left:auto;font-size:13px;color:#536d61;white-space:nowrap;font-weight:650}
-.options button svg:last-child{margin-left:0}
-.options button:hover{border-radius:8px}
-.options button:active span{color:white}
-@media(hover:none){.options button:hover:not(:active){background:transparent}}
-#calendar,#canopy,#cover,#garden{padding-bottom:10px}
+.two{grid-template-columns:1fr 1fr}
+.row{display:flex;align-items:center;gap:6px}
+.row h3{flex:none;width:52px;margin:0;font-size:12.5px;color:#577268}
+.row .choice{flex:1;min-width:0}
+.styles button{height:54px;flex-direction:column;gap:0}
+.styles small{font-size:12px;line-height:1.3}
+.missing{display:grid;gap:12px;justify-items:start;padding-top:8px}
+.missing button{background:#1b503e;color:#fff;height:44px}
+.sheet summary{display:flex;align-items:center;gap:14px;min-height:40px;padding:0 12px;border-radius:12px;background:#ecf2e7;font-size:13px;cursor:pointer;list-style:none}
+.sheet summary::-webkit-details-marker{display:none}
+.sheet summary strong{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sheet summary em{margin-left:auto;font-style:normal;text-decoration:underline;text-underline-offset:3px;color:#49655b}
+.sheet details p{padding:8px 4px 0}
 #date{display:flex;gap:4px}
 #date button{width:44px;height:44px;padding:0;flex:none;background:#edf2eb}
 #date label{position:relative;flex:1;height:44px;background:#edf2eb;border-radius:11px;font-weight:750;white-space:nowrap}
 #date input{position:absolute;inset:0;width:100%;height:100%;opacity:0}
 #date label:focus-within{outline:3px solid #e8a124;outline-offset:2px}
-.track{display:flex;align-items:center;gap:12px}
+.track{display:flex;align-items:center;gap:10px}
 .track>div:not(.clock){flex:1;min-width:0}
 .track input{display:block;width:100%;margin:0}
-.track output{display:block;width:62px;text-align:right;white-space:nowrap}
+.track output{display:block;width:56px;text-align:right;white-space:nowrap}
 #months{position:relative;display:grid;grid-template-columns:repeat(12,1fr);padding:4px 8px 0;margin-top:-6px;pointer-events:none}
 #months i{font:650 11px Manrope,Arial,sans-serif;text-align:center;color:#5b7267}
 #sunlight{position:relative;height:22px;margin-top:-6px;pointer-events:none}
@@ -87,25 +99,11 @@ output{font-variant-numeric:tabular-nums}
 #sunlight i:nth-of-type(2){right:calc(8px + (100% - 16px)*(1 - var(--to)))}
 #zone{display:block;font-size:11px;line-height:1.2;text-align:right;color:#5b7267}
 #zone.summer{color:#23698a}
-#timeMode{justify-content:flex-start;gap:9px;min-height:40px;border-top:1px solid #dfe7df;padding-top:8px;font-size:13px}
+#timeMode{justify-content:flex-start;gap:9px;min-height:40px;font-size:13px}
 #fixedClock{flex:none;width:18px;height:18px;margin:0}
-#playback{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.play{height:44px;padding:0 5px;background:#edf2eb;font-size:13px}
-#vine h3{margin:12px 0 6px;font-size:13px;color:#577268}
-#vine .play{width:100%;margin-top:6px}
+.play{flex:none;width:44px;height:44px;padding:0;border-radius:50%;background:#edf2eb}
 .years{grid-template-columns:repeat(7,1fr)}
-.covers{grid-template-columns:1fr 1fr}
-#light p{margin:0;font-size:13px;line-height:1.45;color:#49655b}
-#estimate{background:#ecf2e7;padding:14px;border-radius:13px}
-#estimate>div:first-child{display:flex;align-items:center;justify-content:space-between;font-weight:750}
-#daylight{font-size:21px}
-.covers button:first-child:nth-last-child(odd){grid-column:1/-1}
-#shades h3{margin:12px 0 6px;font-size:13px;color:#577268}
-#shades dl{display:grid;gap:8px;margin:12px 0 0;background:#ecf2e7;padding:12px 14px;border-radius:13px}
-#shades dl div{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-#shades dd{margin:0;font-size:19px;font-weight:750;font-variant-numeric:tabular-nums}
-.meter{height:7px;border-radius:7px;background:#d3dfd1;margin:10px 0}
-.meter div{height:100%;background:#286247;border-radius:inherit}
+.sheet p{margin:0;font-size:13px;line-height:1.45;color:#49655b}
 #hint{position:fixed;top:calc(var(--gap) + 60px);left:50%;transform:translateX(-50%);background:#14382dea;color:white;padding:10px 16px;pointer-events:none;text-align:center;width:max-content;max-width:90vw;font-size:13px}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#1b403346,#183a3080),url(maps/laden.webp) center/cover}
 #load>div{background:white;border-radius:20px;padding:22px 24px;display:grid;grid-template-columns:1fr auto;gap:12px 20px;width:min(340px,90vw)}
@@ -133,6 +131,10 @@ p,small{font-weight:550;line-height:1.55}
   header a b{display:none}
   header .switch button{padding:0 11px;font-size:13px}
 }
+@media(max-width:780px) and (orientation:portrait){
+  #stick{bottom:calc(var(--low) + var(--bar) + 14px)}
+  #hint{width:calc(100vw - 2*var(--gap))}
+}
 @media(max-width:410px){
   header{gap:2px}
   #vr svg{display:none}
@@ -141,24 +143,19 @@ p,small{font-weight:550;line-height:1.55}
 }
 @media(max-width:360px){
   header .switch button{padding:0 7px;font-size:12px}
-  #open{min-width:155px}
-  .sheet{padding-inline:12px}
-  .choice:not(.seasons) svg{display:none}
-  .options button{font-size:13px;gap:6px}
-  .options span{font-size:12px}
-  .play{font-size:12px;gap:4px}
+  #open svg{display:none}
+  .sheet{padding-inline:8px}
+  .choice svg{display:none}
+  .sheet summary{gap:8px;padding:0 8px;font-size:12px;white-space:nowrap}
+  .sheet summary strong{font-size:13px}
+  .heading .tab{padding:0 6px;font-size:13px}
+  .choice button{font-size:12px}
 }
 @media(max-width:360px) and (orientation:portrait){
   header:has(#vr:not([hidden])) #vr{position:absolute;right:0;top:58px}
 }
 @media(max-height:490px){
-  .sheet{width:min(340px,calc(100vw - 2*var(--gap)))}
-  .heading{min-height:46px}
-  .page{gap:6px}
-  .seasons button{height:52px}
-  .options button{height:40px}
-  .destinations button{height:36px}
-  .destinations{align-items:start}
-  #map{height:calc(100dvh - 150px);position:sticky;top:50px}
-  #hint{top:auto;bottom:var(--gap)}
+  #light,#garden{min-height:0}
+  .sheet{min-height:0}
+  .choosing #hint{top:auto;bottom:var(--gap);left:var(--gap);transform:none;max-width:calc(100vw - 420px - 2*var(--gap))}
 }
