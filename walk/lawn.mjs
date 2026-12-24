@@ -35,10 +35,58 @@ function tuft(){
   return g
 }
 
+// For a headset: the same blades painted from above, for the ground itself. A picture gets
+// calmer with the distance instead of flickering, so only the nearest blades have to be real.
+export function turf(ground,random2=random(97)){
+  const canvas=document.createElement('canvas'),size=canvas.width=canvas.height=1024,k=size/square,c=canvas.getContext('2d')
+  const part=v=>Math.round(255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055))
+  const paint=(a,b,t,tone)=>`rgb(${a.map((v,i)=>part(Math.min(1,(v+(b[i]-v)*t)*tone))).join()})`
+  const root=[.020,.036,.009],tip=[.177,.275,.051],dry=[.27,.32,.085]
+  c.fillStyle=paint(root,tip,.06,1)
+  c.fillRect(0,0,size,size)
+  const count=Math.round(square*square*perSquare)
+  // Tuft by tuft, the lowest first: that leaves the shade between them.
+  for(let i=0;i<count*7;i++){
+    const up=.12+.88*(i/count/7)**1.3,u=random2()*size,v=random2()*size,lush=.6+.75*random2()
+    for(let j=0;j<blades/2;j++){
+      const a=random2()*2*Math.PI,r=.02*k*Math.sqrt(random2()),x=u+r*Math.cos(a),y=v+r*Math.sin(a),out=a+random2()-.5
+      const long=(.012+.024*random2())*k,wide=(.0012+.0012*random2())*k,tone=lush*(.7+.6*random2())
+      const dx=Math.cos(out)*long,dy=Math.sin(out)*long,sx=-Math.sin(out)*wide,sy=Math.cos(out)*wide
+      c.fillStyle=paint(root,random2()<1/blades?dry:tip,up,tone)
+      // Over the edge it goes on at the other side.
+      for(const p of u<60?[0,size]:u>size-60?[0,-size]:[0])for(const q of v<60?[0,size]:v>size-60?[0,-size]:[0]){
+        c.beginPath();c.moveTo(x+p-sx,y+q-sy);c.lineTo(x+p+sx,y+q+sy);c.lineTo(x+p+dx,y+q+dy);c.fill()
+      }
+    }
+  }
+  const map=new T.CanvasTexture(canvas)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.colorSpace=T.SRGBColorSpace
+  map.anisotropy=8
+  const m=new T.MeshStandardMaterial({map,roughness:1,name:'Gras'})
+  m.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vTurf;')
+      .replace('#include <project_vertex>',`#include <project_vertex>
+        vTurf=(modelMatrix*vec4(transformed,1.)).xz;vMapUv=vTurf/${square.toFixed(3)};`)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vTurf;')
+      .replace('#include <map_fragment>',`#include <map_fragment>
+        // The patches of the real blades.
+        float patchy=${patches('vTurf')};
+        diffuseColor.rgb*=mix(vec3(.72,.84,.70),vec3(1.27,1.16,1.29),patchy)*(.86+.28*patchy);`)
+  }
+  m.customProgramCacheKey=()=>'turf'
+  ground.material=m
+}
+// Where the lawn grows a little higher, darker or lusher.
+const patches=p=>`(.5+.28*sin(${p}.x*2.1+.6*${p}.y)*cos(1.7*${p}.y-.4*${p}.x)+.22*sin(${p}.y*5.3+${p}.x*3.7))`
+
 // Share of the tufts that is drawn at a distance. The shader lets the last ones sink away.
 export const kept=distance=>Math.max(.34,Math.min(1,1.22-.13*distance))
 
-export function lawn(L,shelter){
+// In a headset the real blades stop a few steps away.
+const close=distance=>Math.max(0,Math.min(1,(3.9-distance)/1.9))
+
+export function lawn(L,shelter,glasses=false){
   const rand=random(275),shape=tuft(),cells=[new Map(),new Map()]
   const count=Math.min(24000,Math.round((L.gx1-L.gx)*(L.gz1-L.gz)*perSquare))
   for(let i=0;i<count;i++){
@@ -65,11 +113,10 @@ export function lawn(L,shelter){
         // Mostly upright, or the lawn would sparkle.
         vec3 objectNormal=normalize(vec3(tip.x*.55,1.,tip.y*.55));`)
       .replace('#include <begin_vertex>',`
-        float far=distance(cameraPosition,vec3(place.x,.05,place.y)),keep=clamp(1.22-.13*far,.34,1.);
-        // Patches where it grows a little higher, darker or lusher.
-        float patchy=.5+.28*sin(place.x*2.1+.6*place.y)*cos(1.7*place.y-.4*place.x)+.22*sin(place.y*5.3+place.x*3.7);
+        float far=distance(cameraPosition,vec3(place.x,.05,place.y)),keep=${glasses?'clamp((3.9-far)/1.9,0.,1.)':'clamp(1.22-.13*far,.34,1.)'};
+        float patchy=${patches('place')};
         float high=place.w*(.037+.016*patchy)*smoothstep(keep+.02,keep-.08,order);
-        vec2 at=place.xy+spin*position.xz+edge*max(1.,far*.42)/sqrt(keep)+tip*high*.75;
+        vec2 at=place.xy+spin*position.xz+edge*max(1.,far*.42)${glasses?'':'/sqrt(keep)'}+tip*high*.75;
         float g=gust(place.xy);
         at+=t*t*g*vec2(.0125+.0040*sin(windTime*3.2-place.x*4.+place.y*3.),.0032*sin(windTime*2.7+place.y*5.));
         vec3 transformed=vec3(at.x,.043+position.y*high,at.y);
@@ -102,18 +149,19 @@ export function lawn(L,shelter){
       g.boundingSphere.radius+=.1
       const mesh=new T.Mesh(g,m)
       mesh.receiveShadow=true
-      tiles.push({mesh,box,n,hidden:!!hidden})
+      tiles.push({mesh,box,n,hidden:!!hidden,shown:true})
     }
   })
   const eye=new T.Vector3()
   return {meshes:tiles.map(o=>o.mesh),tiles,
-    display(design,xr){for(const {mesh,hidden} of tiles)mesh.visible=!xr&&!(hidden&&design)},
+    display(design){for(const o of tiles)o.mesh.visible=o.shown=!(o.hidden&&design)},
     near(x,y,z){
       eye.set(x,y,z)
-      for(const {mesh:{geometry:g},box,n} of tiles){
-        const distance=box.distanceToPoint(eye)
-        g.instanceCount=Math.ceil(n*Math.min(1,kept(distance)+.02))
-        g.setIndex(distance>3?shape.userData.far:shape.index)
+      for(const {mesh,box,n,shown} of tiles){
+        const g=mesh.geometry,distance=box.distanceToPoint(eye),share=glasses?close(distance):kept(distance)
+        mesh.visible=shown&&share>0
+        g.instanceCount=Math.ceil(n*Math.min(1,share+.02))
+        g.setIndex(distance>(glasses?1.9:3)?shape.userData.far:shape.index)
       }
     }
   }

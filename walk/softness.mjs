@@ -1,4 +1,4 @@
-import {ShaderChunk} from 'three'
+import {DepthTexture,LessEqualCompare,LinearFilter,NearestFilter,ShaderChunk,UnsignedIntType,WebGLRenderTarget} from 'three'
 
 // The sun is a disc of half a degree. A shadow is sharp where it starts and gets softer
 // with the distance to what casts it: a table leg keeps an edge, a roof ridge does not.
@@ -24,23 +24,6 @@ export const softShadow=`
     q.z+=shadowBias;
     // Texels per unit of depth. shadowIntensity holds the height for a width of one.
     vec2 texel=1./shadowMapSize,wide=texel*vec2(1.,1./shadowIntensity);
-    // In a headset every point counts twice, 72 times a second: at most nine samples, without
-    // grain.
-    if(shadowRadius<=0.){
-      // Far away one pixel spans many texels. Spread the samples over all of it, or the
-      // edge of every small shadow flickers with each movement of the head.
-      vec2 gap=max(texel,.4*(abs(dx.xy)+abs(dy.xy))),coarse=step(texel*1.001,gap);
-      vec2 at=q.xy*shadowMapSize-1.,f=mix(fract(at),vec2(.5),coarse);
-      at=mix((floor(at)+.5)*texel,q.xy-gap,coarse);
-      vec3 wx=vec3(1.-f.x,1.,f.x),wy=vec3(1.-f.y,1.,f.y);
-      #define TAP(i,j) texture2DCompare(shadowMap,at+vec2(i,j)*gap,q.z+dot(slope,at+vec2(i,j)*gap-q.xy)-dot(abs(slope),texel)*.5)
-      // Four corners and the middle agree nearly everywhere. Only the edges need the rest.
-      float a=TAP(0,0),b=TAP(2,0),c=TAP(0,2),d=TAP(2,2),m=TAP(1,1),all=a+b+c+d+m;
-      if(all<.5||all>4.5)return all*.2;
-      float lit=wy.x*(wx.x*a+TAP(1,0)+wx.z*b)+wx.x*TAP(0,1)+m+wx.z*TAP(2,1)+wy.z*(wx.x*c+TAP(1,2)+wx.z*d);
-      #undef TAP
-      return lit*.25;
-    }
     float turn=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
     const vec2 wideSpiral[${search}]=vec2[](${spiral(search)}),fineSpiral[${samples}]=vec2[](${spiral(samples)});
     float ct=cos(turn),st=sin(turn);
@@ -84,6 +67,32 @@ export const softShadow=`
     return light/${samples}.;
   }`
 
+// In a headset every point counts twice, 72 times a second. There the graphics chip compares
+// the depths itself, four neighbours at a time (see hardware() below), and four of those
+// are enough. Far away one pixel spans many texels. Spread them over all of it, or the edge
+// of every small shadow flickers with each movement of the head.
+const quickShadow=`
+  float getShadow(sampler2DShadow shadowMap,vec2 shadowMapSize,float shadowIntensity,float shadowBias,float shadowRadius,vec4 shadowCoord){
+    vec3 q=shadowCoord.xyz/shadowCoord.w,dx=dFdx(q),dy=dFdy(q);
+    float det=dx.x*dy.y-dx.y*dy.x;
+    vec2 slope=abs(det)>1e-12?vec2(dy.y*dx.z-dx.y*dy.z,dx.x*dy.z-dy.x*dx.z)/det:vec2(0.);
+    slope=clamp(slope,-.25,.25);
+    if(q.x<0.||q.x>1.||q.y<0.||q.y>1.||q.z>1.)return 1.;
+    vec2 texel=1./shadowMapSize,o=max(.75*texel,.3*(abs(dx.xy)+abs(dy.xy)));
+    q.z+=shadowBias-dot(abs(slope),texel);
+    vec2 p=vec2(o.x,-o.y);
+    float a=dot(slope,o),b=dot(slope,p);
+    return .25*(texture(shadowMap,q+vec3(o,a))+texture(shadowMap,q-vec3(o,a))+texture(shadowMap,q+vec3(p,b))+texture(shadowMap,q-vec3(p,b)));
+  }`
+// Lets the materials read the depth of the shadow map directly. Returns two functions: one to
+// call before the map is drawn, and one for when everything that needs its colours is done.
+export function hardware(sun){
+  const {x,y}=sun.shadow.mapSize,depthTexture=new DepthTexture(x,y,UnsignedIntType)
+  Object.assign(depthTexture,{minFilter:LinearFilter,magFilter:LinearFilter,compareFunction:LessEqualCompare})
+  const map=new WebGLRenderTarget(x,y,{minFilter:NearestFilter,magFilter:NearestFilter,depthTexture})
+  return [()=>{sun.shadow.map=map},()=>{sun.shadow.map={texture:depthTexture,dispose(){map.dispose()}}}]
+}
+
 // `light` is for a headset, which needs its time for more pixels: rough surfaces do without
 // their faint highlight, that also flickers on small shapes.
 export function soften(light=false){
@@ -92,7 +101,13 @@ export function soften(light=false){
     if(!from.includes(shine))throw Error('Glans ontbreekt in three.js')
     ShaderChunk.lights_physical_pars_fragment=from.replace(shine,'if(material.roughness<.6)'+shine)
   }
-  const chunk=ShaderChunk.shadowmap_pars_fragment,start=chunk.indexOf('float getShadow('),open=chunk.indexOf('{',start)
+  let chunk=ShaderChunk.shadowmap_pars_fragment
+  if(light){
+    const map='uniform sampler2D directionalShadowMap'
+    if(!chunk.includes(map))throw Error('Schaduwkaart ontbreekt in three.js')
+    chunk=chunk.replace(map,'uniform sampler2DShadow directionalShadowMap')
+  }
+  const start=chunk.indexOf('float getShadow('),open=chunk.indexOf('{',start)
   if(start<0)throw Error('getShadow ontbreekt in three.js')
   let depth=0,end=open
   do{
@@ -109,5 +124,5 @@ export function soften(light=false){
     #else
       #define SUN_REACHES(l) (l.color.r>0.)
     #endif\n`+lights.replace('( '+ask+' ? getShadow( directionalShadowMap','( SUN_REACHES(directLight) && '+ask+' ? getShadow( directionalShadowMap')
-  ShaderChunk.shadowmap_pars_fragment=chunk.slice(0,start)+softShadow.trim()+chunk.slice(end)
+  ShaderChunk.shadowmap_pars_fragment=chunk.slice(0,start)+(light?quickShadow:softShadow).trim()+chunk.slice(end)
 }

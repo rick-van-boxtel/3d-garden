@@ -25,7 +25,7 @@ import {closeTerrace,pebbles,setBack,threshold,widen} from './frontage.mjs'
 import {meshFence} from './hardware.mjs'
 import {gardenColors} from './foliage.mjs'
 import {climber,ivy,leafUniforms} from './plants.mjs'
-import {lawn as grass} from './lawn.mjs'
+import {lawn as grass,turf} from './lawn.mjs'
 import {gusts,tieDown,windUniforms} from './wind.mjs'
 import {breeze} from './breeze.mjs'
 import {skylight,front} from './house-plan.mjs'
@@ -36,14 +36,14 @@ import {blocked} from '../shade.mjs'
 import study from '../model/light/shade.json'
 import {shadows} from './shadows.mjs'
 import {bake,bounce,gardenLight} from './bake.mjs'
-import {soften,sunRadius} from './softness.mjs'
+import {hardware,soften,sunRadius} from './softness.mjs'
 import {dateOf,dayOf,daysIn,first,last,long,shift,shiftedClock,short,summer,valid} from './calendar.mjs'
 import {panels} from './panels.mjs'
 import {drawPlan} from './plan.mjs'
 import {joystick} from './joystick.mjs'
 import {surfaces,skyDome} from './materials.mjs'
 import {headset} from './xr.mjs'
-import {calm,lighter,recipes} from './lighter.mjs'
+import {calm,frugal,lighter,recipes} from './lighter.mjs'
 import {unpack} from './pack.mjs'
 import {expected,loading,paint} from './loading.mjs'
 import {compile,settled,upload} from './warm.mjs'
@@ -162,7 +162,8 @@ async function start(){
   houses.fit(L)
   tieDown(plan.pergola)
   const foliage={druif:climber(layer,layer.plant('druif'),'druif')}
-  const blades=grass(L,plan.shelter),hedge=ivy(root)
+  if(glasses)turf(root.getObjectByName('Gazon_Gras'))
+  const blades=grass(L,plan.shelter,glasses),hedge=ivy(root)
   const lawn=gardenColors(root,[blades.meshes[0].material,...hedge.materials],hedge.cold)
   const boards=weatheredFence(root,textures)
   backing(root,L)
@@ -198,7 +199,8 @@ async function start(){
   // Light from the sky, the windows and the surroundings. See bake.mjs.
   const outdoor=gardenLight(L),relight=bounce(renderer,sun,L,outdoor.uniforms,room.uniforms)
   let baked=false
-  const drawShade=()=>{cast.draw();relight()}
+  const [before,after]=glasses?hardware(sun):[]
+  const drawShade=()=>{before?.();cast.draw();relight();after?.()}
   let shade=true
   const routes=[0,1,2].map(n=>route(L,plan,sets,{pergola:n>0,shelter:n>1,vegetables:n>1}))
   const path=()=>routes[phase]
@@ -327,8 +329,6 @@ async function start(){
     const disc=sunRadius*(settings.weather==='sluier'?5:1)
     sun.shadow.radius=(camera.far-camera.near)*disc/(r-l)*sun.shadow.mapSize.x
     sun.shadow.intensity=(t-b)/(r-l)
-    // Zero asks for the short, even blur of softness.mjs.
-    if(spare())sun.shadow.radius=0
   }
   // What depends on the date: leaves, light through the roof and the calendar itself.
   let ready=false,light,tomorrow,clock=780,minutes=clock,share=1
@@ -410,7 +410,7 @@ async function start(){
     // Leaves stop most of the light above the table, the rest comes through them. Cloth takes
     // the same part of the sky away, spread evenly over the pergola.
     outdoor.uniforms.through.value=(p?1-.82*layer.cover():1)*(up?1-blocked(plan,settings.shade,settings.position,settings.size):1)
-    blades.display(s,spare())
+    blades.display(s)
     renew()
     // The slider keeps the same scale all year. A bar below it shows when the sun is up.
     const place=time=>(time-slider.min)/(slider.max-slider.min)
@@ -736,8 +736,6 @@ async function start(){
   // Everything that differs between the full garden and the copy for a headset.
   function thrifty(){
     const on=spare()
-    blades.display(phase>1&&plan.shelter.valid,on)
-    turf(on)
     // Every surface hides what is behind it, so draw the nearest first.
     renderer.setOpaqueSort(on?(a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||a.z-b.z||a.id-b.id:null)
     frameShadow()
@@ -746,12 +744,13 @@ async function start(){
     else twin.show(false)
   }
   // Bring the copy up to date in the background. Until then the old one stays in view.
-  let renewal
+  let renewal,renewing=false
   function renew(){
     if(!ready||!spare())return
     clearTimeout(renewal)
+    renewing=true
     renewal=setTimeout(async()=>{
-      if(!twin.stale){swap();return}
+      if(!twin.stale){renewing=false;swap();return}
       try{
         // Give way to the picture, but only after enough work: a turn can take a whole frame.
         let since=performance.now(),slice=8
@@ -765,6 +764,7 @@ async function start(){
         })
         if(spare()&&!twin.stale)swap()
       }catch(e){console.error(e)}
+      renewing=false
     },immersive?0:300)
   }
   function swap(){
@@ -795,14 +795,11 @@ async function start(){
       resize()
     }
   }
-  // The simple blades of the model only show in the headset, where the lawn is left out.
-  const simple=[]
-  root.traverse(o=>{if(/^Gazon_Spriet/.test(o.name))simple.push(o)})
-  function turf(value){for(const o of simple)o.visible=value}
-  turf(false)
+  // lawn.mjs draws the blades.
+  root.traverse(o=>{if(/^Gazon_Spriet/.test(o.name))o.visible=false})
   let xrTick,prev=0,stirred=false
   const seenFrom=new T.Vector3()
-  headset({renderer,scene,rig,camera,route:path,start:()=>pose,mode,message,moved({x,z,yaw}){
+  headset({renderer,scene,rig,camera,route:path,start:()=>pose,mode,message,ready:()=>!renewing,moved({x,z,yaw}){
     pose={x,z,yaw,pitch:0}
     adapt()
     camera.getWorldPosition(corner)
@@ -952,8 +949,8 @@ async function start(){
     outdoor:outdoor.uniforms,indoor:room.uniforms},progress.part,store)
   season()
   if(glasses){
+    frugal(scene)
     // The copy takes the place of the garden before anything goes to the graphics chip.
-    turf(true)
     await twin.build(()=>progress.pass(.97))
     twin.show(true)
     thrifty()
@@ -975,11 +972,7 @@ async function start(){
   window.wandeling={freshLight:baked.fresh,
     // The picture for the headset on a normal screen, to compare and to count triangles.
     async headset(on){
-      if(on){
-        turf(true)
-        blades.display(phase>1&&plan.shelter.valid,true)
-        await twin.build()
-      }
+      if(on)await twin.build()
       mode(on)
       if(!on)return
       twin.show(true)
