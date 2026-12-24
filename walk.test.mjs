@@ -269,9 +269,9 @@ test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{
       return {supportedFrameRates:[72],updateTargetFrameRate:()=>new Promise(()=>{})}
     }}}}
   Object.assign(xr,{setReferenceSpaceType:type=>assert.equal(type,'local-floor'),
-    setFramebufferScaleFactor:v=>scales.push(v),setFoveation:v=>assert.ok(v<.5),getCamera:()=>({cameras:[{viewport:{z:2448,w:2693}}]}),getController:i=>controller[i],
+    setFramebufferScaleFactor:v=>scales.push(v),setFoveation:v=>assert.ok(v>0&&v<.7),getReferenceSpace:()=>space,getCamera:()=>({cameras:[{viewport:{z:2448,w:2693}}]}),getController:i=>controller[i],
     setSession:async()=>xr.dispatchEvent({type:'sessionstart'})})
-  const start={x:4,z:6,yaw:0}
+  const start={x:4,z:6,yaw:0},space=new EventDispatcher()
   const tick=await headset({renderer:{xr},scene,rig,camera,route:()=>proposed,start:()=>start,moved:p=>pose=p,mode:v=>mode=v,message:assert.fail},env)
   assert.equal(button.hidden,false)
   assert.equal(requests,0)
@@ -301,6 +301,27 @@ test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{
   for(let i=0;i<10;i++)tick(.02)
   close(pose.x,4);close(pose.z,5.7)
   source[0].gamepad.axes[3]=0
+  // Down on a real chair a pressed stick lifts the eyes to a standing person's, and getting
+  // up does not add to that.
+  camera.position.y=1.1
+  source[0].gamepad.buttons[3]={pressed:true}
+  tick(.02)
+  source[0].gamepad.buttons[3]={pressed:false}
+  close(rig.position.y,.05+.51)
+  camera.position.y=1.75
+  tick(.02)
+  close(rig.position.y,.05)
+  // The button that puts the view straight measures the height again and stays in place.
+  const spot={...pose}
+  camera.position.set(0,1.2,0)
+  camera.rotation.y=0
+  space.dispatchEvent({type:'reset'})
+  tick(.02)
+  close(pose.x,spot.x);close(pose.z,spot.z);close(pose.yaw,spot.yaw);close(rig.position.y,.05+.41)
+  camera.position.set(.4,1.61,-.3)
+  space.dispatchEvent({type:'reset'})
+  tick(.02)
+  close(pose.x,spot.x);close(pose.z,spot.z);close(rig.position.y,.05)
   // A stick held aside turns once and keeps the head in place.
   source[1].gamepad.axes[2]=1
   for(let i=0;i<5;i++)tick(.02)
@@ -364,7 +385,7 @@ test('De bril blijft scherp en wordt alleen grover als het echt hapert',async()=
   run(quick,13.9,1.5)
   assert.deepEqual([quick.at,quick.sure,quick.rate>70],[0,true,true])
   const heavy=governor()
-  run(heavy,25,1.1)
+  run(heavy,25,1.35)
   assert.deepEqual([heavy.at,heavy.sure],[1,false])
   run(heavy,18,2)
   assert.deepEqual([heavy.at,heavy.sure],[1,true])
@@ -378,6 +399,11 @@ test('De bril blijft scherp en wordt alleen grover als het echt hapert',async()=
   assert.equal(heavy.at,steps.length-1)
   heavy.choose(0)
   assert.equal(heavy.at,0)
+  // What the user picks stays, also when it is slow. A slide show does not.
+  run(heavy,33,60)
+  assert.deepEqual([heavy.at,heavy.rate],[0,30])
+  run(heavy,100,2)
+  assert.equal(heavy.at,1)
   assert.deepEqual(stick({gamepad:{axes:[0,0,.05,-.1]}}),[0,0])
   assert.deepEqual(stick({gamepad:{axes:[0,0,0,-1]}}),[0,-1])
   assert.deepEqual(stick(undefined),[0,0])

@@ -82,7 +82,10 @@ const quickShadow=`
     q.z+=shadowBias-dot(abs(slope),texel);
     vec2 p=vec2(o.x,-o.y);
     float a=dot(slope,o),b=dot(slope,p);
-    return .25*(texture(shadowMap,q+vec3(o,a))+texture(shadowMap,q-vec3(o,a))+texture(shadowMap,q+vec3(p,b))+texture(shadowMap,q-vec3(p,b)));
+    float light=textureLod(shadowMap,q+vec3(o,a),0.)+textureLod(shadowMap,q-vec3(o,a),0.);
+    // Two opposite corners in full sun or full shade: so is what lies between them.
+    if(light<.001||light>1.999)return .5*light;
+    return .25*(light+textureLod(shadowMap,q+vec3(p,b),0.)+textureLod(shadowMap,q-vec3(p,b),0.));
   }`
 // Lets the materials read the depth of the shadow map directly. Returns two functions: one to
 // call before the map is drawn, and one for when everything that needs its colours is done.

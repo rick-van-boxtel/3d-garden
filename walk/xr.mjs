@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {eye} from './navigation.mjs'
 
 const reach=12,pace=1.5,turn=Math.PI/6
 
@@ -16,8 +17,8 @@ export const steps=[1.7,1.55,1.4,1.27,1.15]
 // Measures the speed and lowers the sharpness when the picture stutters. Behind the loading
 // screen it tries short periods, until one goes well. After that it only acts when it lasts.
 export function governor(start=0){
-  let at=Math.min(steps.length-1,Math.max(0,start)),count=0,sum=0,rate=0,sure=false,trying=true
-  const again=()=>{sum=trying?-300:0;count=0}
+  let at=Math.min(steps.length-1,Math.max(0,start)),count=0,sum=0,rate=0,sure=false,trying=true,held=false
+  const again=()=>{sum=trying?-500:0;count=0}
   again()
   return {
     first:at,
@@ -26,8 +27,8 @@ export function governor(start=0){
     get rate(){return rate},
     // Whether a trial has shown that this sharpness is all right.
     get sure(){return sure},
-    // A sharpness that is picked by hand gets a new trial.
-    choose(value){at=value;trying=true;again()},
+    // A sharpness that is picked by hand stays. Only someone who sees a slide show is helped.
+    choose(value){at=value;rate=0;sure=held=true;trying=false;again()},
     // The trial is over.
     begin(){trying=false;again()},
     // Milliseconds since the last picture. Returns whether the sharpness changed.
@@ -37,9 +38,9 @@ export function governor(start=0){
       sum+=time
       if(sum<=0)return false
       count++
-      if(sum<(trying?800:2500))return false
+      if(sum<(trying?800:held?1500:2500))return false
       rate=Math.round(1000*count/sum)
-      const last=at===steps.length-1,fine=rate>=(trying?55:45)
+      const last=at===steps.length-1,fine=rate>=(trying?55:held?15:45)
       if(fine||last){sure=true;trying=false}
       again()
       if(fine||last)return false
@@ -79,11 +80,15 @@ function curtain(document){
   return group
 }
 
+// Coarser edges of the picture, in thirds. At a high sharpness those edges still have as many
+// pixels as the lower ones have in the middle, and that saves a lot of drawing.
+export const edges=at=>steps[at]>=1.4?.67:.33
+
 function panel(document){
   const canvas=document.createElement('canvas'),c=canvas.getContext('2d')
   canvas.width=1024;canvas.height=730
   const rows=[['Linkerstick','lopen'],['Rechterstick','opzij draait, vooruit loopt'],['Trekker','spring naar de groene ring'],
-    ['Trekker op een stoel','gaan zitten'],['A of X','andere scherpte'],['B of Y','deze uitleg tonen of sluiten']]
+    ['Trekker op een stoel','gaan zitten'],['Een stick indrukken','staan op ooghoogte'],['A of X','andere scherpte kiezen'],['B of Y','deze uitleg tonen of sluiten']]
   function draw(state){
     c.clearRect(0,0,1024,730)
     c.fillStyle='rgba(24,32,27,.94)'
@@ -92,8 +97,8 @@ function panel(document){
     c.font='600 54px Manrope,sans-serif'
     c.fillText('Zo loop je rond',64,104)
     rows.forEach(([key,text],i)=>{
-      c.fillStyle='#a9e39b';c.font='600 38px Manrope,sans-serif';c.fillText(key,64,190+i*78)
-      c.fillStyle='#fff';c.font='500 38px Manrope,sans-serif';c.fillText(text,484,190+i*78)
+      c.fillStyle='#a9e39b';c.font='600 38px Manrope,sans-serif';c.fillText(key,64,182+i*70)
+      c.fillStyle='#fff';c.font='500 38px Manrope,sans-serif';c.fillText(text,484,182+i*70)
     })
     c.fillStyle='#cfd8d1';c.font='500 34px Manrope,sans-serif';c.fillText(state,64,676)
   }
@@ -126,7 +131,7 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
   xr.enabled=true
   xr.setReferenceSpaceType('local-floor')
   const head=new T.Vector3(),ahead=new T.Vector3(),origin=new T.Vector3(),dir=new T.Vector3()
-  let session,placed=false,sit=null,turned=false,held=false,help=null,helped=0,pacer=governor(level),pushed=false,room=steps[0],wide=0,cover=null,phase='',since=0,culled=[]
+  let session,placed=false,sit=null,turned=false,held=false,help=null,helped=0,pacer=governor(level),pushed=false,room=steps[0],wide=0,cover=null,phase='',since=0,culled=[],lift=0,here=null,shifted=false,upright=false
   const look=()=>{
     rig.updateMatrixWorld(true)
     head.copy(camera.position)
@@ -145,10 +150,17 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
     sit=seat?seat.sit-camera.position.y:null
     settle(x,z)
   }
+  // Someone on a real chair, or a headset that has the floor wrong, would see the garden from
+  // the height of a child. Then raise the eyes to those of a standing person.
+  function stand(always=false){
+    lift=always||camera.position.y<1.4?Math.max(0,eye-camera.position.y):0
+  }
   function settle(x,z){
-    rig.position.y=route().level(z)+(sit??0)
+    // Not on top of the real height once the user does get up.
+    lift=Math.min(lift,Math.max(0,eye+.1-camera.position.y))
+    rig.position.y=route().level(z)+(sit??lift)
     look()
-    moved({x,z,yaw:facing()})
+    moved(here={x,z,yaw:facing()})
   }
   function spin(angle){
     look()
@@ -165,6 +177,7 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
       // Leave the seat for the free place next to it.
       const [x,z]=route().nearest(...(seated?.out??[head.x,head.z]))
       seated=null
+      stand()
       place(x,z)
     }
     const yaw=facing(),c=Math.cos(yaw),s=Math.sin(yaw),k=pace*time/Math.max(1,Math.hypot(forward,right))
@@ -241,6 +254,7 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
     // Use a part of the picture for the steps below the sharpest.
     const views=frame?.getViewerPose(xr.getReferenceSpace())?.views??[]
     for(const view of views)view.requestViewportScale?.(Math.min(1,steps[pacer.at]/room))
+    xr.setFoveation?.(edges(pacer.at))
   }
   // What the headset really does, on the board and afterwards in the help text.
   function state(){
@@ -266,16 +280,19 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
       session=await env.navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor']})
       // From here on the headset shows its own loading screen until the first picture. So
       // wait for nothing else: a promise that hangs would keep the user there forever.
-      const first=last.fixed?Math.max(level,last.found??0):level
+      const first=last.fixed&&!last.chosen?Math.max(level,last.found??0):level
       pacer=governor(first)
+      if(last.chosen)pacer.choose(first)
       // Three.js starts with the edges of the picture as coarse as they come, and those
-      // flicker with the smallest movement. A little of it stays outside the lenses.
-      xr.setFoveation?.(.33)
+      // flicker with the smallest movement.
+      xr.setFoveation?.(edges(first))
       room=last.fixed?steps[first]:steps[0]
       wide=0
       xr.setFramebufferScaleFactor(room)
-      last={level,fixed:last.fixed,found:last.found}
+      last={level,chosen:last.chosen,fixed:last.fixed,found:last.found}
       await xr.setSession(session)
+      // The user held the button that puts the view straight.
+      xr.getReferenceSpace?.()?.addEventListener?.('reset',()=>{shifted=true})
       const rates=session.supportedFrameRates
       if(rates&&Array.from(rates).includes(72))session.updateTargetFrameRate(72).catch(()=>{/* Keeps its own pace. */})
     }catch(e){
@@ -287,7 +304,7 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
     }finally{button.disabled=false}
   }
   xr.addEventListener('sessionstart',()=>{
-    placed=false
+    placed=shifted=false
     seated=null
     sit=null
     phase='cover'
@@ -337,7 +354,14 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
         else sharpness(frame)
       }
       if(pacer.sure||since>30000)phase='open'
-      if(phase==='open'){pacer.begin();since=0;showHelp()}
+      if(phase==='open'){
+        pacer.begin()
+        since=0
+        // By now the headset knows for certain how high it is.
+        stand()
+        place(here.x,here.z,seated)
+        showHelp()
+      }
     }else{
       const seen=1-since/600
       cover.userData.set(1,Math.max(0,seen))
@@ -356,8 +380,17 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
       look()
       spin(pose.yaw-facing())
       seated=pose.sit?pose:null
+      stand()
       place(pose.x,pose.z,seated)
       sharpness(frame)
+    }else if(shifted){
+      // Stay in the same spot of the garden, and measure the height again.
+      shifted=false
+      const {x,z,yaw}=here
+      look()
+      spin(yaw-facing())
+      stand()
+      place(x,z,seated)
     }else if(phase)prepare(passed,frame)
     if(phase&&phase!=='open'){
       look()
@@ -376,6 +409,12 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
       helped+=time
       if(help&&helped>1.2)help.visible=false
     }
+    const press=hands.some(o=>o.source.gamepad?.buttons[3]?.pressed)
+    if(press&&!upright){
+      if(sit!==null)step(0,0,0)
+      stand(true)
+    }
+    upright=press
     const pressed=hands.some(o=>o.source.gamepad?.buttons[5]?.pressed)
     if(pressed&&!held){
       if(help?.visible)help.visible=false
@@ -385,6 +424,7 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
     const sharper=hands.some(o=>o.source.gamepad?.buttons[4]?.pressed)
     if(sharper&&!pushed){
       level=(pacer.at+1)%steps.length
+      last.chosen=true
       pacer.choose(level)
       sharpness(frame)
       if(!help?.visible)showHelp()
