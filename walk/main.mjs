@@ -15,7 +15,10 @@ import {clothMaps} from './cloth.mjs'
 import {craft} from './craft.mjs'
 import {interior,openHouse,openUpper} from './house.mjs'
 import {skies,conditions} from './conditions.mjs'
-import {fenceDetail} from './fence.mjs'
+import {fenceDetail,weatheredFence} from './fence.mjs'
+import {backing,brickwork} from './brickwork.mjs'
+import {edgePath,layTiles} from './paths.mjs'
+import {meshFence,pipes} from './hardware.mjs'
 import {gardenColors} from './foliage.mjs'
 import {climber,ivy,leafUniforms} from './plants.mjs'
 import {lawn as grass} from './lawn.mjs'
@@ -134,8 +137,15 @@ async function start(){
   tieDown(plan.pergola)
   const foliage={druif:climber(layer,layer.plant('druif'),'druif')}
   const blades=grass(L,plan.shelter),hedge=ivy(root)
-  const lawn=gardenColors(root,[blades.meshes[0].material,...hedge.materials])
-  scene.add(fenceDetail(root,base.FH,maps.Achter[1]))
+  const lawn=gardenColors(root,[blades.meshes[0].material,...hedge.materials],hedge.cold)
+  const boards=weatheredFence(root,textures)
+  backing(root,L)
+  root.add(brickwork(L,textures))
+  layTiles(root)
+  edgePath(root,L)
+  meshFence(root)
+  pipes(root)
+  scene.add(fenceDetail(root,base.FH,maps.Achter[1],boards))
   const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight(0xfffcf6,0xcac1aa,1.52)
   const ray=new T.Vector3()
   const sky=skyDome(lucht,ray)

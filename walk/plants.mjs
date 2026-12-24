@@ -146,7 +146,7 @@ const variant=`#include <uv_vertex>
   #endif`
 
 export function foliage({maps,roughness,name='',calm=1,glow=1,spots=false}){
-  const uniforms={fresh:{value:0},gold:{value:0},amount:{value:1},unfold:{value:new T.Vector3(1,0,1e6)},thick:{value:1}}
+  const uniforms={cold:{value:0},fresh:{value:0},gold:{value:0},amount:{value:1},unfold:{value:new T.Vector3(1,0,1e6)},thick:{value:1}}
   const m=new T.MeshStandardMaterial({side:T.DoubleSide,roughness,...maps})
   m.name=name
   m.defines={...m.defines,...spots&&{SPOTS:''}}
@@ -181,10 +181,20 @@ export function foliage({maps,roughness,name='',calm=1,glow=1,spots=false}){
         worldPosition.xyz+=sunRay*.016;
         #endif
         #include <shadowmap_vertex>`)
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vLeaf;')
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vLeaf;uniform float cold;')
       .replace('#include <map_fragment>',`#include <map_fragment>
         diffuseColor.rgb*=vLeaf.rgb;
         #ifdef SPOTS
+          // Frost turns many leaves bronze to wine red from the edge inwards. The veins stay
+          // pale green.
+          {
+            float chance=fract(vLeaf.g*91.7+vLeaf.r*57.3),vein=smoothstep(.60,.84,sampledDiffuseColor.g);
+            vec2 leafUv=vec2(fract(vMapUv.x*2.),vMapUv.y);
+            float edge=smoothstep(.10,.46,distance(leafUv,vec2(.30,.5))+.10*chance);
+            float bronze=cold*smoothstep(.22,.75,chance)*(.35+.65*edge)*(1.-.75*vein);
+            vec3 red=mix(vec3(.105,.034,.020),vec3(.150,.062,.024),fract(chance*17.));
+            diffuseColor.rgb=mix(diffuseColor.rgb,red*(.55+sampledDiffuseColor.g),bronze);
+          }
           // A yellow leaf keeps some green near the stalk and gets brown spots.
           if(vLeaf.r>vLeaf.g*1.2){
             vec2 at=vec2(fract(vMapUv.x*2.),vMapUv.y);
@@ -586,21 +596,26 @@ function settle(leaves){
     leaf.tone=ivyTone(.55*size+.6*rand()-.1,rand(),.9+.35*rand())
   }
 }
-// Near the house the fence is overgrown, further on you look through it. Extra stems
-// close the gaps in the first bay and thin out after that.
+// Near the house the fence is overgrown up to the top, halfway you look through it and the
+// last bay is fuller again. Extra stems fill it in like that.
 function climbers(curves){
   const rand=random(5),box=new T.Box3(),out=[]
   for(const curve of curves)for(const p of curve.points)box.expandByPoint(p)
   const {min,max}=box,x=(min.x+max.x)/2
-  for(let z=min.z+.05;z<min.z+3.4;z+=.05+.06*rand()){
-    if(rand()<(z-min.z-1.6)/2)continue
-    const top=min.y+(max.y-min.y)*(.62+.36*rand()),points=[]
+  // How full the fence is, from the house to the back.
+  const full=[1,1,1,.96,.88,.76,.64,.66,.84,.92],high=max.y-min.y,deep=max.z-min.z
+  for(let z=min.z+.05;z<max.z-.04;z+=.05+.06*rand()){
+    const at=(z-min.z)/deep*(full.length-1),i=Math.min(full.length-2,Math.floor(at)),there=full[i]+(full[i+1]-full[i])*(at-i)
+    if(rand()>there)continue
+    const top=min.y+high*(.74+.26*rand()**.6),points=[]
     let sway=z
     for(let y=min.y;y<top;y+=.16){
       points.push(new T.Vector3(x+.035*(rand()-.5),y,sway))
       sway+=.09*(rand()-.5)
     }
-    out.push(new T.CatmullRomCurve3(points,false,'centripetal'))
+    const stem=new T.CatmullRomCurve3(points,false,'centripetal')
+    stem.climbs=true
+    out.push(stem)
   }
   return out
 }
@@ -631,9 +646,10 @@ function cover(curves){
   const rand=random(511),leaves=[]
   const out=new T.Vector3(),along=new T.Vector3(),across=new T.Vector3()
   for(const curve of curves){
+    // The old leaves already fill the lower half, so new stems carry theirs higher up.
     const {young}=curve,length=curve.getLength(),n=Math.max(3,Math.round(length/(young?.036:.040)))
     for(let i=1;i<=n;i++){
-      const t=young?i/n:(i-rand()*.6)/n,p=curve.getPointAt(t),side=young?(i%2?1:-1):rand()<.68?1:-1
+      const even=young?i/n:(i-rand()*.6)/n,t=curve.climbs?even**.6:even,p=curve.getPointAt(t),side=young?(i%2?1:-1):rand()<.68?1:-1
       if(young)out.set(.7+.3*rand(),.5+.4*rand(),side*.6).normalize()
       else out.set(side*(.8+.3*rand()),.12+.5*rand(),(rand()-.5)*1.1).normalize()
       // The tip hangs down, turned a little to either side.
@@ -641,7 +657,7 @@ function cover(curves){
       along.addScaledVector(out,-along.dot(out)).normalize()
       across.crossVectors(along,out).normalize()
       // Leaves get smaller and lighter towards the young end of the shoot.
-      const big=rand(),s=young?(.021+.008*big)*(1-.6*t):(.017+.034*big*big)*(1-.35*t),reach=young?.012:.018+.034*rand()
+      const big=rand(),s=young?(.021+.008*big)*(1-.6*t):(.017+.034*big*big)*(curve.climbs?1.08-.25*t:1-.35*t),reach=young?.012:.018+.034*rand()
       p.addScaledVector(out,reach)
       p.y+=young?0:.01
       const age=young?.32*(1-t)+.12*rand():.02+.95*rand()-.4*t*t*rand()
@@ -682,7 +698,7 @@ function petioles(leaves,curves){
 
 export function ivy(root){
   const found=readIvy(root),group=new T.Group()
-  if(!found)return {group,hidden:[],materials:[],near(){}}
+  if(!found)return {group,hidden:[],materials:[],cold:{value:0},near(){}}
   const {leaves,chains,hidden}=found
   const curves=chains.filter(c=>c.length>2).map(c=>new T.CatmullRomCurve3(c,false,'centripetal'))
   settle(leaves)
@@ -693,10 +709,10 @@ export function ivy(root){
   for(const o of hidden)o.visible=false
   const box=new T.Box3()
   for(const {at} of leaves)box.expandByPoint(new T.Vector3(...at))
-  const {m,cast}=foliage({maps:leafMaps(shapes.ivy),roughness:.5,name:'Blad',calm:.6,glow:.45,spots:true})
+  const {m,cast,uniforms}=foliage({maps:leafMaps(shapes.ivy),roughness:.5,name:'Blad',calm:.6,glow:.45,spots:true})
   // Ivy has smooth leaves.
   m.normalScale.set(.35,.35)
-  const stem=new T.MeshStandardMaterial({color:0x8a8350,roughness:.8,side:T.DoubleSide}),parts=[]
+  const stem=new T.MeshStandardMaterial({color:0x92604f,roughness:.8,side:T.DoubleSide}),parts=[]
   // Bays of the fence, so the graphics chip can skip those out of view.
   const bays=4,step=(box.max.z-box.min.z)/bays+1e-6,shape=leafShapes.ivy()
   for(let i=0;i<bays;i++){
@@ -718,13 +734,13 @@ export function ivy(root){
   }
   // Twigs bend from point to point and taper towards the tip.
   const position=[],index=[],colour=[]
-  const bark=new T.Color('#8d7a63'),soft=new T.Color('#7c8a45'),mixed=new T.Color()
+  const bark=new T.Color('#87705a'),soft=new T.Color('#8a5f49'),mixed=new T.Color()
   for(const curve of curves){
     const n=curve.points.length*2,sides=curve.young?3:5
     const frames=curve.computeFrenetFrames(n,false),first=position.length/3
     for(let i=0;i<=n;i++){
       const c=curve.getPointAt(i/n),r=curve.young?.0021*(1-.6*i/n):.0085*(1-.76*i/n)
-      // Old wood is grey brown, the young end is green.
+      // Old wood is grey brown, the young end is reddish.
       mixed.copy(bark).lerp(soft,curve.young?.75+.25*i/n:(i/n)**3*.7)
       for(let k=0;k<sides;k++){
         const a=2*Math.PI*k/sides
@@ -745,7 +761,7 @@ export function ivy(root){
   wood.castShadow=wood.receiveShadow=true
   group.add(wood)
   const eye=new T.Vector3()
-  return {group,hidden,materials:[m],near(x,y,z){
+  return {group,hidden,materials:[m],cold:uniforms.cold,near(x,y,z){
     eye.set(x,y,z)
     for(const {mesh,stalks} of parts){
       const g=mesh.geometry,far=g.boundingSphere.distanceToPoint(eye)
