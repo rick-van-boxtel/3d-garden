@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries,mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import {versioned} from './files.mjs'
 
 // Shapes shared by the furniture of the walk, in metres with Y up.
 export const V=(...xyz)=>new T.Vector3(...xyz)
@@ -333,7 +334,7 @@ export function joined(parts){
 export async function clothMaps(){
   const loader=new T.TextureLoader(),maps={cord:cord()}
   await Promise.all(['weef','weef-tint','boucle','boucle-tint','kops'].map(async name=>{
-    const t=await loader.loadAsync('maps/'+name+'.webp')
+    const t=await loader.loadAsync(versioned('maps/'+name+'.webp'))
     t.wrapS=t.wrapT=T.RepeatWrapping
     t.flipY=false
     t.anisotropy=8

@@ -1,0 +1,18 @@
+{
+  "id": "/wandelen.html",
+  "name": "Tuin 33",
+  "short_name": "Tuin 33",
+  "description": "Loop door huis en tuin en bekijk de plannen per fase, seizoen en tijdstip.",
+  "lang": "nl",
+  "start_url": "wandelen.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#214f3b",
+  "theme_color": "#183c30",
+  "icons": [
+    {"src": "app-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "app-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "app-vol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

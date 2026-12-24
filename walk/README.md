@@ -44,6 +44,16 @@ Open `/wandelen.html` via de webbuild. Je begint in de woonkamer en loopt door d
 - Op de Quest 2 kan de VR-knop verschijnen via HTTPS in een browser met immersive-vr en local-floor. Kies het seizoen, de tijd en de fase vóór het starten. Wijs naar de vloer en druk op de trekker om naar een groene ring te springen. De zijknoppen draaien de camera in stappen van 30°. Houd de veiligheidsgrens ingeschakeld en blijf binnen op een vrije plek staan. Virtuele grenzen beperken alleen de cameraverplaatsing via de bediening.
 - Voor VR vervalt de extra graslaag. De overige geometrie wordt gedeeld met de webversie. Beeldsnelheid en comfort moeten nog op een echte headset worden getest.
 
+## Als app
+
+De wandeling is te installeren op een telefoon: in Chrome via het menu en **Toevoegen aan startscherm**, of met de knop onder het vraagteken als de browser dat aanbiedt. Op een iPhone kan het via **Deel** en **Zet op beginscherm**.
+
+- `build.mjs` geeft elk bestand van de wandeling een adres dat met de inhoud verandert (`?v=`) en zet die lijst in de pagina. **Laad een nieuw bestand daarom via `versioned()` uit `files.mjs`** en voeg het toe aan de lijst onderaan `build.mjs`. Kaarten in `walk/maps` gaan vanzelf mee.
+- `app/sw.js` haalt de pagina altijd eerst van het internet, dus na een nieuwe versie zie je die bij de volgende keer openen. Duurt dat langer dan vier seconden of is er geen internet, dan opent de laatst bewaarde versie. Bestanden die niet zijn veranderd, komen van het toestel.
+- Nadat de tuin in beeld staat, bewaart `files.mjs` alles wat de wandeling nodig heeft (ongeveer 12 MB) en ruimt het oude versies op. Stond de app open op de achtergrond en is er een nieuwe versie, dan verschijnt een knop om te vernieuwen. Was je langer dan een half uur weg, dan vernieuwt de app vanzelf.
+- De Tuinstudio en de studies hebben internet nodig.
+- De pictogrammen in `app/` komen uit `icoon.svg`. Voor `app-vol-512.png` loopt de achtergrond door tot de rand en staat het blad kleiner, omdat Android het zelf uitsnijdt.
+
 ## Samenwerken
 
 - Werk aan de omliggende huizen, hoogtematen, slagschaduw en daglichtdata kan in de eigen branch doorgaan. Deze wandelmodus importeert `neighborhood(base)` uit `neighbors.mjs`, `surroundings(base)` uit `sun-shadows.mjs` en de zonfuncties uit `solar.mjs`. Behoud bij voorkeur de functies `fit(L)`, `look(camera)`, `moveFence(depth)` en de groepen `group`.
