@@ -22,18 +22,3 @@ export function meshFence(root){
   mesh.castShadow=mesh.receiveShadow=true
   root.add(mesh)
 }
-
-// The rainwater pipes are light grey plastic, not the cream of the window frames.
-export function pipes(root){
-  root.traverse(o=>{
-    if(!o.isMesh||!/^Gevel_Kader/.test(o.name))return
-    o.geometry.computeBoundingBox()
-    const {min,max}=o.geometry.boundingBox
-    // The pipes are the only light parts that stand this far out and reach the roof.
-    if(max.z<.09||min.y>.05)return
-    o.material=o.material.clone()
-    o.material.name='Regenpijp'
-    o.material.color.setRGB(.56,.60,.62)
-    o.material.roughness=.42
-  })
-}

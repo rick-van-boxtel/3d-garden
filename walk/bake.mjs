@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {west,east,floor,ceiling,inner,front,kitchenWindow as K} from './house-plan.mjs'
+import {west,east,floor,ceiling,inner,front,kitchenWindow as K,recess} from './house-plan.mjs'
 import {paint} from './loading.mjs'
 import {settled} from './warm.mjs'
 
@@ -451,7 +451,7 @@ export async function bake(renderer,{L,plan,garden,room,casters,outdoor,indoor},
     m0:{value:maps[0].depthTexture}},adding)
   const look=new T.PerspectiveCamera(145,1,.03,14)
   const views=[
-    {n:panePoints,x:[L.glass+.06,L.end-.06],y:[.15,L.doorTop-.09],z:-.125,side:1,pick:[1,0]},
+    {n:panePoints,x:[L.glass+.06,L.end-.06],y:[.15,L.doorTop-.09],z:-.125-recess,side:1,pick:[1,0]},
     {n:streetPoints,x:[K.x1,K.x2],y:[K.low,K.high],z:-front-.12,side:-1,pick:[0,1]}
   ]
   for(const {n,x,y,z,side,pick} of views)for(let i=0;i<n;i++){
@@ -556,7 +556,7 @@ function use(renderer,answer,outside,inside,outdoor,indoor){
 
 const pointsWide=1024,soilSize=[1024,1024],boardsSize=[512,1024]
 // Raise this number when the calculation above changes.
-const method=2
+const method=3
 // One number for all shapes, in tenths of a millimetre.
 function fingerprint(...lists){
   let a=method,b=0x9e3779b9

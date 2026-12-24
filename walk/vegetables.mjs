@@ -2,38 +2,18 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {bed,compost,head,rack,season,styles,vegetablePlot} from '../vegetable-plan.mjs'
+import {drawBins} from './bins.mjs'
 import {V,board,kit,seeded} from './cloth.mjs'
 import {look as leafLook,pictures,planting} from './crops.mjs'
 import {leafMaps} from './leaf-maps.mjs'
 import {loose} from './paving.mjs'
 import {broad,foliage,plainer,repeated} from './plants.mjs'
+import {loft} from './shapes.mjs'
 
 // The vegetable garden in the walk: beds, climbing racks, compost and wheelie bins, and
 // crops that follow the calendar. Sizes come from vegetable-plan.mjs. How the timber is
 // put together is an illustration, not a building plan.
 
-// Rounded boxes and round pots: rings of [height, width, depth, shift to the back].
-function loft(rings,{square=.42,n=40,closed=true}={}){
-  const position=[],index=[],bent=v=>Math.sign(v)*Math.abs(v)**square
-  for(const [y,w,d,dz=0] of rings)for(let i=0;i<n;i++){
-    const a=2*Math.PI*i/n
-    position.push(bent(Math.cos(a))*w/2,y,bent(Math.sin(a))*d/2+dz)
-  }
-  for(let k=0;k<rings.length-1;k++)for(let i=0;i<n;i++){
-    const j=(i+1)%n,p=k*n
-    index.push(p+i,p+n+i,p+j,p+j,p+n+i,p+n+j)
-  }
-  if(closed){
-    const [y,,,dz=0]=rings.at(-1),p=(rings.length-1)*n
-    position.push(0,y,dz)
-    for(let i=0;i<n;i++)index.push(p+i,rings.length*n,p+(i+1)%n)
-  }
-  const g=new T.BufferGeometry().setIndex(index)
-  g.setAttribute('position',new T.Float32BufferAttribute(position,3))
-  g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(position.length/3*2),2))
-  g.computeVertexNormals()
-  return g
-}
 // Uneven ground: a grid whose height comes from `height`, up to its edge.
 function mound(x0,x1,z0,z1,height,step=.04){
   const nx=Math.ceil((x1-x0)/step),nz=Math.ceil((z1-z0)/step),position=[],uv=[],index=[]
@@ -174,19 +154,7 @@ function timberwork(plot,style,bare){
     for(let i=0;i<uv.count;i++)uv.setXY(i,p.getX(i)/.8,p.getZ(i)/.8)
     add('Pad',m)
   }
-  // Wheelie bins with the handle against the fence. From the gate: green, paper, residual.
-  for(const [i,{x,z,width:w,depth:d}] of plot.containers.entries()){
-    const y=.05,body=i?'Bak':'Groenbak',lid=['Groenbak','Blauwbak','Bak'][i],put=g=>g.translate(x,y,z)
-    add(body,put(loft([[.05,.72*w,.66*d,.03],[.052,.76*w,.70*d,.03],[.90,.95*w,.92*d],[.905,w,.97*d],[.955,w,.97*d],[.96,.96*w,.93*d]],{square:.30})))
-    add(lid,put(loft([[.962,w*1.01,d,-.004],[.995,w*1.01,d,-.004],[1.012,w*.97,d*.95,0],[1.035,w*.80,d*.74,0],[1.04,w*.70,d*.64,0]],{square:.30})))
-    // Front recess, hinge bar and wheels.
-    add(body,put(new T.BoxGeometry(w*.34,.035,.03).translate(0,.93,-d*.49)))
-    rod(body,V(x-w*.36,y+.985,z+d*.52),V(x+w*.36,y+.985,z+d*.52),.013,12)
-    for(const s of [-1,1]){
-      rod('Band',V(x+s*w*.33,y+.10,z+d*.34),V(x+s*w*.45,y+.10,z+d*.34),.10,24)
-      rod('Naaf',V(x+s*w*.45,y+.10,z+d*.34),V(x+s*(w*.45+.004),y+.10,z+d*.34),.055,20)
-    }
-  }
+  drawBins({add},plot.containers)
   return finish()
 }
 
@@ -438,7 +406,7 @@ export function vegetables(L,root,textures,cloth,look='stuc-schors',bare=false){
   const materials={Stuc:plain(0xebe5d8,.95,{normalMap:korrel,normalScale:new T.Vector2(.5,-.5)}),Deksteen:plain(0xcfc0a4,.8,{normalMap:korrel,roughnessMap:mat,normalScale:new T.Vector2(.25,-.25)}),Plank0:wood[0],Plank1:wood[1],Plank2:wood[2],Kops:plain(0xcdb79a,.9,{map:cloth.kops}),Schroef:plain(0xaeb2b0,.4,{metalness:.7}),
     Grond:ground([.50,.46,.43]),Vers:ground([.72,.62,.44]),Rijp:ground([.36,.32,.29]),Bamboe:plain(0xb9a064,.6),Draad:plain(0x3c4a3f,.6),
     Groenblad:plain(0x5f7f33,.8,two),Oudblad:plain(0x6d4a28,.95,two),Stro:plain(0xb79d5e,.9,two),Schil:plain(0xa8642c,.7,two),
-    Groenbak:plain(0x234a2c,.55),Bak:plain(0x26292b,.55),Blauwbak:plain(0x1f4d86,.55),Band:plain(0x17191a,.9),Naaf:plain(0x3a3d3f,.6)}
+    Groenbak:plain(0x6a996e,.46,{vertexColors:true}),Bak:plain(0x3a3d42,.42,{vertexColors:true}),Blauwbak:plain(0x2f7bdc,.42,{vertexColors:true}),Band:plain(0x2b2c2f,.75),Naaf:plain(0x111214,.8),Spaak:plain(0x3a3c40,.6),Etiket:plain(0xdedcd4,.6)}
   const ways={},shared={materials,paint:{},
     paths:kind=>ways[kind]??=plain(0xffffff,.95,{...loose(kind),normalScale:new T.Vector2(.9,.9)})}
   const made={},eye=new T.Vector3()
