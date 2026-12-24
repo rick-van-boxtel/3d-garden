@@ -56,7 +56,7 @@ function lists(geometry){
     const flags=level>1?['ErrorAbsolute','Prune']:['ErrorAbsolute']
     if(width){
       const weight=9*error/scale
-      index=Simplifier.simplifyWithAttributes(index,xyz,3,extra,width,Array.from({length:width},(_,k)=>k<3?weight:.4*weight),null,0,error,flags)[0]
+      index=Simplifier.simplifyWithAttributes(index,xyz,3,extra,width,Array.from({length:width},()=>weight),null,0,error,flags)[0]
     }else index=Simplifier.simplify(index,xyz,3,0,error,flags)[0]
     return index
   })
@@ -81,19 +81,26 @@ export function calm(root){
   }
   root.traverse(o=>{
     if(!o.isMesh)return
-    if(/^Gazon_Spriet/.test(o.name)){
-      // Blades catch the light like the lawn below them.
-      const {normal}=o.geometry.attributes
-      for(let i=0;i<normal.count;i++)normal.setXYZ(i,0,1,0)
-      normal.needsUpdate=true
-      o.userData.until=2
-    }
     const soft={Terras_Kit:'#5d6162',Terras_Voeg:'#5b564d'}[o.name]
     if(!soft)return
     o.material=o.material.clone()
     o.material.color.set(soft)
     // The slots of the drain, on a grey strip.
     if(o.name==='Terras_Kit')o.userData.until=2
+  })
+}
+// Pictures for relief take as long as the colours do. In a headset rough surfaces do without
+// their varying gloss, which nobody misses, and leaves show their veins in the colour alone.
+export function frugal(scene){
+  scene.traverse(o=>{
+    for(const m of o.isMesh?[o.material].flat():[]){
+      if(!m.isMeshStandardMaterial)continue
+      if(m.roughness>=.6)m.roughnessMap=null
+      if(m.alphaToCoverage)m.normalMap=null
+      if(m.map)m.map.anisotropy=Math.min(4,m.map.anisotropy)
+      for(const map of [m.normalMap,m.bumpMap])if(map&&map!==m.map)map.anisotropy=1
+      m.needsUpdate=true
+    }
   })
 }
 // The file: the length of a table, the table, and then all lists one after another.

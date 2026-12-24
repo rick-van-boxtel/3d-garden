@@ -11,34 +11,72 @@ export function stick(source){
 
 // How many pixels a picture gets in each direction, compared with what the browser finds
 // enough. The screen of a Quest 2 shows more than that: below 1.4 everything further away
-// looks blurred. The user picks one with A or X.
-export const steps=[1.7,1.4,1.15]
-export const names=['hoog','midden','laag']
-// Measures the speed. Only a picture that really stutters lowers the sharpness by itself,
-// after the first seconds, in which the garden is still being prepared.
+// starts to look blurred. The user picks one with A or X.
+export const steps=[1.7,1.55,1.4,1.27,1.15]
+// Measures the speed and lowers the sharpness when the picture stutters. Behind the loading
+// screen it tries short periods, until one goes well. After that it only acts when it lasts.
 export function governor(start=0){
-  let at=Math.min(steps.length-1,Math.max(0,start)),total=0,count=0,sum=0,rate=0
+  let at=Math.min(steps.length-1,Math.max(0,start)),count=0,sum=0,rate=0,sure=false,trying=true
+  const again=()=>{sum=trying?-300:0;count=0}
+  again()
   return {
+    first:at,
     get at(){return at},
     // Pictures per second, lately.
     get rate(){return rate},
-    choose(value){at=value;total=count=sum=0},
+    // Whether a trial has shown that this sharpness is all right.
+    get sure(){return sure},
+    // A sharpness that is picked by hand gets a new trial.
+    choose(value){at=value;trying=true;again()},
+    // The trial is over.
+    begin(){trying=false;again()},
     // Milliseconds since the last picture. Returns whether the sharpness changed.
     pass(time){
       // The menu of the headset was open.
       if(!(time>0)||time>1000)return false
-      total+=time
       sum+=time
+      if(sum<=0)return false
       count++
-      if(sum<1000*(total>8000?4:1))return false
+      if(sum<(trying?800:2500))return false
       rate=Math.round(1000*count/sum)
-      sum=count=0
-      if(total<8000||rate>=40||at===steps.length-1)return false
+      const last=at===steps.length-1,fine=rate>=(trying?55:45)
+      if(fine||last){sure=true;trying=false}
+      again()
+      if(fine||last)return false
       at++
-      total=0
       return true
     }
   }
+}
+// Darkness around the head with a line of text, that stays in front of the eyes.
+function curtain(document){
+  const canvas=document.createElement('canvas'),c=canvas.getContext('2d')
+  canvas.width=1024;canvas.height=256
+  c.textAlign='center'
+  c.fillStyle='#fff';c.font='600 64px Manrope,sans-serif';c.fillText('Je tuin wordt klaargezet',512,96)
+  c.fillStyle='#cfd8d1';c.font='500 40px Manrope,sans-serif';c.fillText('Dit duurt een paar tellen',512,172)
+  const map=new T.CanvasTexture(canvas),group=new T.Group()
+  map.colorSpace=T.SRGBColorSpace
+  // The garden is drawn behind it all the while, to see how fast that goes.
+  const over={transparent:true,depthTest:false,depthWrite:false,fog:false,toneMapped:false}
+  const part=(shape,material,order)=>{
+    const mesh=new T.Mesh(shape,new T.MeshBasicMaterial({...over,...material}))
+    mesh.renderOrder=order
+    mesh.frustumCulled=false
+    group.add(mesh)
+    return mesh
+  }
+  part(new T.SphereGeometry(.6,16,12),{color:0x18201b,side:T.BackSide},30)
+  part(new T.PlaneGeometry(1,.25),{map},31).position.set(0,.04,-1.5)
+  part(new T.PlaneGeometry(.5,.012),{color:0x47524a},31).position.set(0,-.13,-1.5)
+  const bar=part(new T.PlaneGeometry(.5,.012).translate(.25,0,0),{color:0xa9e39b},32)
+  bar.position.set(-.25,-.13,-1.5)
+  group.userData.set=(share,opacity=1)=>{
+    bar.scale.x=Math.max(.01,share)
+    for(const o of group.children)o.material.opacity=opacity
+    group.visible=opacity>0
+  }
+  return group
 }
 
 function panel(document){
@@ -78,17 +116,17 @@ function panel(document){
 // Only request tracking in response to a gesture. A local-floor space keeps the user's
 // natural eye height. The rig provides virtual steps independent of tracking.
 // `start` gives the pose to begin with, `moved` hears where the head is.
-export async function headset({renderer,scene,rig,camera,route,start,moved,mode,message},env=globalThis){
+export async function headset({renderer,scene,rig,camera,route,start,moved,mode,message,ready=()=>true},env=globalThis){
   const button=env.document.querySelector('#vr')
   if(!env.navigator.xr||!env.isSecureContext)return
   try{if(!await env.navigator.xr.isSessionSupported('immersive-vr'))return}catch{return}
-  const xr=renderer.xr,memory='tuin33.beeld'
+  const xr=renderer.xr,memory='tuin33.scherp'
   let level=0,last={}
   try{last=JSON.parse(env.localStorage?.getItem(memory))??{};level=last.level??0}catch{/* Start without a memory. */}
   xr.enabled=true
   xr.setReferenceSpaceType('local-floor')
   const head=new T.Vector3(),ahead=new T.Vector3(),origin=new T.Vector3(),dir=new T.Vector3()
-  let session,placed=false,sit=null,turned=false,held=false,help=null,helped=0,pacer=governor(level),pushed=false,room=steps[0],wide=0
+  let session,placed=false,sit=null,turned=false,held=false,help=null,helped=0,pacer=governor(level),pushed=false,room=steps[0],wide=0,cover=null,phase='',since=0,culled=[]
   const look=()=>{
     rig.updateMatrixWorld(true)
     head.copy(camera.position)
@@ -154,6 +192,7 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
     controller.addEventListener('connected',e=>{own.source=e.data})
     controller.addEventListener('disconnected',()=>{own.source=null})
     controller.addEventListener('select',()=>{
+      if(phase)return
       aim(own)
       if(!own.goal)return
       if(help)help.visible=false
@@ -161,7 +200,7 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
       if(seated){look();spin(seated.yaw-facing())}
       place(own.goal.x,own.goal.z,seated)
     })
-    controller.addEventListener('squeeze',()=>spin((own.source?.handedness==='left'?1:-1)*turn))
+    controller.addEventListener('squeeze',()=>phase||spin((own.source?.handedness==='left'?1:-1)*turn))
     return own
   })
   // Point at the floor or at a seat.
@@ -207,7 +246,7 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
   function state(){
     const {z=0,w=0}=xr.getCamera?.().cameras?.[0]?.viewport??{}
     wide=Math.max(wide,z)
-    return `Scherpte ${names[pacer.at]} · ${z} × ${w} · ${pacer.rate||'…'} beelden per seconde`
+    return `Scherpte ${steps.length-pacer.at} van ${steps.length} · ${z} × ${w} · ${pacer.rate||'…'} beelden per seconde`
   }
   // Not every browser can use a part of the picture. Then the choice counts from the next
   // start, with a picture of that size.
@@ -227,14 +266,15 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
       session=await env.navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor']})
       // From here on the headset shows its own loading screen until the first picture. So
       // wait for nothing else: a promise that hangs would keep the user there forever.
-      pacer=governor(level)
+      const first=last.fixed?Math.max(level,last.found??0):level
+      pacer=governor(first)
       // Three.js starts with the edges of the picture as coarse as they come, and those
-      // flicker with the smallest movement.
-      xr.setFoveation?.(0)
-      room=last.fixed?steps[level]:steps[0]
+      // flicker with the smallest movement. A little of it stays outside the lenses.
+      xr.setFoveation?.(.33)
+      room=last.fixed?steps[first]:steps[0]
       wide=0
       xr.setFramebufferScaleFactor(room)
-      last={level,fixed:last.fixed}
+      last={level,fixed:last.fixed,found:last.found}
       await xr.setSession(session)
       const rates=session.supportedFrameRates
       if(rates&&Array.from(rates).includes(72))session.updateTargetFrameRate(72).catch(()=>{/* Keeps its own pace. */})
@@ -250,9 +290,16 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
     placed=false
     seated=null
     sit=null
+    phase='cover'
+    since=0
+    if(!cover)camera.add(cover=curtain(env.document))
+    cover.userData.set(0)
     mode(true)
   })
   xr.addEventListener('sessionend',()=>{
+    uncull()
+    cover?.userData.set(0,0)
+    phase=''
     for(const {ring,beam} of controllers)ring.visible=beam.visible=false
     if(help)help.visible=false
     const now=state()
@@ -262,6 +309,43 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
     report()
     mode(false)
   })
+  function uncull(){
+    for(const o of culled)o.frustumCulled=true
+    culled=[]
+  }
+  // The first seconds, behind the curtain. A picture that stutters makes people sick, so
+  // nobody sees the garden before it runs smoothly.
+  function prepare(passed,frame){
+    since+=Math.min(passed,1000)
+    state()
+    if(phase==='cover'){
+      // The curtain is in place. Draw everything around once, also what is behind you, so
+      // there is nothing left to prepare when you turn your head.
+      scene.traverseVisible(o=>{if(o.isMesh&&o.frustumCulled){o.frustumCulled=false;culled.push(o)}})
+      phase='all'
+    }else if(phase==='all'){
+      uncull()
+      phase='copy'
+    }else if(phase==='copy'){
+      if(ready()||since>25000)phase='try'
+    }else if(phase==='try'){
+      const before=pacer.at
+      if(pacer.pass(passed)){
+        // Not every browser can use a part of the picture. Then going on tells nothing, but
+        // the next start can be one step lower.
+        if(before>pacer.first&&stuck()){last.fixed=true;last.found=pacer.first+1;pacer.choose(before);phase='open'}
+        else sharpness(frame)
+      }
+      if(pacer.sure||since>30000)phase='open'
+      if(phase==='open'){pacer.begin();since=0;showHelp()}
+    }else{
+      const seen=1-since/600
+      cover.userData.set(1,Math.max(0,seen))
+      if(seen<=0)phase=''
+      return
+    }
+    cover.userData.set(1-Math.exp(-since/2500))
+  }
   // Call this before every picture in the headset.
   function tick(time,passed,frame){
     // The first picture tells where the head is. Then stand where the walk was.
@@ -273,8 +357,12 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
       spin(pose.yaw-facing())
       seated=pose.sit?pose:null
       place(pose.x,pose.z,seated)
-      showHelp()
       sharpness(frame)
+    }else if(phase)prepare(passed,frame)
+    if(phase&&phase!=='open'){
+      look()
+      settle(head.x,head.z)
+      return
     }
     const hands=controllers.filter(o=>o.source)
     const by=side=>hands.find(o=>o.source.handedness===side)?.source
