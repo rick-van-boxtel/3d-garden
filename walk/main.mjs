@@ -191,7 +191,7 @@ async function start(){
   try{seen=+localStorage.getItem(remembered)||0}catch{/* Start without a memory. */}
   const air=breeze(top,seen),wind=gusts(),query=new URLSearchParams(location.search)
   const windy=query.get('wind')!=='uit'&&!matchMedia('(prefers-reduced-motion:reduce)').matches
-  let spot=path().spots.includes(settings.spot)?settings.spot:'uitzicht',pose=path().pose(spot),refresh,walk=null,height=pose.sit??eye
+  let spot=path().spots.includes(settings.spot)?settings.spot:'uitzicht',seat=null,pose=path().pose(spot),refresh,walk=null,height=pose.sit??eye
   const plan2d=drawPlan($('#map'),L)
   function move(){
     rig.position.set(pose.x,path().level(pose.z),pose.z)
@@ -204,29 +204,32 @@ async function start(){
     if(!$('#places').hidden)plan2d.here(pose)
     redraw()
   }
-  function select(name){
+  // A spot from the list, a seat that was tapped, or neither.
+  function select(name,chosen=null){
     spot=name
+    seat=chosen
     for(const b of document.querySelectorAll('[data-spot]'))b.setAttribute('aria-pressed',String(spot===b.dataset.spot))
     here()
   }
   function here(){
-    $('#where').textContent=(spot&&$(`[data-spot="${spot}"]`)?.textContent)||'Rondlopen'
+    $('#where').textContent=seat?.label||(spot&&$(`[data-spot="${spot}"]`)?.textContent)||'Rondlopen'
   }
   // Leave the seat before taking the first step.
   function rise(){
     if(!pose.sit)return
-    const [x,z]=path().nearest(pose.x,pose.z)
+    const [x,z]=path().nearest(...(pose.out??[pose.x,pose.z]))
     pose={x,z,yaw:pose.yaw,pitch:pose.pitch}
   }
   function arrive(end){
     walk=null
+    marker.visible=false
     pose=end
     height=end.sit??eye
     move()
   }
   function walkTo(x,z,end=null){
     const from=[pose.x,pose.z]
-    const points=path().path(from,[x,z])
+    const points=path().path(pose.out??from,end?.out??[x,z])
     if(!points||matchMedia('(prefers-reduced-motion:reduce)').matches){
       const [u,v]=path().nearest(x,z)
       arrive(end??{x:u,z:v,yaw:pose.yaw,pitch:pose.pitch})
@@ -238,6 +241,24 @@ async function start(){
     marker.position.set(points.at(-1)[0],path().level(points.at(-1)[1])+.012,points.at(-1)[1])
     marker.visible=!end
     redraw()
+  }
+  // Sit down on the chair or cushion that was tapped. A second tap skips the walk.
+  let told=false
+  function sit(chosen){
+    const end={...chosen.pose}
+    if(pose.sit&&Math.hypot(pose.x-end.x,pose.z-end.z)<.2)return
+    const again=walk&&seat===chosen
+    select(null,chosen)
+    if(again)arrive(end)
+    else{
+      walkTo(end.x,end.z,end)
+      if(walk){
+        marker.position.set(end.x,chosen.top+.02,end.z)
+        marker.visible=true
+      }
+    }
+    if(!told)message('Je gaat zitten · Tik op de grond om weer op te staan')
+    told=true
   }
   for(const b of document.querySelectorAll('[data-spot]'))b.onclick=()=>{
     const name=b.dataset.spot,end=path().pose(name)
@@ -509,11 +530,18 @@ async function start(){
     for(const b of document.querySelectorAll('[data-phase]'))b.setAttribute('aria-pressed',String(+b.dataset.phase===value))
     walk=null
     marker.visible=false
+    // Still on the way to the seat.
+    if(seat&&!pose.sit)select(null)
     if(!$('#places').hidden)plan2d.boxes(path().boxes)
     if(['tafel','lounge'].includes(spot)){
       const {yaw,pitch}=pose
       pose={...path().pose(spot),yaw,pitch}
       height=pose.sit??eye
+      move()
+    }else if(seat&&pose.sit&&!path().seats.some(s=>s.label===seat.label)){
+      // The seat is not there in this version of the garden.
+      rise()
+      select(null)
       move()
     }else if(!pose.sit&&!path().free(pose.x,pose.z)){
       const [x,z]=path().nearest(pose.x,pose.z)
@@ -650,7 +678,12 @@ async function start(){
     canvas.setPointerCapture(e.pointerId)
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,far:0,time:e.timeStamp}
   }
+  const aim=e=>{
+    ray2.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
+    return [ray2.ray.origin.toArray(),ray2.ray.direction.toArray()]
+  }
   canvas.onpointermove=e=>{
+    if(!drag&&!immersive&&e.pointerType==='mouse')canvas.classList.toggle('seat',!!path().seat(...aim(e)))
     if(drag?.id!==e.pointerId||immersive)return
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y
     drag.far+=Math.hypot(dx,dy)
@@ -667,8 +700,9 @@ async function start(){
     if(drag?.id!==e.pointerId||immersive||drag.far>=8||e.timeStamp-drag.time>450)return
     // A tap outside an open panel closes it. Dragging keeps it, to look around meanwhile.
     if(document.querySelector('.sheet:not([hidden])')){sheet(null);return}
-    ray2.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
-    const goal=path().target(ray2.ray.origin.toArray(),ray2.ray.direction.toArray())
+    const ray=aim(e),chosen=path().seat(...ray)
+    if(chosen){sit(chosen);return}
+    const goal=path().target(...ray)
     if(!goal)return
     select(null)
     walkTo(...goal)
@@ -717,7 +751,7 @@ async function start(){
       if(done&&Math.abs(turn)>.012&&walk.end)return
     }
     if(!done)return
-    if(walk.end?.sit)pose.sit=walk.end.sit
+    if(walk.end?.sit)Object.assign(pose,{sit:walk.end.sit,out:walk.end.out})
     walk=null
     marker.visible=false
   }
@@ -739,7 +773,7 @@ async function start(){
         const a=pose.yaw,c=Math.cos(a),s=Math.sin(a),k=1.45*time/Math.max(1,Math.hypot(f,r))
         const [x,z]=path().step(pose.x,pose.z,k*(r*c-f*s),-k*(r*s+f*c))
         pose.x=x;pose.z=z
-        if(spot)select(null)
+        if(spot||seat)select(null)
         move()
       }else if(walk){
         follow(time)
@@ -850,12 +884,12 @@ async function start(){
   await settled(renderer.getContext())
   await progress.finish()
   renderer.setAnimationLoop(frame)
-  window.wandeling={freshLight:baked.fresh,get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},renderer,scene,door,cast,drawShade,air,
+  window.wandeling={freshLight:baked.fresh,get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},get seat(){return seat},seats:()=>path().seats,renderer,scene,door,cast,drawShade,air,
     wind(time,strength=1){windUniforms.windTime.value=time;windUniforms.gustB.value.set(0,4,strength,1);closeBy()},
     get vine(){return {species,age,size:grown??reach(age,date,species),share}},
     get light(){return {...settings,date,minutes,share,ray:ray.toArray()}}}
   if(!plan.pergola.valid||!plan.shelter.valid)warning='Een constructie past niet binnen je opgeslagen maten en is verborgen.'
-  message(warning||(matchMedia('(pointer:coarse)').matches?'Sleep om te kijken · Tik op de grond om erheen te lopen':'Sleep om te kijken · Klik op de grond of gebruik WASD om te lopen'))
+  message(warning||(matchMedia('(pointer:coarse)').matches?'Sleep om te kijken · Tik op de grond om te lopen, op een stoel om te zitten':'Sleep om te kijken · Klik op de grond om te lopen, op een stoel om te zitten'))
   canvas.addEventListener('webglcontextlost',failure)
   stayCurrent($('#renew'),typeof DecompressionStream==='function'?['wandelen.bin']:['wandelen.bin.gz'])
 }
