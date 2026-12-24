@@ -1,12 +1,14 @@
 import * as house from './house-plan.mjs'
 import {vegetablePlot} from '../vegetable-plan.mjs'
+import {screenPlan} from '../style-plan.mjs'
 
 // Floor coordinates in metres. Only the virtual camera moves, never the plot.
 export const ground=.05, eye=1.61
 const margin=.21,cell=.12
-// `proposed` holds for everything new, or is given per part: {pergola,shelter,vegetables}.
+// `proposed` holds for everything new, or is given per part: {pergola,shelter,vegetables,screen}.
+// `screen` is a name from style-plan.mjs.
 export function route(L,plan,sets,proposed){
-  const {pergola:front,shelter:corner,vegetables}=typeof proposed==='object'?proposed:{pergola:proposed,shelter:proposed,vegetables:proposed}
+  const {pergola:front,shelter:corner,vegetables,screen='open'}=typeof proposed==='object'?proposed:{pergola:proposed,shelter:proposed,vegetables:proposed}
   const {pergola:p,shelter:s}=plan,{dining:d,lounge:b}=sets
   const boxes=[]
   const box=(x,z,w,l)=>boxes.push([x-w/2,x+w/2,z-l/2,z+l/2])
@@ -26,6 +28,7 @@ export function route(L,plan,sets,proposed){
   }
   const plot=vegetablePlot(L)
   if(vegetables)boxes.push(...plot.boxes)
+  boxes.push(...screenPlan(L,plan,sets,screen).boxes)
   // The garden door opens outwards, with its hinges at `middle`.
   boxes.push([L.middle-.04,L.middle+.02,0,L.middle-L.fixed])
   boxes.push(...house.boxes)
