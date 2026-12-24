@@ -161,6 +161,8 @@ test('Het compacte model geeft hetzelfde model terug, zonder de vervangen verdie
     assert.deepEqual(before.get(a.indices,type),after.get(b.indices,type))
     for(const [key,limit] of [['POSITION',6e-5],['NORMAL',.005],['TEXCOORD_0',1.3e-4]]){
       if(a.attributes[key]===undefined)continue
+      // The walk draws its own ivy and only needs the points of the simple one.
+      if(key==='NORMAL'&&/^Haag_(Blad|Tak)/.test(node.name)){assert.equal(b.attributes[key],undefined);continue}
       const p=before.get(a.attributes[key],Float32Array),q=after.get(b.attributes[key],Float32Array)
       assert.equal(p.length,q.length)
       let most=0

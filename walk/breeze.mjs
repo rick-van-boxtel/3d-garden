@@ -8,7 +8,7 @@ export function breeze(top,level=0){
   const steps=[{sharp:top,shadow:2,pause:30},{sharp:top,shadow:4,pause:30},{sharp:low,shadow:4,pause:30},
     {sharp:low,shadow:0,pause:30},{sharp:low,shadow:0,pause:46},{sharp:low,shadow:0,pause:Infinity}]
   level=Math.max(0,Math.min(steps.length-2,Math.floor(level)||0))
-  let last=0,drawn=0,sum=0,late=0,count=0,fresh=true
+  let last=0,drawn=0,sum=0,late=0,far=0,count=0,fresh=true
   return {
     get level(){return level},
     get sharp(){return steps[level].sharp},
@@ -22,14 +22,17 @@ export function breeze(top,level=0){
       const gap=t-last
       last=t
       // Only pictures in one gust, without walking or playing, tell something.
-      if(!calm||fresh||gap>2500)sum=late=count=0
+      if(!calm||fresh||gap>2500)sum=late=far=count=0
       else{
         sum+=gap
         if(gap>steps[level].pause+15)late++
+        if(gap>steps[level].pause*2+6)far++
         // Judge most pictures instead of the average, one hiccup means nothing.
-        if(++count===20||sum>3000){
+        // When every single one takes twice as long, six are enough to be sure.
+        const hopeless=++count===6&&far===6
+        if(hopeless||count===20||sum>3000){
           if(late>count*.6&&level<steps.length-1)level++
-          sum=late=count=0
+          sum=late=far=count=0
         }
       }
       fresh=!calm

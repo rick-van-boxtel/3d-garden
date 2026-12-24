@@ -32,7 +32,12 @@ export async function upload(renderer,scene,camera,report){
   const meshes=[]
   scene.traverseVisible(o=>{if(o.isMesh)meshes.push(o)})
   const before=meshes.map(o=>[o.layers.mask,o.frustumCulled])
-  const size=o=>o.geometry.attributes.position.count
+  // Blocks of one mesh share their points, see split.mjs.
+  const met=new Set(),sizes=new Map(meshes.map(o=>{
+    const {position}=o.geometry.attributes,known=met.has(position)
+    met.add(position)
+    return [o,known?0:position.count]
+  })),size=o=>sizes.get(o)
   const total=meshes.reduce((n,o)=>n+size(o),0)
   // The loading screen covers the canvas, so a tiny picture will do.
   const ratio=renderer.getPixelRatio()
@@ -44,7 +49,7 @@ export async function upload(renderer,scene,camera,report){
     for(let i=0;i<meshes.length;){
       const portion=[]
       let n=0
-      while(i<meshes.length&&(!portion.length||n+size(meshes[i])<100000&&portion.length<30)){
+      while(i<meshes.length&&(!portion.length||n+size(meshes[i])<150000&&portion.length<90)){
         n+=size(meshes[i])
         portion.push(i++)
       }

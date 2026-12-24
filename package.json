@@ -4,6 +4,7 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "npm run build && python3 -m http.server 3000 --directory dist",
+    "licht": "node build.mjs && node walk/bake-light.mjs && node build.mjs",
     "test": "node --test *.test.mjs"
   },
   "dependencies": {

@@ -38,6 +38,10 @@ import {headset} from './xr.mjs'
 import {unpack} from './pack.mjs'
 import {expected,loading,paint} from './loading.mjs'
 import {compile,settled,upload} from './warm.mjs'
+import {lightStore,unzipped} from './light-store.mjs'
+import {splitAll} from './split.mjs'
+import {drawAhead,shapes as leaves} from './leaf-maps.mjs'
+import {pictures as crops} from './crops.mjs'
 
 const $=selector=>document.querySelector(selector)
 const icons={map:Plan,back:ArrowLeft,spring:Sprout,fall:Leaf,winter:Snowflake,calendar:CalendarDays,pause:Pause,
@@ -73,14 +77,15 @@ async function load(){
     progress.part(size/total)
   }
   await progress.step('model')
-  let file=new Blob(parts)
-  if(new DataView(await file.slice(0,2).arrayBuffer()).getUint16(0)===0x1f8b)
-    file=new Response(file.stream().pipeThrough(new DecompressionStream('gzip')))
-  return unpack(await file.arrayBuffer())
+  const file=new Uint8Array(size)
+  let at=0
+  for(const part of parts){file.set(part,at);at+=part.length}
+  return unpack((await unzipped(file)).buffer)
 }
 
 async function start(){
   soften()
+  const store=lightStore('licht.bin.gz')
   const canvas=$('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(66,1,.04,110)
   const rig=new T.Group()
@@ -101,6 +106,7 @@ async function start(){
     const saved=localStorage.getItem('tuin33.tuinrichting')
     if(saved&&Number.isInteger(+saved)&&+saved>=0&&+saved<360)bearing=+saved
   }catch{warning='Opgeslagen maten onbruikbaar. Je ziet de basismaten.'}
+  drawAhead([leaves.ivy,leaves.grape,...Object.values(crops)]).catch(()=>{/* Drawn when they are needed. */})
   const model=await load()
   const {scene:root}=await new GLTFLoader().parseAsync(fitModel(model,base,L),'')
   await progress.step('house')
@@ -146,6 +152,8 @@ async function start(){
   await progress.step('light')
   room.group.userData.shadowGrid=.02
   const cast=await shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door,hedge.group],layers:[layer.root,temporary.root,plot.group]},progress.pass)
+  // The simple ivy has served its purpose, for the shadows and as an example.
+  for(const o of hedge.hidden)o.removeFromParent()
   // Light from the sky, the windows and the surroundings. See bake.mjs.
   const outdoor=gardenLight(L),relight=bounce(renderer,sun,L,outdoor.uniforms,room.uniforms)
   let baked=false
@@ -258,7 +266,7 @@ async function start(){
     sun.shadow.intensity=(t-b)/(r-l)
   }
   // What depends on the date: leaves, light through the roof and the calendar itself.
-  let light,tomorrow,clock=780,minutes=clock,share=1
+  let ready=false,light,tomorrow,clock=780,minutes=clock,share=1
   // Years since the vine was planted. While the growth plays, grown replaces the date.
   // Links with a young plant (blad=jong) open in the third year.
   let species='druif',age=lastYear,grown=null
@@ -405,7 +413,8 @@ async function start(){
     shade=true
     redraw()
     clearTimeout(refresh)
-    refresh=setTimeout(mirror,320)
+    // While loading, the materials are not ready yet. The mirror is drawn at the end.
+    if(ready)refresh=setTimeout(mirror,320)
   }
   // The reflection in the glass is drawn once, when the light has come to rest.
   function mirror(){
@@ -675,6 +684,7 @@ async function start(){
     walk=null
     marker.visible=false
   }
+  function closeBy(){for(const plant of [blades,hedge,plot,foliage[species]])plant.near(pose.x,height,pose.z)}
   function frame(t){
     const time=Math.min(.05,Math.max(0,(t-prev)/1000)),passed=t-prev
     prev=t
@@ -754,7 +764,7 @@ async function start(){
     if(!dirty&&!immersive&&!(blowing&&air.due(t)))return
     dirty=false
     if(shade){shade=false;drawShade()}
-    if(!immersive){blades.near(pose.x,height,pose.z);hedge.near(pose.x,height,pose.z);plot.near(pose.x,height,pose.z)}
+    if(!immersive)closeBy()
     renderer.render(scene,camera)
     // While a day or year plays, the shadows are drawn for every picture already.
     if(blowing&&!immersive){
@@ -784,15 +794,16 @@ async function start(){
   }
   outdoor.apply(blades.meshes[0].material,true)
   baked=await bake(renderer,{L,plan,garden:inGarden,room:room.group.children,casters:cast.casters(),
-    outdoor:outdoor.uniforms,indoor:room.uniforms},progress.part)
+    outdoor:outdoor.uniforms,indoor:room.uniforms},progress.part,store)
   season()
+  splitAll([root,room.group,layer.root,houses.group])
   await progress.step('colour')
   await compile(renderer,scene,camera,progress.part)
   await progress.step('picture')
   drawShade()
   shade=false
   await upload(renderer,scene,camera,done=>progress.part(done*.85))
-  clearTimeout(refresh)
+  ready=true
   mirror()
   progress.part(.95)
   await paint()
@@ -800,8 +811,8 @@ async function start(){
   await settled(renderer.getContext())
   await progress.finish()
   renderer.setAnimationLoop(frame)
-  window.wandeling={get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},renderer,scene,door,cast,drawShade,air,
-    wind(time,strength=1){windUniforms.windTime.value=time;windUniforms.gustB.value.set(0,4,strength,1);blades.near(pose.x,height,pose.z);hedge.near(pose.x,height,pose.z);plot.near(pose.x,height,pose.z)},
+  window.wandeling={freshLight:baked.fresh,get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},renderer,scene,door,cast,drawShade,air,
+    wind(time,strength=1){windUniforms.windTime.value=time;windUniforms.gustB.value.set(0,4,strength,1);closeBy()},
     get vine(){return {species,age,size:grown??reach(age,date,species),share}},
     get light(){return {...settings,date,minutes,share,ray:ray.toArray()}}}
   if(!plan.pergola.valid||!plan.shelter.valid)warning='Een constructie past niet binnen je opgeslagen maten en is verborgen.'
