@@ -1,6 +1,7 @@
 import * as house from './house-plan.mjs'
 import {vegetablePlot} from '../vegetable-plan.mjs'
 import {olivePlan} from '../style-plan.mjs'
+import {seats} from './seats.mjs'
 
 // Floor coordinates in metres. Only the virtual camera moves, never the plot.
 export const ground=.05, eye=1.61
@@ -50,6 +51,7 @@ export function route(L,plan,sets,proposed){
     throw Error('Geen vrij startpunt bij deze maten.')
   }
   const table=front&&p.valid&&d.fits,couch=corner&&s.valid&&b.fits
+  const places=seats(L,plan,sets,{table,couch,shelter:corner&&s.valid})
   // Position, point to look at, pitch and, when seated, the height of the eyes.
   const spots={
     gazon:[L.gx+.84,L.gz1-1.76,d.x+.55,d.z,-.19],
@@ -70,6 +72,7 @@ export function route(L,plan,sets,proposed){
     const [x,z]=sit?[u,v]:nearest(u,v)
     return {x,z,yaw:Math.atan2(x-tx,z-tz),pitch,...(sit?{sit}:{})}
   }
+  for(const seat of places.list)seat.pose.out=nearest(...seat.out)
   // Height of the floor below the camera. The threshold is a small ramp.
   function level(z){
     return ground+(house.floor-ground)*Math.min(1,Math.max(0,(.12-z)/.30))
@@ -183,5 +186,5 @@ export function route(L,plan,sets,proposed){
     const x=ox+dx*t,z=oz+dz*t
     return nearest(x,z)
   }
-  return {free,nearest,pose,step,path,target,level,boxes,indoors,spots:Object.keys(spots)}
+  return {free,nearest,pose,step,path,target,level,boxes,indoors,spots:Object.keys(spots),seats:places.list,seat:places.pick}
 }

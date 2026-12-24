@@ -24,6 +24,8 @@ export const sofa=[
   ...[1.812,2.497,3.182].map((d,i)=>({x:4.956,d,h:.770,w:.5,l:.676,t:.18,turn:[0,0,-Math.PI/2+lean],
     options:back,lines:[.054,-.054]}))
 ]
+// The four seat cushions, to sit on. See seats.mjs.
+export const places=sofa.filter(p=>p.options===seat)
 // Finish, centre, size and turn.
 export const pillows=[
   ['S:Taupe',5.56,1.497,.772,.50,[1.22,.06,0]],
