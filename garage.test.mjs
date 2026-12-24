@@ -1,0 +1,41 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import base from './layout.json' with {type:'json'}
+import {layout,transforms} from './measurements.mjs'
+import {garageDoor} from './walk/garage.mjs'
+
+// One small triangle per part, at the place of the part in garden.glb.
+function model(){
+  const root=new T.Group(),part=(name,material,...at)=>{
+    const g=new T.BufferGeometry(),p=at.flatMap(([x,y,z])=>[x,y,z,x+.01,y,z,x,y+.01,z])
+    g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+    g.setIndex(p.slice(p.length/3*2).map((_,i)=>i))
+    const m=new T.MeshStandardMaterial()
+    m.name=material
+    const mesh=new T.Mesh(g,m)
+    mesh.name=name
+    root.add(mesh)
+  }
+  part('Gevel_Deur','Deur',[2.2,1,-.03])
+  part('Gevel_Kit.001','Kit',[2.4,.69,.06])
+  // The round stop on the leaf, and the handle of the sliding door.
+  part('Gevel_Metaal.001','Metaal',[2.39,.69,0],[6.66,1.1,0])
+  part('Gevel_Kader','Kader',[5,1,0])
+  return root
+}
+test('De garagedeur vervangt de oude deur met de ronde stop en volgt de maten',()=>{
+  for(const values of [{},{garage:1.2,height:2.3}]){
+    const L=layout(base,values),root=model()
+    garageDoor(root,L,transforms(base,L).Gevel)
+    const names=root.children.map(o=>o.name)
+    assert.ok(!names.includes('Gevel_Deur')&&!names.includes('Gevel_Kit.001'))
+    assert.equal(root.getObjectByName('Gevel_Metaal.001').geometry.index.count,3)
+    const size=name=>new T.Box3().setFromObject(root.getObjectByName(name))
+    const frame=size('Garagedeur_Kozijn'),steel=size('Garagedeur_Beslag')
+    assert.ok(Math.abs(frame.min.x-L.grey)<1e-3&&Math.abs(frame.max.x-L.greyEnd)<1e-3&&Math.abs(frame.max.y-L.doorTop)<.01)
+    // The stop hangs on the wall next to the frame, not on the door.
+    assert.ok(steel.min.x<L.grey-.3&&steel.min.x>0&&steel.max.z<.15)
+    for(const o of root.children)for(const v of o.geometry.attributes.position.array)assert.ok(Number.isFinite(v))
+  }
+})

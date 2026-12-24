@@ -54,7 +54,7 @@ export async function surfaces(root,windows=[]){
     }
     // The joints between the tiles are nearly black.
     if(m.name==='Voeg')m.color.setRGB(.016,.016,.017)
-    if(m.name==='Deur')m.color.setRGB(.118,.140,.137)
+    if(m.name==='Deur')m.color.setRGB(.132,.156,.161)
     if(m.name==='Gras'){
       m.bumpMap=m.map
       m.bumpScale=.009

@@ -17,6 +17,7 @@ import {interior,openHouse,openUpper} from './house.mjs'
 import {skies,conditions} from './conditions.mjs'
 import {fenceDetail,weatheredFence} from './fence.mjs'
 import {backing,brickwork} from './brickwork.mjs'
+import {garageDoor} from './garage.mjs'
 import {edgePath,layTiles} from './paths.mjs'
 import {meshFence,pipes} from './hardware.mjs'
 import {gardenColors} from './foliage.mjs'
@@ -113,6 +114,7 @@ async function start(){
   const model=await load()
   const {scene:root}=await new GLTFLoader().parseAsync(fitModel(model,base,L),'')
   await progress.step('house')
+  garageDoor(root,L,transforms(base,L).Gevel)
   const {door,panes}=openHouse(root,L)
   const [{lucht,reflect,textures},cloth]=await Promise.all([surfaces(root,panes),clothMaps()])
   const room=interior(L,textures,cloth)
