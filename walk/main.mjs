@@ -25,7 +25,6 @@ import {skylight,front} from './house-plan.mjs'
 import {temporaryShade} from './cover.mjs'
 import {vegetables} from './vegetables.mjs'
 import {finishes} from './look.mjs'
-import {stripPlan} from '../style-plan.mjs'
 import {blocked} from '../shade.mjs'
 import study from '../model/light/shade.json'
 import {shadows} from './shadows.mjs'
@@ -136,8 +135,7 @@ async function start(){
   houses.fit(L)
   tieDown(plan.pergola)
   const foliage={druif:climber(layer,layer.plant('druif'),'druif')}
-  const paving=stripPlan(L,plan)
-  const blades=grass(L,plan.shelter,paving),hedge=ivy(root)
+  const blades=grass(L,plan.shelter),hedge=ivy(root)
   const lawn=gardenColors(root,[blades.meshes[0].material,...hedge.materials])
   scene.add(fenceDetail(root,base.FH,maps.Achter[1]))
   const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight(0xfffcf6,0xcac1aa,1.52)
@@ -294,8 +292,6 @@ async function start(){
     zwart:'Zwart gebeitste balken en palen, met latten en wanden van warm hout.'}
   const floorNote={natuursteen:'Onregelmatige platte stenen met brede, lichte voegen, en losse stapstenen in het gras.',
     travertijn:'Lichte travertijn in verschillende maten door elkaar, met stapstenen uit één stuk.'}
-  const stripNote={met:'Een strook van 60 cm achter de goot houdt de stoelen uit het gras.',
-    zonder:'Uitgeschoven stoelen aan de graskant komen tot aan het gras.'}
   const slider=$('#time'),year=$('#year')
   const write=(selector,text)=>{
     const node=$(selector)
@@ -324,11 +320,10 @@ async function start(){
     $('#beds').hidden=!there
     write('#gardenNote',beds[settings.garden])
     missing('#plot',there,phase>1,'Je ziet de moestuin bij Compleet.','De moestuin past niet binnen je opgeslagen maten.')
-    for(const key of ['look','floor','strip'])for(const b of document.querySelectorAll(`[data-${key}]`))b.setAttribute('aria-pressed',String(b.dataset[key]===settings[key]))
+    for(const key of ['look','floor'])for(const b of document.querySelectorAll(`[data-${key}]`))b.setAttribute('aria-pressed',String(b.dataset[key]===settings[key]))
     $('#finish').hidden=!p&&!s
     $('#floors').hidden=!s
-    $('#strips').hidden=!p||!paving.valid
-    write('#styleNote',[looksNote[settings.look],s&&floorNote[settings.floor],p&&stripNote[settings.strip]].filter(Boolean).join(' '))
+    write('#styleNote',[looksNote[settings.look],s&&floorNote[settings.floor]].filter(Boolean).join(' '))
     missing('#style',p||s,phase>0,'Hiervoor heb je de pergola nodig.','Pergola en overkapping passen niet binnen je opgeslagen maten.')
     // Sky light through the glazing, relative to the garden without pergola.
     share=skylight(s?2:p?1:0,size===Infinity?plant:{leaves:layer.cover(),canes:plant.canes&&size>2},species)
@@ -352,7 +347,7 @@ async function start(){
     // Leaves stop most of the light above the table, the rest comes through them. Cloth takes
     // the same part of the sky away, spread evenly over the pergola.
     outdoor.uniforms.through.value=(p?1-.82*layer.cover():1)*(up?1-blocked(plan,settings.shade,settings.position,settings.size):1)
-    blades.display(s,immersive,p&&paving.valid&&settings.strip==='met')
+    blades.display(s,immersive)
     // The slider keeps the same scale all year. A bar below it shows when the sun is up.
     const place=time=>(time-slider.min)/(slider.max-slider.min)
     $('#sunlight').style.cssText=`--from:${place(light.rise)};--to:${place(light.set)}`
@@ -478,7 +473,7 @@ async function start(){
     season()
     shine(playing?.part)
   }
-  for(const key of ['look','floor','strip'])for(const b of document.querySelectorAll(`[data-${key}]`))b.onclick=()=>{
+  for(const key of ['look','floor'])for(const b of document.querySelectorAll(`[data-${key}]`))b.onclick=()=>{
     settings[key]=b.dataset[key]
     season()
     shine(playing?.part)
@@ -664,7 +659,7 @@ async function start(){
     walk=null
     marker.visible=false
     immersive=value
-    blades.display(phase>1&&plan.shelter.valid,value,phase>0&&paving.valid&&settings.strip==='met')
+    blades.display(phase>1&&plan.shelter.valid,value)
     turf(value)
     if(value){
       camera.position.set(0,0,0)

@@ -1,7 +1,7 @@
 import {covers,lastYear} from '../vines.mjs'
 import {covers as shades,sizes,stands} from '../shade.mjs'
 import {styles} from '../vegetable-plan.mjs'
-import {defaults,floors,looks,strips} from '../style-plan.mjs'
+import {defaults,floors,looks} from '../style-plan.mjs'
 import {valid} from './calendar.mjs'
 
 // Art direction for the walk only. Relative sky transmission is computed
@@ -25,7 +25,6 @@ export function conditions(query,initial){
     garden:Object.hasOwn(styles,query.get('moestuin'))?query.get('moestuin'):'stuc-schors',
     look:choice(looks,'stijl',defaults.look),
     floor:choice(floors,'vloer',defaults.floor),
-    strip:choice(strips,'strook',defaults.strip),
     // Only for comparing: the wheelie bins without a screen.
     bare:query.get('scherm')==='kort',
     size:Object.hasOwn(sizes,size)?size:'heel',
