@@ -38,13 +38,17 @@ function tuft(){
 // Share of the tufts that is drawn at a distance. The shader lets the last ones sink away.
 export const kept=distance=>Math.max(.34,Math.min(1,1.22-.13*distance))
 
-export function lawn(L,shelter){
-  const rand=random(275),shape=tuft(),cells=[new Map(),new Map()]
+// `strip` is the paving along the terrace, from style-plan.mjs. Where it lies, the stepping
+// stones have other places.
+export function lawn(L,shelter,strip){
+  const rand=random(275),shape=tuft(),cells=Array.from({length:8},()=>new Map())
   const count=Math.min(24000,Math.round((L.gx1-L.gx)*(L.gz1-L.gz)*perSquare))
   for(let i=0;i<count;i++){
     const x=L.gx+.012+rand()*(L.gx1-L.gx-.024),z=L.gz+.012+rand()*(L.gz1-L.gz-.024)
-    const hidden=shelter.cutouts.some(([a,b,c,d])=>x>a-.03&&x<b+.03&&z>c-.03&&z<d+.03)
-    const key=Math.floor((x-L.gx)/square)+'/'+Math.floor((z-L.gz)/square),cell=cells[+hidden]
+    const under=list=>+list.some(([a,b,c,d])=>x>a-.03&&x<b+.03&&z>c-.03&&z<d+.03)
+    // Which paving hides it: 1 shelter and steps, 2 strip, 4 shelter and steps with a strip.
+    const hidden=under(shelter.cutouts)+(strip?.valid?2*under([strip.area])+4*under([shelter.cutouts[0],...strip.steps]):0)
+    const key=Math.floor((x-L.gx)/square)+'/'+Math.floor((z-L.gz)/square),cell=cells[hidden]
     if(!cell.has(key))cell.set(key,[])
     cell.get(key).push(x,z,rand()*2*Math.PI,.75+.5*rand())
   }
@@ -102,12 +106,15 @@ export function lawn(L,shelter){
       g.boundingSphere.radius+=.1
       const mesh=new T.Mesh(g,m)
       mesh.receiveShadow=true
-      tiles.push({mesh,box,n,hidden:!!hidden})
+      tiles.push({mesh,box,n,hidden})
     }
   })
   const eye=new T.Vector3()
   return {meshes:tiles.map(o=>o.mesh),tiles,
-    display(design,xr){for(const {mesh,hidden} of tiles)mesh.visible=!xr&&!(hidden&&design)},
+    display(design,xr,paved=false){
+      const covered=(paved?2:0)+(design?paved?4:1:0)
+      for(const {mesh,hidden} of tiles)mesh.visible=!xr&&!(hidden&covered)
+    },
     near(x,y,z){
       eye.set(x,y,z)
       for(const {mesh:{geometry:g},box,n} of tiles){

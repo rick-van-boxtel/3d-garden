@@ -26,8 +26,8 @@ test('Beide frames houden de tuindeur en route naar de staptegels vrij bij acht 
       const {dining:d}=placement(L,sketch,pulled)
       assert.ok(d.fits)
       near(d.doorGap,.2)
-      near(d.wallGap,pulled ? .34 : .64)
-      near(d.grassGap,pulled ? .26 : .56)
+      near(d.wallGap,pulled ? .71 : 1.01)
+      near(d.grassGap,pulled ? 0 : .30)
       assert.equal(d.chairs.length,8)
       for(const sign of [-1,1]){
         const row=d.chairs.filter(c=>c.sign===sign)
