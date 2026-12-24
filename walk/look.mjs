@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {floors,looks,olivePlan} from '../style-plan.mjs'
+import {looks,olivePlan,stripPlan} from '../style-plan.mjs'
 import {V,kit,seeded} from './cloth.mjs'
 import {flags,patches} from './paving.mjs'
 
@@ -104,7 +104,7 @@ export function finishes(L,plan,sets,layer,textures,cloth){
   // The heavy timber in the same warm wood as the laths, just a little deeper.
   const warm=wood([.96,.72,.47]),frames=layer.root.children.filter(o=>o.userData.finish==='Frame')
   const black=frames[0]?.material
-  const made={floor:{},path:{},tree:[]}
+  const made={floor:{},path:{},strip:{},tree:[]}
   function put(list,parts,shadow){
     for(const {material,geometry} of parts){
       const mesh=new T.Mesh(geometry,materials[material])
@@ -117,23 +117,30 @@ export function finishes(L,plan,sets,layer,textures,cloth){
     }
     return list
   }
+  const strip=stripPlan(L,plan)
   if(s.valid){
-    const area=[s.x,s.x+s.width,s.z,s.z+s.depth],steps=s.steps.map(t=>t.slice(1,5))
-    made.floor.travertijn=put([],[{material:'travertijn',geometry:slab(area,patches.travertijn)}])
-    // Each stepping stone is one piece, cut from a part of the picture without joints.
-    made.path.travertijn=put([],steps.map(t=>({material:'travertijn',geometry:slab(t,patches.travertijn)})))
-    made.floor.natuursteen=put([],[{material:'natuursteen',geometry:slab(area,patches.natuursteen)}])
-    made.path.natuursteen=put([],steps.map((t,i)=>({material:'stapsteen',geometry:boulder(t,patches.stapsteen,431+i)})))
+    const area=[s.x,s.x+s.width,s.z,s.z+s.depth],long=s.steps.map(t=>t.slice(1,5))
+    for(const kind of ['natuursteen','travertijn']){
+      made.floor[kind]=put([],[{material:kind,geometry:slab(area,patches[kind])}])
+      // Each stepping stone is one piece. For travertine that is a part of the picture
+      // without joints.
+      made.path[kind]=[long,strip.steps].map(steps=>put([],steps.map((t,i)=>kind==='travertijn'?
+        {material:kind,geometry:slab(t,patches[kind])}:{material:'stapsteen',geometry:boulder(t,patches.stapsteen,431+i)})))
+    }
+  }
+  if(strip.valid){
+    const soil=strip.soil.map(([x,z,rx,rz])=>({material:'Onder',geometry:new T.CircleGeometry(1,28).rotateX(-Math.PI/2).scale(rx,1,rz).translate(x,.0512,z)}))
+    for(const kind of ['natuursteen','travertijn'])made.strip[kind]=put([],[{material:kind,geometry:slab(strip.area,patches[kind])},...soil])
   }
   const tree=olivePlan(L,plan,sets)
   if(tree.valid)put(made.tree,pottedOlive(tree),true)
   const stones=layer.root.children.filter(o=>o.userData.design==='shelter'&&o.userData.stone)
-  // Call this after layer.display, which shows the tiles again.
-  function show({look,floor},pergola,shelter){
-    const {timber}=looks[look],{drawn}=floors[floor],visible=new Set(pergola?made.tree:[])
-    if(shelter&&drawn)for(const o of [...made.floor[floor]??[],...made.path[floor]??[]])visible.add(o)
+  // Call this after layer.display, which shows the tiles of the editor.
+  function show({look,floor,strip:edge},pergola,shelter){
+    const {timber}=looks[look],paved=pergola&&strip.valid&&edge==='met'
+    const visible=new Set([...pergola?made.tree:[],...paved?made.strip[floor]:[],...shelter?[...made.floor[floor],...made.path[floor][+paved]]:[]])
     for(const o of group.children)o.visible=visible.has(o)
-    if(drawn)for(const o of stones)o.visible=false
+    for(const o of stones)o.visible=false
     // Large meshes are drawn in blocks, see split.mjs.
     for(const frame of frames)frame.traverse(o=>{if(o.isMesh)o.material=timber==='warm'?warm:black})
   }

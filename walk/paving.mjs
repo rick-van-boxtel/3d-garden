@@ -131,19 +131,20 @@ function stain(c,spots,w,h,x=0,y=0){
     c.fillRect(x,y,w,h)
   }
 }
-// Irregular flat stones of all sizes that fill a square of `size` metres. Circles are
-// packed from large to small, and each stone takes the ground around its own circle.
+// Irregular flat stones of all sizes that fill a square of `size` metres and run on past
+// every edge. Circles are packed from large to small, and each stone takes the ground
+// around its own circle.
 export function flagstones(size,seed,joint=.022){
-  const random=seeded(seed),circles=[]
+  const random=seeded(seed),circles=[],wrap=d=>d-size*Math.round(d/size)
   for(const [r,tries] of [[.27,40],[.22,220],[.17,700],[.125,1500],[.085,900]])for(let i=0;i<tries;i++){
-    const c=[random(-.3,size+.3),random(-.3,size+.3),r*random(.9,1.05)]
-    if(circles.every(([x,y,q])=>Math.hypot(x-c[0],y-c[1])>.8*(q+c[2])))circles.push(c)
+    const c=[random(0,size),random(0,size),r*random(.9,1.05)]
+    if(circles.every(([x,y,q])=>Math.hypot(wrap(x-c[0]),wrap(y-c[1]))>.8*(q+c[2])))circles.push(c)
   }
   const stones=[]
   for(const [x,y,r] of circles){
     let shape=[[x-.6,y-.6],[x+.6,y-.6],[x+.6,y+.6],[x-.6,y+.6]]
     for(const [u,v,q] of circles){
-      const dx=u-x,dy=v-y,d=Math.hypot(dx,dy)
+      const dx=wrap(u-x),dy=wrap(v-y),d=Math.hypot(dx,dy)
       if(!d||d>1.4)continue
       // Keep the side of the line where both circles are equally near, less half a joint.
       const limit=(d*d+r*r-q*q)/(2*d)-joint/2,side=([a,b])=>((a-x)*dx+(b-y)*dy)/d-limit,next=[]
@@ -177,39 +178,44 @@ function limestone(whole){
   const size=whole?patches.stapsteen:patches.natuursteen,n=whole?512:1536,m=n/size
   const [colour,height]=canvases(n),random=seeded(whole?92:91)
   const stones=whole?[[[0,0],[size,0],[size,size],[0,size]]]:flagstones(size,93)
-  const tones=['#d6c4a4','#c9b48f','#dfcfb2','#d1bb98','#c3ac86','#dac5a0','#d3c3a8']
-  colour.fillStyle='#e4d8c1'
+  const tones=['#d5c7ae','#c8b89c','#ddd1bb','#d0c0a5','#c2b194','#d7c8ac','#d2c6b0']
+  colour.fillStyle='#e0d8c9'
   height.fillStyle='#8a8a8a'
   for(const c of [colour,height])c.fillRect(0,0,n,n)
-  stain(colour,blotches(random,n,n,m,30),n,n)
   for(const line of stones){
     const points=line.map(p=>p.map(v=>v*m)),xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
     const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y,level=Math.round(random(166,182))
-    for(const c of [colour,height]){
-      c.save()
-      c.beginPath()
-      for(const p of points)c.lineTo(...p)
-      c.closePath()
-      c.clip()
-    }
-    colour.fillStyle=tones[Math.floor(random(0,tones.length-.001))]
-    colour.fillRect(x,y,w,h)
-    height.fillStyle=`rgb(${level},${level},${level})`
-    height.fillRect(x,y,w,h)
-    stain(colour,blotches(random,w,h,m,220,.14),w,h,x,y)
-    stain(height,blotches(random,w,h,m,160,.09).map(([u,v,r,rgb,a])=>[u,v,r,rgb,a*2.2]),w,h,x,y)
-    if(!whole){
-      // The edge slopes down into the joint.
-      for(const [wide,a] of [[.022,.10],[.010,.18]]){
-        height.lineWidth=wide*m
-        height.strokeStyle=`rgba(90,90,90,${a})`
-        height.stroke()
+    const tone=tones[Math.floor(random(0,tones.length-.001))],spots=blotches(random,w,h,m,220,.14)
+    const bumps=blotches(random,w,h,m,160,.09).map(([u,v,r,rgb,a])=>[u,v,r,rgb,a*2.2])
+    const again=(low,long)=>[0,...low<0?[n]:[],...low+long>n?[-n]:[]]
+    for(const dx of again(x,w))for(const dy of again(y,h)){
+      for(const c of [colour,height]){
+        c.save()
+        c.translate(dx,dy)
+        c.beginPath()
+        for(const p of points)c.lineTo(...p)
+        c.closePath()
+        c.clip()
       }
-      colour.lineWidth=.007*m
-      colour.strokeStyle='rgba(128,102,66,.28)'
-      colour.stroke()
+      colour.fillStyle=tone
+      colour.fillRect(x,y,w,h)
+      height.fillStyle=`rgb(${level},${level},${level})`
+      height.fillRect(x,y,w,h)
+      stain(colour,spots,w,h,x,y)
+      stain(height,bumps,w,h,x,y)
+      if(!whole){
+        // The edge slopes down into the joint.
+        for(const [wide,a] of [[.022,.10],[.010,.18]]){
+          height.lineWidth=wide*m
+          height.strokeStyle=`rgba(90,90,90,${a})`
+          height.stroke()
+        }
+        colour.lineWidth=.007*m
+        colour.strokeStyle='rgba(128,102,66,.28)'
+        colour.stroke()
+      }
+      for(const c of [colour,height])c.restore()
     }
-    for(const c of [colour,height])c.restore()
   }
   // Fine grain over stone and joint.
   for(const [c,much] of [[colour,9],[height,7]]){
