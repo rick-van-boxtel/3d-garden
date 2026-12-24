@@ -3,8 +3,7 @@ import assert from 'node:assert/strict'
 import base from './layout.json' with {type:'json'}
 import {design} from './design.mjs'
 import {placement} from './furniture.mjs'
-import {defaults,floors,looks,olivePlan,stripPlan} from './style-plan.mjs'
-import {lawn} from './walk/lawn.mjs'
+import {defaults,floors,looks,olivePlan} from './style-plan.mjs'
 import {route} from './walk/navigation.mjs'
 import {conditions} from './walk/conditions.mjs'
 import {flagstones} from './walk/paving.mjs'
@@ -42,28 +41,10 @@ test('natuursteen vult de vloer zonder dat stenen elkaar raken',()=>{
   }
   assert.ok(covered/3600>.75&&covered/3600<.95,String(covered/3600))
 })
-test('achter de stoelen aan de graskant ligt 90 cm steen en goot, en het gras wijkt daarvoor',()=>{
-  const s=stripPlan(base,plan),[x,x1,z,z1]=s.area,{dining:d}=sets
-  assert.ok(s.valid&&x<=d.x-d.length/2&&x1>=d.x+d.length/2&&z<=base.gz+1e-9&&z1-d.back>=.9-1e-6)
-  assert.equal(s.steps.length,2)
-  assert.ok(s.steps[0][2]>z1+.2&&s.steps.at(-1)[3]<plan.shelter.z-.2)
-  const grass=lawn(base,plan.shelter,s),under=({mesh},areas)=>{
-    const p=mesh.geometry.attributes.place
-    for(let i=0;i<p.count;i++)if(areas.some(([a,b,c,d])=>p.getX(i)>a&&p.getX(i)<b&&p.getY(i)>c&&p.getY(i)<d))return true
-    return false
-  }
-  const visible=areas=>grass.tiles.some(o=>o.mesh.visible&&under(o,areas))
-  grass.display(true,false,true)
-  assert.ok(!visible([s.area,...s.steps])&&visible([[...s.steps[0].slice(0,2),z1+.03,s.steps[0][2]-.03]]))
-  grass.display(false,false,true)
-  assert.ok(!visible([s.area])&&visible(s.steps))
-  grass.display(true,false,false)
-  assert.ok(visible([s.area])&&!visible(plan.shelter.cutouts))
-})
-test('stijl, vloer en strook uit de link',()=>{
-  const read=q=>conditions(new URLSearchParams(q),'2027-06-21'),pick=({look,floor,strip})=>({look,floor,strip})
+test('stijl en vloer uit de link',()=>{
+  const read=q=>conditions(new URLSearchParams(q),'2027-06-21'),pick=({look,floor})=>({look,floor})
   assert.deepEqual(pick(read('')),defaults)
-  assert.deepEqual(pick(read('stijl=zwart&vloer=travertijn&strook=zonder')),{look:'zwart',floor:'travertijn',strip:'zonder'})
-  assert.deepEqual(pick(read('stijl=constructor&vloer=tegels&strook=x')),defaults)
+  assert.deepEqual(pick(read('stijl=zwart&vloer=travertijn')),{look:'zwart',floor:'travertijn'})
+  assert.deepEqual(pick(read('stijl=constructor&vloer=tegels')),defaults)
   assert.ok(defaults.look in looks&&defaults.floor in floors)
 })
