@@ -7,8 +7,8 @@ import {wires} from './wires.mjs'
 // of everything that stands still for that: surfaces of the same material become one mesh,
 // cut into cells, and each cell has plainer versions for a distance. A version differs
 // from the original by less than a pixel of the headset from where it is used.
-export const levels=[[0,.0008],[3.5,.0025],[9,.006],[20,.015]]
-const cell=4,small=3000
+export const levels=[[0,.0008],[1.8,.0014],[3.5,.0025],[6,.0045],[9,.0065],[14,.010],[22,.016],[35,.025]]
+const cell=4,small=300
 
 // Everything about a material except its colour. That moves to the points of the mesh, but
 // not where the calendar changes it.
@@ -53,10 +53,10 @@ function lists(geometry){
   let index=first
   return levels.map(([,error],level)=>{
     // Loose parts smaller than the error go too, such as a screw at the end of the garden.
-    const flags=level>1?['ErrorAbsolute','Prune']:['ErrorAbsolute']
+    const flags=error>.004?['ErrorAbsolute','Prune']:['ErrorAbsolute']
     if(width){
       const weight=9*error/scale
-      index=Simplifier.simplifyWithAttributes(index,xyz,3,extra,width,Array.from({length:width},()=>weight),null,0,error,flags)[0]
+      index=Simplifier.simplifyWithAttributes(index,xyz,3,extra,width,Array.from({length:width},(_,k)=>k<3?weight:3*weight),null,0,error,flags)[0]
     }else index=Simplifier.simplify(index,xyz,3,0,error,flags)[0]
     return index
   })
@@ -86,7 +86,7 @@ export function calm(root){
     o.material=o.material.clone()
     o.material.color.set(soft)
     // The slots of the drain, on a grey strip.
-    if(o.name==='Terras_Kit')o.userData.until=2
+    if(o.name==='Terras_Kit')o.userData.until=levels.findIndex(([far])=>far>=9)
   })
 }
 // Pictures for relief take as long as the colours do. In a headset rough surfaces do without
@@ -95,7 +95,11 @@ export function frugal(scene){
   scene.traverse(o=>{
     for(const m of o.isMesh?[o.material].flat():[]){
       if(!m.isMeshStandardMaterial)continue
-      if(m.roughness>=.6)m.roughnessMap=null
+      if(m.roughness>=.6){
+        m.roughnessMap=null
+        // See soften() in softness.mjs.
+        m.defines={...m.defines,MAT:''}
+      }
       if(m.alphaToCoverage)m.normalMap=null
       if(m.map)m.map.anisotropy=Math.min(4,m.map.anisotropy)
       for(const map of [m.normalMap,m.bumpMap])if(map&&map!==m.map)map.anisotropy=1

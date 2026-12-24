@@ -120,7 +120,7 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
   const button=env.document.querySelector('#vr')
   if(!env.navigator.xr||!env.isSecureContext)return
   try{if(!await env.navigator.xr.isSessionSupported('immersive-vr'))return}catch{return}
-  const xr=renderer.xr,memory='tuin33.scherp'
+  const xr=renderer.xr,memory='tuin33.scherp.2'
   let level=0,last={}
   try{last=JSON.parse(env.localStorage?.getItem(memory))??{};level=last.level??0}catch{/* Start without a memory. */}
   xr.enabled=true

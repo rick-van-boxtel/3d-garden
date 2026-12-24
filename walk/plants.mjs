@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {MeshoptSimplifier as Simplifier} from 'meshoptimizer/simplifier'
 import {directions} from './bake.mjs'
 import {seasonalTint} from './foliage.mjs'
 import {leafMaps,place,shapes} from './leaf-maps.mjs'
@@ -375,10 +376,16 @@ export function climber(layer,mesh,species){
     const near=headset?1.8:3
     eye.set(x,y,z)
     for(const {g} of bays)g.setIndex(shape.userData.far&&g.boundingSphere.distanceToPoint(eye)>near?shape.userData.far:shape.index)
-    if(headset)large??=canes.flatMap(o=>pieced(o,2.5))
+    if(headset&&!large){
+      large=canes.flatMap(o=>pieced(o,2.5))
+      Simplifier.ready.then(()=>{for(const o of large)o.plainer=[[5,slim(o,.004)],[2,slim(o,.0018)]]})
+    }
     for(const o of pieces)o.part.visible=!headset
     for(const o of large??[])o.part.visible=!!headset
-    for(const {geometry:g,close,far} of headset?large:pieces)g.setIndex(headset||g.boundingSphere.distanceToPoint(eye)>near?far:close)
+    for(const {geometry:g,close,far,plainer} of headset?large:pieces){
+      const distance=g.boundingSphere.distanceToPoint(eye)
+      g.setIndex(plainer?.find(([from])=>distance>from)?.[1]??(headset||distance>near?far:close))
+    }
   }
   return show
 }
@@ -410,6 +417,21 @@ function bayed(mesh,items){
     mesh.add(part)
     return {g,list}
   })
+}
+// Canes from some steps away, `error` metres off at most. The bark is what counts, and that
+// is the heart in `position` plus the way outwards in `ring`.
+export function slim({geometry:g,far},error){
+  const {position,ring}=g.attributes,to=new Map(),from=[],bark=[]
+  const index=Uint32Array.from(far.array,i=>{
+    if(!to.has(i)){
+      to.set(i,from.length)
+      from.push(i)
+      bark.push(position.getX(i)+ring.getX(i),position.getY(i)+ring.getY(i),position.getZ(i)+ring.getZ(i))
+    }
+    return to.get(i)
+  })
+  const [short]=Simplifier.simplify(index,new Float32Array(bark),3,0,error,['ErrorAbsolute'])
+  return new T.BufferAttribute(short.map(i=>from[i]),1)
 }
 // The same for the canes. Every block has all rings of `bent` and only the main ones.
 function pieced(o,cell=1){

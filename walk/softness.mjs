@@ -96,10 +96,16 @@ export function hardware(sun){
 // `light` is for a headset, which needs its time for more pixels: rough surfaces do without
 // their faint highlight, that also flickers on small shapes.
 export function soften(light=false){
+  // Nothing here has an environment to mirror, so the reflection of it is always zero.
+  const mirror='#define RE_IndirectSpecular\t\tRE_IndirectSpecular_Physical',{lights_physical_pars_fragment:all}=ShaderChunk
+  if(!all.includes(mirror))throw Error('Weerkaatsing ontbreekt in three.js')
+  ShaderChunk.lights_physical_pars_fragment=all.replace(mirror,'#ifdef USE_ENVMAP\n'+mirror+'\n#endif')
   if(light){
     const from=ShaderChunk.lights_physical_pars_fragment,shine='reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );'
     if(!from.includes(shine))throw Error('Glans ontbreekt in three.js')
-    ShaderChunk.lights_physical_pars_fragment=from.replace(shine,'if(material.roughness<.6)'+shine)
+    ShaderChunk.lights_physical_pars_fragment=from.replace(shine,`#ifndef MAT
+      if(material.roughness<.6)${shine}
+    #endif`)
   }
   let chunk=ShaderChunk.shadowmap_pars_fragment
   if(light){
