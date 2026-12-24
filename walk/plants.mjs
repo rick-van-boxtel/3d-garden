@@ -326,7 +326,9 @@ export function climber(layer,mesh,species){
   for(const o of woods)o.userData.shadowMaterial=hanging
   // In view, the leaves and the wood are drawn in bays, so those behind you cost nothing.
   // The shadow uses the whole plant.
-  const bays=bayed(mesh,items),pieces=woods.flatMap(o=>o.geometry.userData.far?pieced(o):[])
+  const bays=bayed(mesh,items),canes=woods.filter(o=>o.geometry.userData.far),pieces=canes.flatMap(o=>pieced(o))
+  // A headset draws every piece twice, so it gets a few large ones.
+  let large
   const sets=[{g,list:items.map((_,i)=>i)},...bays].map(({g,list})=>{
     const attributes=Object.keys(sizes).map(name=>g.attributes[name])
     return {g,list,attributes,full:attributes.map(a=>a.array.slice())}
@@ -363,10 +365,14 @@ export function climber(layer,mesh,species){
   }
   const eye=new T.Vector3()
   // From a distance a leaf needs no relief and a cane fewer rings.
-  show.near=(x,y,z)=>{
+  show.near=(x,y,z,headset)=>{
+    const near=headset?.9:3
     eye.set(x,y,z)
-    for(const {g} of bays)g.setIndex(shape.userData.far&&g.boundingSphere.distanceToPoint(eye)>3?shape.userData.far:shape.index)
-    for(const {geometry:g,close,far} of pieces)g.setIndex(g.boundingSphere.distanceToPoint(eye)>3?far:close)
+    for(const {g} of bays)g.setIndex(shape.userData.far&&g.boundingSphere.distanceToPoint(eye)>near?shape.userData.far:shape.index)
+    if(headset)large??=canes.flatMap(o=>pieced(o,2.5))
+    for(const o of pieces)o.part.visible=!headset
+    for(const o of large??[])o.part.visible=!!headset
+    for(const {geometry:g,close,far} of headset?large:pieces)g.setIndex(headset||g.boundingSphere.distanceToPoint(eye)>near?far:close)
   }
   return show
 }
@@ -400,10 +406,10 @@ function bayed(mesh,items){
   })
 }
 // The same for the canes. Every block has all rings of `bent` and only the main ones.
-function pieced(o){
+function pieced(o,cell=1){
   const {geometry:g}=o,{position}=g.attributes,close=g.index.array,{far,own:[n,m]}=g.userData,cells=new Map()
   for(let i=0;i*n<close.length;i++){
-    const p=close[i*n],key=[position.getX(p),position.getY(p),position.getZ(p)].map(Math.floor).join()
+    const p=close[i*n],key=[position.getX(p),position.getY(p),position.getZ(p)].map(v=>Math.floor(v/cell)).join()
     if(!cells.has(key))cells.set(key,[])
     cells.get(key).push(i)
   }
@@ -422,7 +428,7 @@ function pieced(o){
     part.userData.vine=true
     part.receiveShadow=o.receiveShadow
     o.add(part)
-    return {geometry,close:near,far:take(far,m)}
+    return {part,geometry,close:near,far:take(far,m)}
   })
 }
 
@@ -761,12 +767,18 @@ export function ivy(root){
   wood.castShadow=wood.receiveShadow=true
   group.add(wood)
   const eye=new T.Vector3()
-  return {group,hidden,materials:[m],cold:uniforms.cold,near(x,y,z){
+  // A headset draws everything twice. There the picture on two triangles takes over sooner.
+  for(const o of parts){
+    o.shape=o.mesh.geometry
+    o.flat=sheet(o.shape,shapes.ivy)
+  }
+  return {group,hidden,materials:[m],cold:uniforms.cold,near(x,y,z,headset){
     eye.set(x,y,z)
-    for(const {mesh,stalks} of parts){
-      const g=mesh.geometry,far=g.boundingSphere.distanceToPoint(eye)
-      g.setIndex(far>2.6?shape.userData.far:shape.index)
-      stalks.visible=far<3.5
+    for(const {mesh,stalks,shape:g,flat} of parts){
+      const far=g.boundingSphere.distanceToPoint(eye)
+      mesh.geometry=headset&&far>.8?flat:g
+      g.setIndex(far>(headset?0:2.6)?shape.userData.far:shape.index)
+      stalks.visible=far<(headset?.3:3.5)
     }
   }}
 }

@@ -43,6 +43,7 @@ import {drawPlan} from './plan.mjs'
 import {joystick} from './joystick.mjs'
 import {surfaces,skyDome} from './materials.mjs'
 import {headset} from './xr.mjs'
+import {lighter} from './lighter.mjs'
 import {unpack} from './pack.mjs'
 import {expected,loading,paint} from './loading.mjs'
 import {compile,settled,upload} from './warm.mjs'
@@ -208,12 +209,12 @@ async function start(){
     rig.rotation.y=pose.yaw
     camera.position.set(0,height,0)
     camera.rotation.set(pose.pitch,0,0)
-    // The eyes adapt: from the garden the room looks dark, once inside it does not.
-    const inside=T.MathUtils.smoothstep(-pose.z,-1,1.1)
-    room.uniforms.adapt.value=.36+.94*inside
+    adapt()
     if(!$('#places').hidden)plan2d.here(pose)
     redraw()
   }
+  // The eyes adapt: from the garden the room looks dark, once inside it does not.
+  function adapt(){room.uniforms.adapt.value=.36+.94*T.MathUtils.smoothstep(-pose.z,-1,1.1)}
   // A spot from the list, a seat that was tapped, or neither.
   function select(name,chosen=null){
     spot=name
@@ -316,6 +317,8 @@ async function start(){
     const disc=sunRadius*(settings.weather==='sluier'?5:1)
     sun.shadow.radius=(camera.far-camera.near)*disc/(r-l)*sun.shadow.mapSize.x
     sun.shadow.intensity=(t-b)/(r-l)
+    // Zero asks for the short, even blur of softness.mjs.
+    if(immersive)sun.shadow.radius=0
   }
   // What depends on the date: leaves, light through the roof and the calendar itself.
   let ready=false,light,tomorrow,clock=780,minutes=clock,share=1
@@ -725,10 +728,22 @@ async function start(){
     immersive=value
     blades.display(phase>1&&plan.shelter.valid,value)
     turf(value)
+    twin.show(value)
+    // Every surface hides what is behind it, so draw the nearest first.
+    renderer.setOpaqueSort(value?(a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||a.z-b.z||a.id-b.id:null)
+    frameShadow()
+    seenFrom.set(Infinity,0,0)
     if(value){
+      door.rotation.y=1.62
+      shade=true
       camera.position.set(0,0,0)
       camera.rotation.set(0,0,0)
     }else{
+      const {x,z,yaw}=pose
+      const [u,v]=path().nearest(x,z)
+      select(null)
+      pose={x:u,z:v,yaw,pitch:0}
+      height=eye
       move()
       resize()
     }
@@ -739,7 +754,28 @@ async function start(){
   function turf(value){for(const o of simple)o.visible=value}
   turf(false)
   let xrTick,prev=0,stirred=false
-  headset({renderer,scene,rig,camera,route:path,mode,message}).then(tick=>xrTick=tick)
+  const twin=lighter(scene,{moving:[door]}),seenFrom=new T.Vector3()
+  // Build the copy for the headset with the lawn as it looks there. Once in advance, and
+  // again on the way in if something else is visible by then.
+  let copying=Promise.resolve()
+  function prepare(pause){
+    return copying=copying.catch(()=>{}).then(()=>{
+      turf(true)
+      const job=twin.build(pause)
+      turf(false)
+      if(pause)job.then(()=>immersive||renderer.compileAsync(twin.group,camera,scene)).catch(()=>{/* Compiled on the way in. */})
+      return job
+    })
+  }
+  headset({renderer,scene,rig,camera,route:path,start:()=>pose,mode,prepare,message,moved({x,z,yaw}){
+    pose={x,z,yaw,pitch:0}
+    adapt()
+    camera.getWorldPosition(corner)
+    if(corner.distanceTo(seenFrom)<.12)return
+    seenFrom.copy(corner)
+    closeBy(corner.y)
+    twin.near(corner.x,corner.y,corner.z)
+  }}).then(tick=>xrTick=tick)
   // Follow the planned walk. The view turns along until you look around yourself.
   function follow(time){
     let left=walk.speed*time
@@ -765,13 +801,12 @@ async function start(){
     walk=null
     marker.visible=false
   }
-  function closeBy(){for(const plant of [blades,hedge,plot,foliage[species]])plant.near(pose.x,height,pose.z)}
-  function frame(t){
+  function closeBy(y=height){for(const plant of [blades,hedge,plot,foliage[species]])plant.near(pose.x,y,pose.z,immersive)}
+  function frame(t,view){
     const time=Math.min(.05,Math.max(0,(t-prev)/1000)),passed=t-prev
     prev=t
     if(immersive){
-      xrTick?.()
-      rig.getWorldPosition(corner)
+      xrTick?.(time,passed,view)
     }else{
       const [sx,sy]=stick()
       const f=Number(keys.has('ArrowUp')||keys.has('KeyW'))-Number(keys.has('ArrowDown')||keys.has('KeyS'))-sy
@@ -894,7 +929,9 @@ async function start(){
   await settled(renderer.getContext())
   await progress.finish()
   renderer.setAnimationLoop(frame)
-  window.wandeling={freshLight:baked.fresh,get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},get seat(){return seat},seats:()=>path().seats,renderer,scene,door,cast,drawShade,air,
+  window.wandeling={freshLight:baked.fresh,
+    // The picture for the headset on a normal screen, to compare and to count triangles.
+    async headset(on){if(on)await prepare();mode(on);if(on){camera.position.y=height;camera.rotation.x=pose.pitch;camera.getWorldPosition(corner);adapt();closeBy();twin.near(...corner.toArray())}},get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},get seat(){return seat},seats:()=>path().seats,renderer,scene,door,cast,drawShade,air,
     wind(time,strength=1){windUniforms.windTime.value=time;windUniforms.gustB.value.set(0,4,strength,1);closeBy()},
     get vine(){return {species,age,size:grown??reach(age,date,species),share}},
     get light(){return {...settings,date,minutes,share,ray:ray.toArray()}}}
