@@ -368,10 +368,10 @@ function build(L,look,bare,{materials,paths,paint},put){
       for(const o of own)o.visible=on
       distance=[]
     },
-    near(eye){
+    near(eye,headset){
       if(!visible)return
       parts.forEach(({g,form,lines,hung,sphere},i)=>{
-        const far=sphere.distanceToPoint(eye),level=far>2.4?2:far>1.1?1:0
+        const far=sphere.distanceToPoint(eye),level=far>(headset?1.2:2.4)?2:far>(headset?.4:1.1)?1:0
         if(distance[i]===level)return
         distance[i]=level
         g.setIndex(level>1?form.userData.far:form.index)
@@ -419,5 +419,5 @@ export function vegetables(L,root,textures,cloth,look='stuc-schors',bare=false){
   use(look)
   return {plot,group,use,
     show(date,visible){current.show(date,visible)},
-    near(x,y,z){current.near(eye.set(x,y,z))}}
+    near(x,y,z,headset){current.near(eye.set(x,y,z),headset)}}
 }

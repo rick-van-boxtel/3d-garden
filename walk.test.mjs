@@ -243,18 +243,18 @@ test('De extra graslaag wijkt voor tegels en is uitgeschakeld in VR',()=>{
   assert.ok(count()<all*.4)
 })
 
-test('WebXR start na een klik en verplaatst alleen naar vrije vloer',async()=>{
+test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{
   const {headset}=await import('./walk/xr.mjs')
   const {Group,EventDispatcher,PerspectiveCamera}=await import('three')
   const scene=new Group(),rig=new Group(),camera=new PerspectiveCamera()
   const controller=[new Group(),new Group()],xr=new EventDispatcher()
   scene.add(rig)
   rig.add(camera)
-  rig.position.set(4,.05,6)
-  camera.position.set(0,1.61,0)
-  const button={hidden:true},support={}
-  let requests=0,mode=false
-  const env={document:{querySelector:s=>s==='#vr'?button:support},isSecureContext:true,
+  const button={hidden:true},support={},store={}
+  const pen=new Proxy({},{get:(_,k)=>k==='fillStyle'||k==='font'?'':()=>{},set:()=>true})
+  let requests=0,mode=false,pose
+  const env={document:{querySelector:s=>s==='#vr'?button:support,createElement:()=>({getContext:()=>pen})},isSecureContext:true,
+    localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=v},
     navigator:{xr:{isSessionSupported:async type=>type==='immersive-vr',requestSession:async(type,options)=>{
       requests++
       assert.equal(type,'immersive-vr')
@@ -262,28 +262,115 @@ test('WebXR start na een klik en verplaatst alleen naar vrije vloer',async()=>{
       return {}
     }}}}
   Object.assign(xr,{setReferenceSpaceType:type=>assert.equal(type,'local-floor'),
-    setFramebufferScaleFactor:()=>{},getController:i=>controller[i],getCamera:()=>camera,
+    setFramebufferScaleFactor:()=>{},getController:i=>controller[i],
     setSession:async()=>xr.dispatchEvent({type:'sessionstart'})})
-  const tick=await headset({renderer:{xr},scene,rig,camera,route:()=>proposed,mode:v=>mode=v,message:assert.fail},env)
+  const start={x:4,z:6,yaw:0}
+  const tick=await headset({renderer:{xr},scene,rig,camera,route:()=>proposed,start:()=>start,moved:p=>pose=p,mode:v=>mode=v,message:assert.fail},env)
   assert.equal(button.hidden,false)
   assert.equal(requests,0)
   await button.onclick()
   assert.equal(requests,1)
   assert.ok(mode)
-  const hand=controller[0]
-  hand.position.set(0,1,0)
-  hand.rotation.x=-Math.PI/4
-  tick()
-  hand.dispatchEvent({type:'select'})
-  assert.ok(Math.abs(rig.position.z-5)<1e-6)
-  hand.rotation.x=-.11
-  hand.dispatchEvent({type:'select'})
-  assert.ok(Math.abs(rig.position.z-5)<1e-6)
-  hand.dispatchEvent({type:'squeeze'})
-  assert.ok(Math.abs(rig.rotation.y+Math.PI/6)<1e-6)
+  // Wherever the user stands in the real room, the walk starts at the chosen place.
+  camera.position.set(.4,1.61,-.3)
+  camera.rotation.y=.8
+  tick(.02)
+  const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' '+b)
+  close(pose.x,4);close(pose.z,6);close(pose.yaw,0);close(rig.position.y,.05)
+  const source=[{handedness:'left',gamepad:{axes:[0,0,0,0],buttons:[]}},{handedness:'right',gamepad:{axes:[0,0,0,0],buttons:[]}}]
+  controller.forEach((c,i)=>c.dispatchEvent({type:'connected',data:source[i]}))
+  // Forward follows the eyes.
+  source[0].gamepad.axes[3]=-1
+  for(let i=0;i<10;i++)tick(.02)
+  close(pose.x,4);close(pose.z,5.7)
+  source[0].gamepad.axes[3]=0
+  // A stick held aside turns once and keeps the head in place.
+  source[1].gamepad.axes[2]=1
+  for(let i=0;i<5;i++)tick(.02)
+  close(pose.yaw,-Math.PI/6);close(pose.x,4);close(pose.z,5.7)
+  source[1].gamepad.axes[2]=0
+  tick(.02)
+  // Walk on for a long time: the fence stops you.
+  source[0].gamepad.axes[3]=1
+  for(let i=0;i<800;i++)tick(.05)
+  assert.ok(proposed.free(...proposed.nearest(pose.x,pose.z))&&pose.z<base.D&&pose.x>base.left)
+  source[0].gamepad.axes[3]=0
+  // Through the ring to the living room, whose floor is higher than the terrace. The ring
+  // used to lie below it.
+  const rings=scene.children.filter(o=>o.isMesh&&o.geometry.type==='RingGeometry')
+  Object.assign(start,{x:7.35,z:-4.75,yaw:Math.PI})
   xr.dispatchEvent({type:'sessionend'})
   assert.equal(mode,false)
-  assert.ok(scene.children.filter(o=>o.isMesh).every(o=>!o.visible))
+  assert.ok(rings.every(o=>!o.visible))
+  assert.ok('tuin33.vr' in store)
+  await button.onclick()
+  tick(.02)
+  close(pose.x,7.35);close(rig.position.y,.10)
+  const hand=controller[0]
+  hand.position.set(.4,1.2,-.3)
+  hand.rotation.set(-Math.PI/4,.8,0,'YXZ')
+  tick(.02)
+  assert.ok(rings[0].visible&&rings[0].position.y>.10)
+  hand.dispatchEvent({type:'select'})
+  close(pose.x,rings[0].position.x);close(pose.z,rings[0].position.z)
+})
+test('De bril kiest zelf een resolutie die vloeiend blijft',async()=>{
+  const {governor,steps,stick}=await import('./walk/xr.mjs')
+  const run=(g,time,n)=>{for(let i=0;i<n;i++)g.pass(time,1000/72)}
+  const slow=governor(1)
+  run(slow,28,2000)
+  assert.equal(slow.at,steps.length-1)
+  const quick=governor(1)
+  run(quick,13.9,3000)
+  assert.equal(quick.at,0)
+  const pause=governor(1)
+  run(pause,900,2000)
+  assert.equal(pause.at,1)
+  assert.deepEqual(stick({gamepad:{axes:[0,0,.05,-.1]}}),[0,0])
+  assert.deepEqual(stick({gamepad:{axes:[0,0,0,-1]}}),[0,-1])
+  assert.deepEqual(stick(undefined),[0,0])
+})
+test('De kopie voor de bril houdt vorm, kleur en licht en laat bewegende delen met rust',async()=>{
+  const {lighter,levels}=await import('./walk/lighter.mjs')
+  const {Group,Mesh,Scene,MeshStandardMaterial,TorusGeometry,Box3}=await import('three')
+  const scene=new Scene(),door=new Group(),red=new MeshStandardMaterial({color:0xff0000}),blue=new MeshStandardMaterial({color:0x0000ff})
+  const ring=new Mesh(new TorusGeometry(1,.3,60,120),red),box=new Mesh(new BoxGeometry(1,1,1),blue)
+  // Both within one cell.
+  ring.position.set(2,0,2)
+  box.position.set(3,0,2)
+  box.scale.x=-1
+  ring.receiveShadow=box.receiveShadow=true
+  door.add(new Mesh(new BoxGeometry(1,2,.1),red))
+  const vine=new Mesh(new BoxGeometry(1,1,1),blue)
+  vine.userData.vine=true
+  scene.add(ring,box,door,vine)
+  const twin=lighter(scene,{moving:[door]})
+  await twin.build()
+  twin.show(true)
+  assert.deepEqual([ring,box,door.children[0],vine].map(o=>!!o.layers.mask),[false,false,true,true])
+  assert.equal(twin.group.children.length,1)
+  const [mesh]=twin.group.children,size=mesh.geometry.boundingSphere.radius
+  assert.ok(mesh.material.vertexColors&&size>1.3&&size<2.5)
+  twin.near(2,0,2)
+  const all=mesh.geometry.index.count
+  assert.ok(all<ring.geometry.index.count+36)
+  twin.near(0,0,60)
+  assert.ok(mesh.geometry.index.count<all/2)
+  // Plainer, but still in place: every point it uses lies on the ring or the box.
+  const {position,color,normal}=mesh.geometry.attributes,used=new Box3(),v=new Vector3()
+  for(const i of mesh.geometry.index.array)used.expandByPoint(v.fromBufferAttribute(position,i))
+  assert.ok(used.min.x>=.6999&&used.max.x<=3.5001&&used.min.x<.7+levels.at(-1)[1]&&used.max.y>1.3-levels.at(-1)[1])
+  const colours=new Set(Array.from({length:color.count},(_,i)=>[0,1,2].map(k=>color.array[3*i+k]).join()))
+  assert.deepEqual([...colours].sort(),['0,0,1','1,0,0'])
+  // The mirrored box still faces outward.
+  const a=new Vector3(),b=new Vector3(),c=new Vector3(),index=mesh.geometry.index.array
+  for(let i=0;i<index.length;i+=3){
+    a.fromBufferAttribute(position,index[i]);b.fromBufferAttribute(position,index[i+1]);c.fromBufferAttribute(position,index[i+2])
+    if(color.getZ(index[i])!==1)continue
+    assert.ok(b.sub(a).cross(c.sub(a)).dot(v.fromBufferAttribute(normal,index[i]))>0)
+  }
+  twin.show(false)
+  assert.ok([ring,box].every(o=>o.layers.mask===1)&&!twin.group.parent)
 })
 
 test('Druif en blauwe regen groeien per jaar en eindigen als volgroeide plant',()=>{

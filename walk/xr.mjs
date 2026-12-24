@@ -1,79 +1,278 @@
 import * as T from 'three'
-import {ground} from './navigation.mjs'
 
-// Only request tracking in response to a gesture. A local-floor space keeps the
-// user's natural eye height. The rig provides virtual steps independent of tracking.
-export async function headset({renderer,scene,rig,camera,route,mode,message},env=globalThis){
+const reach=12,pace=1.5,turn=Math.PI/6
+
+// The state of a stick on a controller, without the small drift around its middle.
+export function stick(source){
+  const axes=source?.gamepad?.axes??[],[x=0,y=0]=axes.length>2?axes.slice(2):axes
+  const far=Math.hypot(x,y),dead=.15
+  return far<dead?[0,0]:[x,y].map(v=>v/far*Math.min(1,(far-dead)/(.95-dead)))
+}
+
+// The sharpest picture that the headset can keep up with. `scale` is the share of the
+// pixels in each direction, `edge` how much coarser the corners of the eyes are drawn.
+export const steps=[{scale:1,edge:.25},{scale:.92,edge:.4},{scale:.84,edge:.55},{scale:.76,edge:.7},{scale:.68,edge:1},{scale:.6,edge:1}]
+export function governor(start=1){
+  let at=Math.min(steps.length-1,Math.max(0,start)),count=0,sum=0,calm=0,tries=0
+  return {
+    get at(){return at},
+    // Milliseconds since the last picture, and how long one may take. Returns whether to change.
+    pass(time,budget){
+      // The menu of the headset was open, or the garden was still loading.
+      if(!(time>0)||time>250)return false
+      sum+=time
+      if(++count<45)return false
+      const mean=sum/count
+      sum=count=0
+      if(mean>budget*1.12){
+        calm=0
+        if(at===steps.length-1)return false
+        at++
+        return true
+      }
+      // Try a sharper picture again after a while, but not over and over.
+      if(++calm<24*(1+tries)||!at||tries>2)return false
+      calm=0
+      tries++
+      at--
+      return true
+    }
+  }
+}
+
+function panel(document){
+  const canvas=document.createElement('canvas'),c=canvas.getContext('2d')
+  canvas.width=1024;canvas.height=600
+  c.fillStyle='rgba(24,32,27,.94)'
+  c.beginPath();c.roundRect(4,4,1016,592,44);c.fill()
+  c.fillStyle='#fff'
+  c.font='600 54px Manrope,sans-serif'
+  c.fillText('Zo loop je rond',64,104)
+  const rows=[['Linkerstick','lopen'],['Rechterstick','opzij draait, vooruit loopt'],['Trekker','spring naar de groene ring'],
+    ['Trekker op een stoel','gaan zitten'],['B of Y','deze uitleg tonen of sluiten']]
+  rows.forEach(([key,text],i)=>{
+    c.fillStyle='#a9e39b';c.font='600 38px Manrope,sans-serif';c.fillText(key,64,196+i*82)
+    c.fillStyle='#fff';c.font='500 38px Manrope,sans-serif';c.fillText(text,484,196+i*82)
+  })
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  map.anisotropy=4
+  const mesh=new T.Mesh(new T.PlaneGeometry(1.1,.645),new T.MeshBasicMaterial({map,transparent:true,depthTest:false,fog:false}))
+  mesh.renderOrder=20
+  mesh.visible=false
+  return mesh
+}
+
+// Only request tracking in response to a gesture. A local-floor space keeps the user's
+// natural eye height. The rig provides virtual steps independent of tracking.
+// `start` gives the pose to begin with, `moved` hears where the head is.
+export async function headset({renderer,scene,rig,camera,route,start,moved,mode,prepare,message},env=globalThis){
   const button=env.document.querySelector('#vr')
   if(!env.navigator.xr||!env.isSecureContext)return
   try{if(!await env.navigator.xr.isSessionSupported('immersive-vr'))return}catch{return}
-  const xr=renderer.xr
+  const xr=renderer.xr,memory='tuin33.vr'
+  let level=1
+  try{level=+(env.localStorage?.getItem(memory)??1)||0}catch{/* Start without a memory. */}
   xr.enabled=true
-  xr.setFramebufferScaleFactor(.78)
   xr.setReferenceSpaceType('local-floor')
-  const controllers=[]
-  const origin=new T.Vector3(),dir=new T.Vector3(),head=new T.Vector3()
-  function place(position){
-    xr.getCamera().getWorldPosition(head)
-    rig.position.x+=position.x-head.x
-    rig.position.z+=position.z-head.z
-    rig.updateMatrixWorld()
+  const head=new T.Vector3(),ahead=new T.Vector3(),origin=new T.Vector3(),dir=new T.Vector3()
+  let session,placed=false,sit=null,turned=false,held=false,help=null,helped=0,pacer=governor(level),live=true
+  const look=()=>{
+    rig.updateMatrixWorld(true)
+    head.copy(camera.position)
+    rig.localToWorld(head)
   }
-  function aim(controller,ring){
+  const facing=()=>{
+    ahead.set(0,0,-1).applyQuaternion(camera.quaternion).transformDirection(rig.matrixWorld)
+    return Math.atan2(-ahead.x,-ahead.z)
+  }
+  // Bring the head to a place on the floor, whatever the user does inside the room.
+  function place(x,z,seat=null){
+    look()
+    rig.position.x+=x-head.x
+    rig.position.z+=z-head.z
+    // Lower the eyes to the height of the seat. Someone who really sits barely notices.
+    sit=seat?seat.sit-camera.position.y:null
+    settle(x,z)
+  }
+  function settle(x,z){
+    rig.position.y=route().level(z)+(sit??0)
+    look()
+    moved({x,z,yaw:facing()})
+  }
+  function spin(angle){
+    look()
+    const {x,z}=head
+    rig.rotation.y+=angle
+    look()
+    rig.position.x+=x-head.x
+    rig.position.z+=z-head.z
+    rig.updateMatrixWorld(true)
+  }
+  function step(forward,right,time){
+    look()
+    if(sit!==null){
+      // Leave the seat for the free place next to it.
+      const [x,z]=route().nearest(...(seated?.out??[head.x,head.z]))
+      seated=null
+      place(x,z)
+    }
+    const yaw=facing(),c=Math.cos(yaw),s=Math.sin(yaw),k=pace*time/Math.max(1,Math.hypot(forward,right))
+    // The head may lean over a table. Then walk from the free place beside it.
+    const [x,z]=route().nearest(head.x,head.z)
+    const [u,v]=route().step(x,z,k*(right*c-forward*s),-k*(right*s+forward*c))
+    rig.position.x+=u-x
+    rig.position.z+=v-z
+  }
+  let seated=null
+  const controllers=[0,1].map(i=>{
+    const controller=xr.getController(i),grip=xr.getControllerGrip?.(i)
+    const ring=new T.Mesh(new T.RingGeometry(.10,.15,40).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x84ed81,fog:false}))
+    const beam=new T.Mesh(new T.CylinderGeometry(.002,.004,1,6,1,true).rotateX(-Math.PI/2).translate(0,0,-.5),
+      new T.MeshBasicMaterial({color:0xdff7dc,fog:false}))
+    ring.visible=beam.visible=false
+    scene.add(ring)
+    controller.add(beam)
+    rig.add(controller)
+    if(grip){
+      grip.add(new T.Mesh(new T.CapsuleGeometry(.017,.085,4,10).rotateX(Math.PI/2),new T.MeshBasicMaterial({color:0x2b302d})))
+      rig.add(grip)
+    }
+    const own={controller,ring,beam,source:null,goal:null}
+    controller.addEventListener('connected',e=>{own.source=e.data})
+    controller.addEventListener('disconnected',()=>{own.source=null})
+    controller.addEventListener('select',()=>{
+      aim(own)
+      if(!own.goal)return
+      if(help)help.visible=false
+      seated=own.goal.seat?.pose??null
+      if(seated){look();spin(seated.yaw-facing())}
+      place(own.goal.x,own.goal.z,seated)
+    })
+    controller.addEventListener('squeeze',()=>spin((own.source?.handedness==='left'?1:-1)*turn))
+    return own
+  })
+  // Point at the floor or at a seat.
+  function aim(own){
+    const {controller,ring,beam}=own
+    rig.updateMatrixWorld(true)
     controller.getWorldPosition(origin)
     dir.set(0,0,-1).transformDirection(controller.matrixWorld)
-    const distance=(ground-origin.y)/dir.y
-    if(dir.y>-.06||distance<=0||distance>12){ring.visible=false;return false}
-    ring.position.copy(origin).addScaledVector(dir,distance)
-    ring.position.y=ground+.03
-    const ok=route().free(ring.position.x,ring.position.z)
-    ring.visible=true
-    ring.material.color.setHex(ok?0x84ed81:0xe75638)
-    return ok
+    own.goal=null
+    const ray=[origin.toArray(),dir.toArray()],seat=route().seat(...ray)
+    let far=2.5
+    if(seat){
+      const {x,z}=seat.pose
+      own.goal={x,z,seat}
+      ring.position.set(x,seat.top+.02,z)
+    }else if(dir.y<-.04){
+      const spot=route().target(...ray)
+      if(spot&&Math.hypot(spot[0]-origin.x,spot[1]-origin.z)<reach){
+        own.goal={x:spot[0],z:spot[1]}
+        ring.position.set(spot[0],route().level(spot[1])+.012,spot[1])
+      }
+    }
+    if(own.goal)far=origin.distanceTo(ring.position)
+    ring.visible=!!own.goal
+    beam.visible=true
+    beam.scale.z=Math.max(.1,far)
   }
-  for(const i of [0,1]){
-    const controller=xr.getController(i)
-    rig.add(controller)
-    const ring=new T.Mesh(new T.RingGeometry(.078,.106,32),new T.MeshBasicMaterial({side:T.DoubleSide}))
-    ring.rotation.x=-Math.PI/2
-    ring.visible=false
-    scene.add(ring)
-    let handedness
-    controller.addEventListener('connected',e=>{handedness=e.data.handedness})
-    controller.addEventListener('select',()=>{if(aim(controller,ring))place(ring.position)})
-    controller.addEventListener('squeeze',()=>{
-      const pivot=xr.getCamera().getWorldPosition(new T.Vector3())
-      rig.rotation.y+=(handedness==='left'?1:-1)*Math.PI/6
-      rig.updateMatrixWorld(true)
-      // Use the physical head offset when turning, including away from the origin.
-      camera.getWorldPosition(head)
-      rig.position.x+=pivot.x-head.x
-      rig.position.z+=pivot.z-head.z
-    })
-    controllers.push({controller,ring})
+  function showHelp(){
+    if(!help)scene.add(help=panel(env.document))
+    look()
+    const yaw=facing()
+    help.position.set(head.x-1.5*Math.sin(yaw),head.y-.12,head.z-1.5*Math.cos(yaw))
+    help.rotation.set(0,yaw,0)
+    help.visible=true
+    helped=0
   }
+  function sharpness(frame){
+    const {scale,edge}=steps[pacer.at]
+    xr.setFoveation?.(edge)
+    // The size of the picture itself is fixed until the next visit, but part of it can be used.
+    const views=frame?.getViewerPose(xr.getReferenceSpace())?.views??[]
+    for(const view of views)view.requestViewportScale?.(Math.min(1,scale/size))
+  }
+  // The width of the picture for one eye tells whether the browser really does that. If not,
+  // the next visit starts with a smaller picture.
+  const wide=()=>xr.getCamera?.().cameras[0]?.viewport.z??0
+  let size=1,full=0,hurry=false
+  // Do the slow part while the user is still choosing a season, and at full speed once
+  // someone waits for it.
+  prepare?.(()=>hurry?null:new Promise(done=>setTimeout(done,4))).catch(()=>{/* Tried again on the way in. */})
   button.hidden=false
   env.document.querySelector('#support').textContent='VR is beschikbaar. Kies eerst je tuinversie, seizoen en startplek. Sluit deze uitleg en tik op VR.'
   button.onclick=async()=>{
-    button.disabled=true
-    let session
+    button.disabled=hurry=true
+    session=null
     try{
       session=await env.navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor']})
+      await prepare?.()
+      pacer=governor(level)
+      // Sharper than the standard of the browser. The steps above lower it where needed.
+      size=live?1:steps[pacer.at].scale
+      xr.setFramebufferScaleFactor(1.2*size)
+      const rates=session.supportedFrameRates
+      if(rates&&Array.from(rates).includes(72))await session.updateTargetFrameRate(72).catch(()=>{})
       await xr.setSession(session)
     }catch{
       if(session)await session.end().catch(()=>{})
       message('VR kon niet starten. Controleer de toestemming en de vloerinstelling van je bril.')
     }finally{button.disabled=false}
   }
-  xr.addEventListener('sessionstart',()=>mode(true))
+  xr.addEventListener('sessionstart',()=>{
+    placed=false
+    seated=null
+    sit=null
+    mode(true)
+  })
   xr.addEventListener('sessionend',()=>{
-    for(const {ring} of controllers)ring.visible=false
+    for(const {ring,beam} of controllers)ring.visible=beam.visible=false
+    if(help)help.visible=false
+    level=pacer.at
+    if(size===1&&steps[level].scale<1&&full)live=wide()<full*.98
+    try{env.localStorage?.setItem(memory,level)}catch{/* Find out again next time. */}
     mode(false)
   })
-  return ()=>{
-    for(const {controller,ring} of controllers){
-      if(controller.visible)aim(controller,ring)
-      else ring.visible=false
+  // Call this before every picture in the headset.
+  return (time,passed=0,frame=null)=>{
+    // The first picture tells where the head is. Then stand where the walk was.
+    if(!placed){
+      if(!camera.position.lengthSq())return
+      placed=true
+      full=wide()
+      const pose=start()
+      look()
+      spin(pose.yaw-facing())
+      seated=pose.sit?pose:null
+      place(pose.x,pose.z,seated)
+      showHelp()
+      sharpness(frame)
     }
+    const hands=controllers.filter(o=>o.source)
+    const by=side=>hands.find(o=>o.source.handedness===side)?.source
+    const [lx,ly]=stick(by('left')),[rx,ry]=stick(by('right'))
+    // Sideways on the right stick turns in steps, which is easier on the stomach.
+    if(Math.abs(rx)<.4)turned=false
+    else if(!turned&&Math.abs(rx)>.7&&Math.abs(rx)>Math.abs(ry)){turned=true;spin(-Math.sign(rx)*turn)}
+    const forward=-ly-(Math.abs(ry)>Math.abs(rx)?ry:0)
+    if(forward||lx){
+      step(Math.max(-1,Math.min(1,forward)),lx,time)
+      helped+=time
+      if(help&&helped>1.2)help.visible=false
+    }
+    const pressed=hands.some(o=>o.source.gamepad?.buttons[5]?.pressed)
+    if(pressed&&!held){
+      if(help?.visible)help.visible=false
+      else showHelp()
+    }
+    held=pressed
+    look()
+    settle(head.x,head.z)
+    for(const own of controllers){
+      if(own.source&&own.controller.visible)aim(own)
+      else own.ring.visible=own.beam.visible=false
+    }
+    if(pacer.pass(passed,1000/(session?.frameRate||72)))sharpness(frame)
   }
 }

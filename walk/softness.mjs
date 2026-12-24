@@ -24,6 +24,18 @@ export const softShadow=`
     q.z+=shadowBias;
     // Texels per unit of depth. shadowIntensity holds the height for a width of one.
     vec2 texel=1./shadowMapSize,wide=texel*vec2(1.,1./shadowIntensity);
+    // In a headset every point counts twice, 72 times a second: nine samples, without grain.
+    if(shadowRadius<=0.){
+      vec2 at=q.xy*shadowMapSize-1.,f=fract(at);
+      at=(floor(at)+.5)*texel;
+      vec3 wx=vec3(1.-f.x,1.,f.x),wy=vec3(1.-f.y,1.,f.y);
+      float lit=0.;
+      for(int j=0;j<3;j++)for(int i=0;i<3;i++){
+        vec2 uv=at+vec2(i,j)*texel;
+        lit+=wx[i]*wy[j]*texture2DCompare(shadowMap,uv,q.z+dot(slope,uv-q.xy)-dot(abs(slope),texel)*.5);
+      }
+      return lit*.25;
+    }
     float turn=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
     const vec2 wideSpiral[${search}]=vec2[](${spiral(search)}),fineSpiral[${samples}]=vec2[](${spiral(samples)});
     float ct=cos(turn),st=sin(turn);
