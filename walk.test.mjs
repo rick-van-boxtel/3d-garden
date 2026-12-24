@@ -259,7 +259,8 @@ test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{
       requests++
       assert.equal(type,'immersive-vr')
       assert.deepEqual(options.requiredFeatures,['local-floor'])
-      return {}
+      // A headset that never answers this may not keep the user waiting.
+      return {supportedFrameRates:[72],updateTargetFrameRate:()=>new Promise(()=>{})}
     }}}}
   Object.assign(xr,{setReferenceSpaceType:type=>assert.equal(type,'local-floor'),
     setFramebufferScaleFactor:()=>{},getController:i=>controller[i],
@@ -302,7 +303,7 @@ test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{
   xr.dispatchEvent({type:'sessionend'})
   assert.equal(mode,false)
   assert.ok(rings.every(o=>!o.visible))
-  assert.ok('tuin33.vr' in store)
+  assert.ok('tuin33.bril' in store)
   await button.onclick()
   tick(.02)
   close(pose.x,7.35);close(rig.position.y,.10)
@@ -313,6 +314,15 @@ test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{
   assert.ok(rings[0].visible&&rings[0].position.y>.10)
   hand.dispatchEvent({type:'select'})
   close(pose.x,rings[0].position.x);close(pose.z,rings[0].position.z)
+  // A mistake along the way may not stop the picture, but the next visit should tell.
+  const {error}=console
+  console.error=()=>{}
+  source[0].gamepad=null
+  hand.getWorldPosition=()=>{throw Error('stuk')}
+  try{tick(.02);tick(.02)}finally{console.error=error}
+  xr.dispatchEvent({type:'sessionend'})
+  assert.equal(mode,false)
+  assert.match(support.textContent,/Fout: stuk/)
 })
 test('De bril kiest zelf een resolutie die vloeiend blijft',async()=>{
   const {governor,steps,stick}=await import('./walk/xr.mjs')
@@ -371,6 +381,38 @@ test('De kopie voor de bril houdt vorm, kleur en licht en laat bewegende delen m
   }
   twin.show(false)
   assert.ok([ring,box].every(o=>o.layers.mask===1)&&!twin.group.parent)
+})
+
+test('De vooraf berekende vormen voor de bril kloppen en worden gebruikt',async()=>{
+  const {lighter,recipes,title}=await import('./walk/lighter.mjs')
+  const {gunzipSync}=await import('node:zlib')
+  const {Mesh,MeshStandardMaterial,Scene,TorusGeometry}=await import('three')
+  const found=await recipes(new Uint8Array(gunzipSync(readFileSync('walk/bril.bin.gz'))))
+  assert.ok(found.size>20)
+  for(const [name,steps] of found){
+    const points=+name.split(',')[0]
+    assert.equal(steps.length,4)
+    steps.forEach((list,i)=>{
+      assert.ok(list.length%3===0&&(!i||list.length<=steps[i-1].length)&&list.every(k=>k<points),name)
+    })
+  }
+  const scene=new Scene(),ring=new Mesh(new TorusGeometry(1,.3,60,120),new MeshStandardMaterial())
+  scene.add(ring)
+  const list=Uint32Array.from(ring.geometry.index.array.slice(0,3000))
+  const twin=lighter(scene,{prepared:async()=>new Map([[title(ring.geometry),[list,list,list,list]]])})
+  await twin.build()
+  assert.equal(twin.fresh.size,0)
+  assert.equal(twin.stale,false)
+  assert.equal(twin.group.children.reduce((n,o)=>n+o.geometry.index.count,0),3000)
+  // What the calendar colours keeps its own material. Other changes ask for a new copy.
+  ring.material.color.set('red')
+  assert.ok(twin.stale)
+  ring.material.userData.varies=true
+  await twin.build()
+  ring.material.color.set('blue')
+  assert.equal(twin.stale,false)
+  ring.visible=false
+  assert.ok(twin.stale)
 })
 
 test('Druif en blauwe regen groeien per jaar en eindigen als volgroeide plant',()=>{

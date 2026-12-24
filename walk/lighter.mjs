@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {MeshoptDecoder as Decoder} from 'meshoptimizer/decoder'
 import {MeshoptSimplifier as Simplifier} from 'meshoptimizer/simplifier'
 
 // A headset draws the garden twice for every picture, 72 times a second. This makes a copy
@@ -8,7 +9,8 @@ import {MeshoptSimplifier as Simplifier} from 'meshoptimizer/simplifier'
 export const levels=[[0,.0012],[2.6,.004],[7,.011],[16,.03]]
 const cell=4,small=3000
 
-// Everything about a material except its colour. That moves to the points of the mesh.
+// Everything about a material except its colour. That moves to the points of the mesh, but
+// not where the calendar changes it.
 // Nobody sees a difference of a few percent in roughness, so those go together as well.
 function look(m){
   const list=[m.type,m.customProgramCacheKey(),JSON.stringify(m.defines??{})]
@@ -17,17 +19,18 @@ function look(m){
     'polygonOffset','polygonOffsetFactor','polygonOffsetUnits','envMapIntensity','clearcoat','sheen','toneMapped'])list.push(m[key])
   for(const key of ['map','normalMap','roughnessMap','metalnessMap','bumpMap','aoMap','emissiveMap'])list.push(m[key]?.uuid)
   if(m.normalMap)list.push(...m.normalScale.toArray().map(v=>Math.round(v*5)))
-  list.push(m.emissive?.getHex())
+  list.push(m.emissive?.getHex(),m.userData.varies?m.uuid:'')
   return list.join()
 }
 const plain=m=>m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshBasicMaterial
-// Glass, leaves, fruit and whatever moves or repeats keep their own mesh.
+// Glass, leaves, fruit and whatever moves or repeats keep their own mesh. So does what already
+// comes and goes with the distance (`userData.near`).
 export const still=o=>!!o.isMesh&&!o.isInstancedMesh&&!o.geometry.isInstancedBufferGeometry&&!o.userData.vine&&
   !Array.isArray(o.material)&&plain(o.material)&&!o.material.transparent&&!o.renderOrder&&!o.geometry.attributes.ring&&
   o.geometry.drawRange.count===Infinity&&!o.geometry.morphAttributes.position
 
 const typed=(a,i,k)=>a.getComponent(i,k)
-// One geometry, in world axes, with the triangles of every level over the same points.
+// The triangles of every level, over the points of the geometry itself.
 function lists(geometry){
   const {position,normal,bakeA}=geometry.attributes,n=position.count
   let first=geometry.index?Uint32Array.from(geometry.index.array):Uint32Array.from({length:n},(_,i)=>i)
@@ -58,24 +61,54 @@ function lists(geometry){
   })
 }
 
-export function lighter(scene,{moving=[]}={}){
-  const known=new WeakMap(),group=new T.Group(),coloured=new Map(),middle=new T.Vector3()
+// The levels of the large meshes are worked out beforehand by bake-light.mjs, because a
+// headset needs far too long for that. Its measurements tell which mesh is which.
+export function title(geometry){
+  geometry.boundingBox??geometry.computeBoundingBox()
+  const {min,max}=geometry.boundingBox,round=v=>Math.round(v*500)
+  return [geometry.attributes.position.count,geometry.index?.count??0,...min.toArray().map(round),...max.toArray().map(round)].join()
+}
+// The file: the length of a table, the table, and then all lists one after another.
+export async function recipes(bytes){
+  await Decoder.ready
+  const size=new DataView(bytes.buffer,bytes.byteOffset,4).getUint32(0,true)
+  const table=JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+size))),found=new Map()
+  let at=4+size
+  for(const [name,sizes] of table){
+    const steps=[]
+    for(const [count,length] of sizes){
+      if(length){
+        const out=new Uint8Array(4*count)
+        Decoder.decodeIndexBuffer(out,count,4,bytes.subarray(at,at+length))
+        steps.push(new Uint32Array(out.buffer))
+        at+=length
+      }else steps.push(steps.at(-1))
+    }
+    found.set(name,steps)
+  }
+  return found
+}
+
+// `prepared` promises the lists of the file, or null.
+export function lighter(scene,{moving=[],prepared=async()=>null}={}){
+  const known=new WeakMap(),fresh=new Map(),group=new T.Group(),coloured=new Map(),middle=new T.Vector3()
   group.name='VR'
-  let parts=[],taken=[],made=''
+  let parts=[],taken=new Map(),made='',running=null
+  const mask=o=>taken.get(o)??o.layers.mask
   // What is visible now, with the blocks of split.mjs taken as the one mesh they came from.
   function visible(){
     const found=[]
     const walk=o=>{
-      if(!o.visible||o===group||moving.includes(o))return
-      const whole=o.isMesh&&!o.layers.mask&&o.children.length
-      if((o.isMesh&&o.layers.mask||whole)&&still(o)){found.push(o);if(whole)return}
+      if(!o.visible||o===group||o.userData.near||moving.includes(o))return
+      const whole=o.isMesh&&!mask(o)&&o.children.length
+      if((o.isMesh&&mask(o)||whole)&&still(o)){found.push(o);if(whole)return}
       for(const child of o.children)walk(child)
     }
     scene.updateMatrixWorld()
     walk(scene)
     return found
   }
-  const wanted=()=>visible().map(o=>o.geometry.uuid+o.material.uuid+o.material.color.getHexString()).join()
+  const version=list=>list.map(o=>o.geometry.uuid+o.material.uuid+(o.material.userData.varies?'':o.material.color.getHexString())).join()
   function material(m,mixed){
     if(!mixed)return m
     const key=look(m)
@@ -89,78 +122,82 @@ export function lighter(scene,{moving=[]}={}){
     }
     return coloured.get(key)
   }
-  function clear(){
-    for(const {mesh} of parts)mesh.geometry.dispose()
-    group.clear()
-    parts=[]
-  }
   // `pause` is awaited now and then, so the page stays responsive.
-  async function build(pause=()=>{}){
-    const version=wanted(),all=visible(),sets=new Map(),next=[]
-    if(version===made)return
-    await Simplifier.ready
+  async function build(pause){
+    const all=visible(),name=version(all),sets=new Map(),next=[]
+    if(name===made)return
+    const ready=await prepared().catch(()=>null)
     for(const o of all){
       if(!known.has(o.geometry)){
-        known.set(o.geometry,lists(o.geometry))
-        await pause()
+        const large=(o.geometry.index??o.geometry.attributes.position).count>=3*small,key=large&&title(o.geometry)
+        let steps=large&&ready?.get(key)
+        if(!steps){
+          if(large){await Simplifier.ready;await pause()}
+          steps=lists(o.geometry)
+          if(large)fresh.set(key,steps)
+        }
+        known.set(o.geometry,steps)
       }
       const names=Object.keys(o.geometry.attributes).filter(name=>name!=='color').sort()
       const key=look(o.material)+'|'+names+'|'+o.receiveShadow
       if(!sets.has(key))sets.set(key,{names,list:[]})
       sets.get(key).list.push(o)
     }
+    await pause()
+    const matrix=new T.Matrix3(),v=new T.Vector3()
     for(const {names,list} of sets.values()){
       const paint=o=>o.material.vertexColors&&o.geometry.attributes.color
-      const mixed=list.some(o=>paint(o)||o.material.vertexColors)||new Set(list.map(o=>o.material.color.getHexString())).size>1
-      const out=Object.fromEntries(names.map(name=>[name,[]])),colours=[],cells=new Map()
-      const matrix=new T.Matrix3(),v=new T.Vector3()
-      let count=0
-      for(const o of list){
-        const {attributes:at}=o.geometry,by=known.get(o.geometry),flip=o.matrixWorld.determinant()<0,to=new Map(),spot=[]
+      const mixed=list.some(o=>o.material.vertexColors)||new Set(list.map(o=>o.material.color.getHexString())).size>1
+      // First count the points that are used. Each level only uses points of the one before.
+      let total=0
+      const jobs=list.map(o=>{
+        const by=known.get(o.geometry),to=new Int32Array(o.geometry.attributes.position.count).fill(-1),from=[]
+        const start=total
+        for(const i of by[0])if(to[i]<0){to[i]=total++;from.push(i)}
+        return {o,by,to,from,start}
+      })
+      const attributes={},cells=new Map()
+      for(const name of names){
+        const a=list[0].geometry.attributes[name],bytes=a.array instanceof Uint8Array&&a.normalized
+        attributes[name]=new T.BufferAttribute(new (bytes?Uint8Array:Float32Array)(total*a.itemSize),a.itemSize,bytes)
+      }
+      if(mixed)attributes.color=new T.BufferAttribute(new Float32Array(3*total),3)
+      const spot=attributes.position.array
+      for(const {o,by,to,from,start} of jobs){
+        const {attributes:at}=o.geometry,flip=o.matrixWorld.determinant()<0,c=paint(o),{r,g,b}=o.material.color
         matrix.getNormalMatrix(o.matrixWorld)
-        // Each level only uses points of the one before.
-        for(const i of by[0])if(!to.has(i)){
-          to.set(i,count++)
-          v.fromBufferAttribute(at.position,i).applyMatrix4(o.matrixWorld)
-          spot.push(v.x,v.y,v.z)
-          out.position.push(v.x,v.y,v.z)
-          for(const name of names){
-            if(name==='position')continue
-            const a=at[name]
-            if(name==='normal'){
-              v.fromBufferAttribute(a,i).applyMatrix3(matrix).normalize()
-              out.normal.push(v.x,v.y,v.z)
-            }else for(let k=0;k<a.itemSize;k++)out[name].push(typed(a,i,k))
-          }
-          if(mixed){
-            const {r,g,b}=o.material.color,c=paint(o)
-            colours.push(r*(c?c.getX(i):1),g*(c?c.getY(i):1),b*(c?c.getZ(i):1))
-          }
+        for(const name of names){
+          const a=at[name],own=attributes[name],n=a.itemSize
+          if(name==='position'||name==='normal')from.forEach((i,k)=>{
+            v.fromBufferAttribute(a,i)
+            if(name==='normal')v.applyMatrix3(matrix).normalize()
+            else v.applyMatrix4(o.matrixWorld)
+            v.toArray(own.array,3*(start+k))
+          })
+          else if(!a.isInterleavedBufferAttribute&&a.array.constructor===own.array.constructor)from.forEach((i,k)=>{
+            for(let j=0;j<n;j++)own.array[n*(start+k)+j]=a.array[n*i+j]
+          })
+          else from.forEach((i,k)=>{for(let j=0;j<n;j++)own.setComponent(start+k,j,typed(a,i,j))})
         }
-        const start=count-to.size
+        if(mixed)from.forEach((i,k)=>attributes.color.setXYZ(start+k,r*(c?c.getX(i):1),g*(c?c.getY(i):1),b*(c?c.getZ(i):1)))
         by.forEach((index,level)=>{
           for(let t=0;t<index.length;t+=3){
-            const a=to.get(index[t]),b=to.get(index[t+1]),c=to.get(index[t+2])
-            const place=k=>(spot[3*(a-start)+k]+spot[3*(b-start)+k]+spot[3*(c-start)+k])/3
+            const a=to[index[t]],b=to[index[t+1]],c=to[index[t+2]]
             // Streets further away are cut into larger cells.
-            const x=place(0),z=place(2),wide=x<-2||x>14||z<-13||z>13?cell*5:cell
-            const key=wide+'/'+Math.floor(x/wide)+'/'+Math.floor(z/wide)
-            if(!cells.has(key))cells.set(key,levels.map(()=>[]))
-            cells.get(key)[level].push(a,flip?c:b,flip?b:c)
+            const x=(spot[3*a]+spot[3*b]+spot[3*c])/3,z=(spot[3*a+2]+spot[3*b+2]+spot[3*c+2])/3
+            const far=x<-2||x>14||z<-13||z>13,wide=far?cell*5:cell
+            const key=(far?1e6:0)+(Math.floor(x/wide)+500)*1000+Math.floor(z/wide)+500
+            let own=cells.get(key)
+            if(!own)cells.set(key,own=levels.map(()=>[]))
+            own[level].push(a,flip?c:b,flip?b:c)
           }
         })
+        if(from.length>20000)await pause()
       }
       // A few loose triangles are not worth a turn of their own.
       const few=[],kept=[]
       for(const c of cells.values())(c[0].length<3*1500?few:kept).push(c)
       if(few.length)kept.push(levels.map((_,i)=>few.flatMap(c=>c[i])))
-      const attributes={}
-      for(const name of names){
-        const a=list[0].geometry.attributes[name],bytes=a.array instanceof Uint8Array&&a.normalized
-        attributes[name]=bytes?new T.BufferAttribute(Uint8Array.from(out[name],x=>Math.round(x*255)),a.itemSize,true):
-          new T.BufferAttribute(new Float32Array(out[name]),a.itemSize)
-      }
-      if(mixed)attributes.color=new T.BufferAttribute(new Float32Array(colours),3)
       const surface=material(list[0].material,mixed)
       for(const c of kept){
         const g=new T.BufferGeometry(),box=new T.Box3()
@@ -177,20 +214,28 @@ export function lighter(scene,{moving=[]}={}){
       }
       await pause()
     }
-    clear()
+    for(const {mesh} of parts)mesh.geometry.dispose()
+    group.clear()
     parts=next
     group.add(...parts.map(o=>o.mesh))
-    made=version
+    made=name
   }
-  return {group,build,
+  return {group,fresh,
+    // One at a time. A second call waits for the first and then only does what is new.
+    build(pause=async()=>{}){
+      return running=(running??Promise.resolve()).catch(()=>{}).then(()=>build(pause))
+    },
+    // Whether the copy shows something else than the garden does now.
+    get stale(){return made!==version(visible())},
     // Swap the garden for its copy, and back.
     show(on){
-      for(const [o,mask] of taken)o.layers.mask=mask
-      taken=[]
+      const all=on?visible():[]
+      for(const [o,old] of taken)o.layers.mask=old
+      taken=new Map()
       group.removeFromParent()
       if(!on)return
-      const hide=o=>{taken.push([o,o.layers.mask]);o.layers.disableAll()}
-      for(const o of visible()){
+      const hide=o=>{taken.set(o,o.layers.mask);o.layers.disableAll()}
+      for(const o of all){
         if(!o.layers.mask)for(const block of o.children)hide(block)
         hide(o)
       }

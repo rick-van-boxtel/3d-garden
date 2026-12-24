@@ -43,7 +43,7 @@ import {drawPlan} from './plan.mjs'
 import {joystick} from './joystick.mjs'
 import {surfaces,skyDome} from './materials.mjs'
 import {headset} from './xr.mjs'
-import {lighter} from './lighter.mjs'
+import {lighter,recipes} from './lighter.mjs'
 import {unpack} from './pack.mjs'
 import {expected,loading,paint} from './loading.mjs'
 import {compile,settled,upload} from './warm.mjs'
@@ -105,6 +105,13 @@ async function start(){
   const keys=new Set()
   let dirty=true,phase=2,immersive=false,bearing=facadeBearing,L=layout(base,{}),warning=''
   const redraw=()=>{dirty=true}
+  // The browser of a headset also draws the lighter copy, or it is slow before VR starts.
+  const glasses=/OculusBrowser|Quest|Pico/i.test(navigator.userAgent)||/[?&]bril=aan/.test(location.search)
+  const spare=()=>glasses||immersive
+  let levels
+  // `vers=1` is for bake-light.mjs, which has to work everything out again.
+  const prepared=async()=>/[?&]vers=1/.test(location.search)?null:levels??=fetch(versioned('bril.bin.gz')).then(r=>r.ok?r.arrayBuffer():null).then(b=>b&&unzipped(new Uint8Array(b))).then(b=>b&&recipes(b))
+  if(glasses)prepared().catch(()=>{/* Worked out on the device. */})
   // Start on the next longest day.
   const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Amsterdam'})
   let date=today.slice(0,4)+'-06-21'
@@ -195,12 +202,13 @@ async function start(){
   const path=()=>routes[phase]
   // At rest the picture uses every pixel of the screen. While moving, the resolution
   // drops to a pace that the phone can keep up with.
-  const best=Math.min(3,devicePixelRatio),top=Math.min(2,best)
+  const best=Math.min(glasses?1.25:3,devicePixelRatio),top=Math.min(2,best)
   let pace=top,sharp=top,slow=16,restore=0
   const remembered='tuin33.wind'
   let seen=0
   try{seen=+localStorage.getItem(remembered)||0}catch{/* Start without a memory. */}
-  const air=breeze(top,seen),wind=gusts(),query=new URLSearchParams(location.search)
+  // A headset starts with shadows that stand still in the wind.
+  const air=breeze(top,Math.max(seen,glasses?3:0)),wind=gusts(),query=new URLSearchParams(location.search)
   const windy=query.get('wind')!=='uit'&&!matchMedia('(prefers-reduced-motion:reduce)').matches
   let spot=path().spots.includes(settings.spot)?settings.spot:'uitzicht',seat=null,pose=path().pose(spot),refresh,walk=null,height=pose.sit??eye
   const plan2d=drawPlan($('#map'),L)
@@ -318,7 +326,7 @@ async function start(){
     sun.shadow.radius=(camera.far-camera.near)*disc/(r-l)*sun.shadow.mapSize.x
     sun.shadow.intensity=(t-b)/(r-l)
     // Zero asks for the short, even blur of softness.mjs.
-    if(immersive)sun.shadow.radius=0
+    if(spare())sun.shadow.radius=0
   }
   // What depends on the date: leaves, light through the roof and the calendar itself.
   let ready=false,light,tomorrow,clock=780,minutes=clock,share=1
@@ -400,7 +408,8 @@ async function start(){
     // Leaves stop most of the light above the table, the rest comes through them. Cloth takes
     // the same part of the sky away, spread evenly over the pergola.
     outdoor.uniforms.through.value=(p?1-.82*layer.cover():1)*(up?1-blocked(plan,settings.shade,settings.position,settings.size):1)
-    blades.display(s,immersive)
+    blades.display(s,spare())
+    renew()
     // The slider keeps the same scale all year. A bar below it shows when the sun is up.
     const place=time=>(time-slider.min)/(slider.max-slider.min)
     $('#sunlight').style.cssText=`--from:${place(light.rise)};--to:${place(light.set)}`
@@ -721,21 +730,57 @@ async function start(){
     walkTo(...goal)
   }
   canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null}
+  const twin=lighter(scene,{moving:[door,rig],prepared})
+  // Everything that differs between the full garden and the copy for a headset.
+  function thrifty(){
+    const on=spare()
+    blades.display(phase>1&&plan.shelter.valid,on)
+    turf(on)
+    // Every surface hides what is behind it, so draw the nearest first.
+    renderer.setOpaqueSort(on?(a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||a.z-b.z||a.id-b.id:null)
+    frameShadow()
+    seenFrom.set(Infinity,0,0)
+    if(on)renew()
+    else twin.show(false)
+  }
+  // Bring the copy up to date in the background. Until then the old one stays in view.
+  let renewal
+  function renew(){
+    if(!ready||!spare())return
+    clearTimeout(renewal)
+    renewal=setTimeout(async()=>{
+      if(!twin.stale){swap();return}
+      try{
+        // Give way to the picture, but only after enough work: a turn can take a whole frame.
+        let since=performance.now(),slice=8
+        await twin.build(async()=>{
+          if(performance.now()-since<slice)return
+          const asked=performance.now()
+          await new Promise(done=>setTimeout(done))
+          since=performance.now()
+          // Slow pictures: work longer in between, or this never ends.
+          slice=Math.min(100,Math.max(8,(since-asked)/3))
+        })
+        if(spare()&&!twin.stale)swap()
+      }catch(e){console.error(e)}
+    },immersive?0:300)
+  }
+  function swap(){
+    twin.show(true)
+    seenFrom.set(Infinity,0,0)
+    redraw()
+  }
   function mode(value){
     keys.clear()
     walk=null
     marker.visible=false
     immersive=value
-    blades.display(phase>1&&plan.shelter.valid,value)
-    turf(value)
-    twin.show(value)
-    // Every surface hides what is behind it, so draw the nearest first.
-    renderer.setOpaqueSort(value?(a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||a.z-b.z||a.id-b.id:null)
-    frameShadow()
-    seenFrom.set(Infinity,0,0)
+    thrifty()
     if(value){
+      // Before the first picture in the headset, which should not have to wait for it.
       door.rotation.y=1.62
-      shade=true
+      shade=false
+      drawShade()
       camera.position.set(0,0,0)
       camera.rotation.set(0,0,0)
     }else{
@@ -754,27 +799,14 @@ async function start(){
   function turf(value){for(const o of simple)o.visible=value}
   turf(false)
   let xrTick,prev=0,stirred=false
-  const twin=lighter(scene,{moving:[door]}),seenFrom=new T.Vector3()
-  // Build the copy for the headset with the lawn as it looks there. Once in advance, and
-  // again on the way in if something else is visible by then.
-  let copying=Promise.resolve()
-  function prepare(pause){
-    return copying=copying.catch(()=>{}).then(()=>{
-      turf(true)
-      const job=twin.build(pause)
-      turf(false)
-      if(pause)job.then(()=>immersive||renderer.compileAsync(twin.group,camera,scene)).catch(()=>{/* Compiled on the way in. */})
-      return job
-    })
-  }
-  headset({renderer,scene,rig,camera,route:path,start:()=>pose,mode,prepare,message,moved({x,z,yaw}){
+  const seenFrom=new T.Vector3()
+  headset({renderer,scene,rig,camera,route:path,start:()=>pose,mode,message,moved({x,z,yaw}){
     pose={x,z,yaw,pitch:0}
     adapt()
     camera.getWorldPosition(corner)
     if(corner.distanceTo(seenFrom)<.12)return
     seenFrom.copy(corner)
     closeBy(corner.y)
-    twin.near(corner.x,corner.y,corner.z)
   }}).then(tick=>xrTick=tick)
   // Follow the planned walk. The view turns along until you look around yourself.
   function follow(time){
@@ -801,7 +833,10 @@ async function start(){
     walk=null
     marker.visible=false
   }
-  function closeBy(y=height){for(const plant of [blades,hedge,plot,foliage[species]])plant.near(pose.x,y,pose.z,immersive)}
+  function closeBy(y=height){
+    for(const plant of [blades,hedge,plot,foliage[species]])plant.near(pose.x,y,pose.z,spare())
+    if(spare())twin.near(pose.x,y,pose.z)
+  }
   function frame(t,view){
     const time=Math.min(.05,Math.max(0,(t-prev)/1000)),passed=t-prev
     prev=t
@@ -914,7 +949,13 @@ async function start(){
   baked=await bake(renderer,{L,plan,garden:inGarden,room:room.group.children,casters:cast.casters(),
     outdoor:outdoor.uniforms,indoor:room.uniforms},progress.part,store)
   season()
-  splitAll([root,room.group,layer.root,houses.group])
+  if(glasses){
+    // The copy takes the place of the garden before anything goes to the graphics chip.
+    turf(true)
+    await twin.build(()=>progress.pass(.97))
+    twin.show(true)
+    thrifty()
+  }else splitAll([root,room.group,layer.root,houses.group])
   await progress.step('colour')
   await compile(renderer,scene,camera,progress.part)
   await progress.step('picture')
@@ -931,13 +972,28 @@ async function start(){
   renderer.setAnimationLoop(frame)
   window.wandeling={freshLight:baked.fresh,
     // The picture for the headset on a normal screen, to compare and to count triangles.
-    async headset(on){if(on)await prepare();mode(on);if(on){camera.position.y=height;camera.rotation.x=pose.pitch;camera.getWorldPosition(corner);adapt();closeBy();twin.near(...corner.toArray())}},get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},get seat(){return seat},seats:()=>path().seats,renderer,scene,door,cast,drawShade,air,
+    async headset(on){
+      if(on){
+        turf(true)
+        blades.display(phase>1&&plan.shelter.valid,true)
+        await twin.build()
+      }
+      mode(on)
+      if(!on)return
+      twin.show(true)
+      camera.position.y=height
+      camera.rotation.x=pose.pitch
+      adapt()
+      closeBy()
+    },
+    // For bake-light.mjs: the levels that were worked out here, not in advance.
+    twin,phase:change,get pose(){return {...pose}},set pose(v){walk=null;pose=v;height=v.sit??eye;move()},get walking(){return !!walk},get seat(){return seat},seats:()=>path().seats,renderer,scene,door,cast,drawShade,air,
     wind(time,strength=1){windUniforms.windTime.value=time;windUniforms.gustB.value.set(0,4,strength,1);closeBy()},
     get vine(){return {species,age,size:grown??reach(age,date,species),share}},
     get light(){return {...settings,date,minutes,share,ray:ray.toArray()}}}
   if(!plan.pergola.valid||!plan.shelter.valid)warning='Een constructie past niet binnen je opgeslagen maten en is verborgen.'
   message(warning||(matchMedia('(pointer:coarse)').matches?'Sleep om te kijken · Tik op de grond om te lopen, op een stoel om te zitten':'Sleep om te kijken · Klik op de grond om te lopen, op een stoel om te zitten'))
   canvas.addEventListener('webglcontextlost',failure)
-  stayCurrent($('#renew'),typeof DecompressionStream==='function'?['wandelen.bin']:['wandelen.bin.gz'])
+  stayCurrent($('#renew'),typeof DecompressionStream==='function'?['wandelen.bin',...glasses?[]:['bril.bin.gz']]:['wandelen.bin.gz','bril.bin.gz'])
 }
 start().catch(e=>{console.error(e);failure()})

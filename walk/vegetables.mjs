@@ -274,6 +274,7 @@ function build(L,look,bare,{materials,paths,paint},put){
     })
     const lines=[['stalks',stalks],['stems',stems.map(o=>({...o,root:[0,0,0]}))]].filter(([,o])=>o.length).map(([kind,items])=>{
       const made=tubes(items),line=new T.Mesh(made.g,new T.MeshStandardMaterial({vertexColors:true,roughness:.8}))
+      line.userData.near=true
       line.receiveShadow=true
       add(line)
       return {kind,items,line,...made}

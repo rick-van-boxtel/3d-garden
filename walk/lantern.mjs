@@ -62,6 +62,7 @@ export function lantern(root,L){
     // From 0, off, to 1. The sensor switches it on at dusk and on a dark day.
     burn(on,dark){
       lamp.value.w=on*(.65+.35*dark)
+      bulb.userData.varies=true
       bulb.color.setRGB(.30+.90*on,.23+.60*on,.15+.20*on)
       glass.emissiveIntensity=.9*on
       glass.opacity=.16+.10*on
@@ -90,6 +91,7 @@ export function wallCube(root,L,[X]){
   // In daylight its beams are hardly visible on the wall.
   return {burn(on,dark){
     cube.value.w=on*(.22+.78*dark)
+    light.userData.varies=true
     light.color.setRGB(.30+.95*on,.27+.70*on,.20+.30*on)
   }}
 }

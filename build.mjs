@@ -31,6 +31,8 @@ const zipped=gzipSync(compact,{level:9})
 await writeFile('dist/wandelen.bin.gz',zipped)
 // The light of bake.mjs, computed beforehand by bake-light.mjs.
 await copyFile('walk/licht.bin.gz','dist/licht.bin.gz')
+// The plainer versions for a headset, see lighter.mjs. Made by the same script.
+await copyFile('walk/bril.bin.gz','dist/bril.bin.gz')
 // Separate entry so the planner does not load the walk or its material maps.
 await build({entryPoints:['walk/main.mjs'],bundle:true,minify:true,outfile:'dist/wandelen.js',
   define:{MODEL_SIZES:JSON.stringify({raw:compact.length,zipped:zipped.length})}})
@@ -40,7 +42,7 @@ async function print(name){
   prints[name]=createHash('sha256').update(await readFile('dist/'+name)).digest('hex').slice(0,12)
 }
 const stamp=text=>text.replace(/(href="|src="|url\()([\w./-]+)(?=["?)])/g,(all,open,name)=>prints[name]?open+name+'?v='+prints[name]:all)
-await Promise.all(['wandelen.js','wandelen.bin','wandelen.bin.gz','licht.bin.gz','meubelhout.jpg','manrope.woff2',
+await Promise.all(['wandelen.js','wandelen.bin','wandelen.bin.gz','licht.bin.gz','bril.bin.gz','meubelhout.jpg','manrope.woff2',
   ...maps.map(name=>'maps/'+name)].map(print))
 await writeFile('dist/wandelen.css',stamp(await readFile('walk/style.css','utf8')))
 await print('wandelen.css')
