@@ -18,6 +18,8 @@ export function gardenColors(root,extra,cold={value:0}){
     const summer=m.color.clone()
     const winter=summer.clone().multiply(/^Blad/.test(m.name)?
       new T.Color(.95,.78,.95):new T.Color(1.19,.84,.93))
+    // See lighter.mjs.
+    m.userData.varies=true
     return {m,summer,winter}
   })
   return date=>{

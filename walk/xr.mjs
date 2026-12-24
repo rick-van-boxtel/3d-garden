@@ -13,16 +13,18 @@ export function stick(source){
 // pixels in each direction, `edge` how much coarser the corners of the eyes are drawn.
 export const steps=[{scale:1,edge:.25},{scale:.92,edge:.4},{scale:.84,edge:.55},{scale:.76,edge:.7},{scale:.68,edge:1},{scale:.6,edge:1}]
 export function governor(start=1){
-  let at=Math.min(steps.length-1,Math.max(0,start)),count=0,sum=0,calm=0,tries=0
+  let at=Math.min(steps.length-1,Math.max(0,start)),count=0,sum=0,calm=0,tries=0,mean=0
   return {
     get at(){return at},
+    // Pictures per second, lately.
+    get rate(){return mean?Math.round(1000/mean):0},
     // Milliseconds since the last picture, and how long one may take. Returns whether to change.
     pass(time,budget){
       // The menu of the headset was open, or the garden was still loading.
       if(!(time>0)||time>250)return false
       sum+=time
       if(++count<45)return false
-      const mean=sum/count
+      mean=sum/count
       sum=count=0
       if(mean>budget*1.12){
         calm=0
@@ -66,17 +68,17 @@ function panel(document){
 // Only request tracking in response to a gesture. A local-floor space keeps the user's
 // natural eye height. The rig provides virtual steps independent of tracking.
 // `start` gives the pose to begin with, `moved` hears where the head is.
-export async function headset({renderer,scene,rig,camera,route,start,moved,mode,prepare,message},env=globalThis){
+export async function headset({renderer,scene,rig,camera,route,start,moved,mode,message},env=globalThis){
   const button=env.document.querySelector('#vr')
   if(!env.navigator.xr||!env.isSecureContext)return
   try{if(!await env.navigator.xr.isSessionSupported('immersive-vr'))return}catch{return}
-  const xr=renderer.xr,memory='tuin33.vr'
-  let level=1
-  try{level=+(env.localStorage?.getItem(memory)??1)||0}catch{/* Start without a memory. */}
+  const xr=renderer.xr,memory='tuin33.bril'
+  let level=2,last={}
+  try{last=JSON.parse(env.localStorage?.getItem(memory))??{};level=last.level??2}catch{/* Start without a memory. */}
   xr.enabled=true
   xr.setReferenceSpaceType('local-floor')
   const head=new T.Vector3(),ahead=new T.Vector3(),origin=new T.Vector3(),dir=new T.Vector3()
-  let session,placed=false,sit=null,turned=false,held=false,help=null,helped=0,pacer=governor(level),live=true
+  let session,placed=false,sit=null,turned=false,held=false,help=null,helped=0,pacer=governor(level),size=1
   const look=()=>{
     rig.updateMatrixWorld(true)
     head.copy(camera.position)
@@ -193,29 +195,32 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
     const views=frame?.getViewerPose(xr.getReferenceSpace())?.views??[]
     for(const view of views)view.requestViewportScale?.(Math.min(1,scale/size))
   }
-  // The width of the picture for one eye tells whether the browser really does that. If not,
-  // the next visit starts with a smaller picture.
-  const wide=()=>xr.getCamera?.().cameras[0]?.viewport.z??0
-  let size=1,full=0,hurry=false
-  // Do the slow part while the user is still choosing a season, and at full speed once
-  // someone waits for it.
-  prepare?.(()=>hurry?null:new Promise(done=>setTimeout(done,4))).catch(()=>{/* Tried again on the way in. */})
+  // How it went last time, for a question about a slow or empty picture.
+  function report(){
+    env.document.querySelector('#support').textContent='VR is beschikbaar. Kies eerst je tuinversie, seizoen en startplek. Sluit deze uitleg en tik op VR.'+
+      (last.rate?` Vorige keer: ${last.rate} beelden per seconde, scherpte ${Math.round(steps[level].scale*100)}%.`:'')+(last.error?` Fout: ${last.error}`:'')
+  }
+  function keep(){try{env.localStorage?.setItem(memory,JSON.stringify(last))}catch{/* Nothing to compare with next time. */}}
   button.hidden=false
-  env.document.querySelector('#support').textContent='VR is beschikbaar. Kies eerst je tuinversie, seizoen en startplek. Sluit deze uitleg en tik op VR.'
+  report()
   button.onclick=async()=>{
-    button.disabled=hurry=true
+    button.disabled=true
     session=null
     try{
       session=await env.navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor']})
-      await prepare?.()
+      // From here on the headset shows its own loading screen until the first picture. So
+      // wait for nothing else: a promise that hangs would keep the user there forever.
       pacer=governor(level)
-      // Sharper than the standard of the browser. The steps above lower it where needed.
-      size=live?1:steps[pacer.at].scale
+      size=steps[pacer.at].scale
       xr.setFramebufferScaleFactor(1.2*size)
-      const rates=session.supportedFrameRates
-      if(rates&&Array.from(rates).includes(72))await session.updateTargetFrameRate(72).catch(()=>{})
+      last={level}
       await xr.setSession(session)
-    }catch{
+      const rates=session.supportedFrameRates
+      if(rates&&Array.from(rates).includes(72))session.updateTargetFrameRate(72).catch(()=>{/* Keeps its own pace. */})
+    }catch(e){
+      last.error=String(e?.message??e).slice(0,160)
+      keep()
+      report()
       if(session)await session.end().catch(()=>{})
       message('VR kon niet starten. Controleer de toestemming en de vloerinstelling van je bril.')
     }finally{button.disabled=false}
@@ -230,17 +235,17 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
     for(const {ring,beam} of controllers)ring.visible=beam.visible=false
     if(help)help.visible=false
     level=pacer.at
-    if(size===1&&steps[level].scale<1&&full)live=wide()<full*.98
-    try{env.localStorage?.setItem(memory,level)}catch{/* Find out again next time. */}
+    last={...last,level,rate:pacer.rate}
+    keep()
+    report()
     mode(false)
   })
   // Call this before every picture in the headset.
-  return (time,passed=0,frame=null)=>{
+  function tick(time,passed,frame){
     // The first picture tells where the head is. Then stand where the walk was.
     if(!placed){
       if(!camera.position.lengthSq())return
       placed=true
-      full=wide()
       const pose=start()
       look()
       spin(pose.yaw-facing())
@@ -274,5 +279,14 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
       else own.ring.visible=own.beam.visible=false
     }
     if(pacer.pass(passed,1000/(session?.frameRate||72)))sharpness(frame)
+  }
+  // Whatever goes wrong here, the picture itself must go on.
+  return (time,passed=0,frame=null)=>{
+    try{tick(time,passed,frame)}catch(e){
+      if(last.error)return
+      last.error=String(e?.message??e).slice(0,160)
+      keep()
+      console.error(e)
+    }
   }
 }

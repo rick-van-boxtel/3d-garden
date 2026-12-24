@@ -735,6 +735,7 @@ export function ivy(root){
     // The stalks are two millimetres thick. Nobody sees them from further away.
     const stalks=new T.Mesh(petioles(part,curves),stem)
     stalks.receiveShadow=true
+    stalks.userData.near=true
     parts.push({mesh,stalks})
     group.add(mesh,stalks)
   }
