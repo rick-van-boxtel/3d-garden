@@ -4,11 +4,12 @@
 // stored in separate byte planes, which gzip handles far better than floats.
 
 // The upper floors and roof are replaced by those from neighbors.mjs.
-const replaced=/^Woning_(Rood|Voeg|Verdieping|Glas|Kit|Pan|Kader\.00)/
+// The bricks of the facade are drawn by brickwork.mjs, the wall behind them stays.
+const replaced=/^(Woning_(Rood|Voeg|Verdieping|Glas|Kit|Pan|Kader\.00)|Gevel_(Baksteen\d|Verweerd)$)/
 // The walk only reads where these leaves and twigs are and draws its own. See plants.mjs.
 const bare=/^Haag_(Blad|Tak)/
 // materials.mjs uses its own wood map instead of the one in the model.
-const wood=/^Hout/
+const wood=/^(Hout|Keramiek|Paal)/
 const scale={POSITION:1e4,NORMAL:127,TEXCOORD_0:4096}
 const size={VEC3:3,VEC2:2,SCALAR:1}
 const pad=n=>Math.ceil(n/4)*4

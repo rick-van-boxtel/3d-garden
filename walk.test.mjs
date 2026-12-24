@@ -154,7 +154,7 @@ test('Het compacte model geeft hetzelfde model terug, zonder de vervangen verdie
   const left=new Map(after.doc.nodes.map(node=>[node.name,node]))
   let gone=0
   for(const node of before.doc.nodes){
-    if(!left.has(node.name)){gone++;assert.match(node.name,/^Woning_/);continue}
+    if(!left.has(node.name)){gone++;assert.match(node.name,/^(Woning_|Gevel_(Baksteen\d|Verweerd)$)/);continue}
     const [a,b]=[before.doc.meshes[node.mesh],after.doc.meshes[left.get(node.name).mesh]].map(m=>m.primitives[0])
     assert.equal(before.doc.materials[a.material].name,after.doc.materials[b.material].name)
     const type=before.doc.accessors[a.indices].componentType===5123?Uint16Array:Uint32Array
@@ -170,7 +170,7 @@ test('Het compacte model geeft hetzelfde model terug, zonder de vervangen verdie
       assert.ok(most<=limit,node.name+' '+key+' '+most)
     }
   }
-  assert.ok(gone>5&&gone<16)
+  assert.ok(gone>5&&gone<22,gone)
   // The pictures are the originals, byte for byte. The wood map is not used here.
   assert.deepEqual(after.doc.images.map(i=>i.name).sort(),['dakgrind','gras','grond','klei','steen'])
   for(const picture of after.doc.images){

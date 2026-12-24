@@ -15,7 +15,12 @@ import {clothMaps} from './cloth.mjs'
 import {craft} from './craft.mjs'
 import {interior,openHouse,openUpper} from './house.mjs'
 import {skies,conditions} from './conditions.mjs'
-import {fenceDetail} from './fence.mjs'
+import {fenceDetail,weatheredFence} from './fence.mjs'
+import {backing,brickwork} from './brickwork.mjs'
+import {garageDoor} from './garage.mjs'
+import {burning,lantern,lit,wallCube} from './lantern.mjs'
+import {edgePath,layTiles} from './paths.mjs'
+import {meshFence,pipes} from './hardware.mjs'
 import {gardenColors} from './foliage.mjs'
 import {climber,ivy,leafUniforms} from './plants.mjs'
 import {lawn as grass} from './lawn.mjs'
@@ -111,6 +116,8 @@ async function start(){
   const model=await load()
   const {scene:root}=await new GLTFLoader().parseAsync(fitModel(model,base,L),'')
   await progress.step('house')
+  garageDoor(root,L,transforms(base,L).Gevel)
+  const outside=[lantern(root,L),wallCube(root,L,transforms(base,L).Gevel)]
   const {door,panes}=openHouse(root,L)
   const [{lucht,reflect,textures},cloth]=await Promise.all([surfaces(root,panes),clothMaps()])
   const room=interior(L,textures,cloth)
@@ -136,8 +143,18 @@ async function start(){
   tieDown(plan.pergola)
   const foliage={druif:climber(layer,layer.plant('druif'),'druif')}
   const blades=grass(L,plan.shelter),hedge=ivy(root)
-  const lawn=gardenColors(root,[blades.meshes[0].material,...hedge.materials])
-  scene.add(fenceDetail(root,base.FH,maps.Achter[1]))
+  const lawn=gardenColors(root,[blades.meshes[0].material,...hedge.materials],hedge.cold)
+  const boards=weatheredFence(root,textures)
+  backing(root,L)
+  root.add(brickwork(L,textures))
+  layTiles(root)
+  edgePath(root,L)
+  meshFence(root)
+  pipes(root)
+  root.traverse(o=>{
+    if(o.isMesh&&(/^(Garagedeur_(Kozijn|Blad)|Gevel_Metselwerk)$/.test(o.name)||/^(Regenpijp|Keramiek\d)$/.test(o.material.name)))lit(o.material)
+  })
+  scene.add(fenceDetail(root,base.FH,maps.Achter[1],boards))
   const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight(0xfffcf6,0xcac1aa,1.52)
   const ray=new T.Vector3()
   const sky=skyDome(lucht,ray)
@@ -412,6 +429,7 @@ async function start(){
     room.uniforms.street.value.setRGB(.93,.97,1).multiplyScalar(level)
     const {direct,diffuse,cloud}=skies[settings.weather]
     sky.material.uniforms.overcast.value=cloud
+    for(const lamp of outside)lamp.burn(burning(ray.y,cloud),1-day)
     sun.intensity*=direct
     ambient.intensity*=diffuse
     ambient.color.lerp(neutral,cloud*day)

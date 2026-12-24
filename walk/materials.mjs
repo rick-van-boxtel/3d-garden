@@ -3,7 +3,7 @@ import * as T from 'three'
 export async function surfaces(root,windows=[]){
   const textures={}
   const loader=new T.TextureLoader()
-  await Promise.all(['douglas','nerf','korrel','mat','lucht'].map(async name=>{
+  await Promise.all(['douglas','nerf','korrel','mat','lucht','planken','planken-nerf','beton','steen','steen-vorm','tegel'].map(async name=>{
     const t=await loader.loadAsync('maps/'+name+'.webp')
     t.wrapS=t.wrapT=T.RepeatWrapping
     t.flipY=false
@@ -15,7 +15,8 @@ export async function surfaces(root,windows=[]){
   textures.floor.colorSpace=T.SRGBColorSpace
   textures.floor.anisotropy=4
   const {douglas,nerf,korrel,mat,lucht}=textures
-  douglas.colorSpace=T.SRGBColorSpace
+  for(const name of ['douglas','planken','beton','tegel'])textures[name].colorSpace=T.SRGBColorSpace
+  for(const name of ['planken','planken-nerf','beton','steen','steen-vorm','tegel'])textures[name].anisotropy=8
   const materials=new Set(),panes=[]
   root.traverse(o=>{
     if(!o.isMesh)return
@@ -43,8 +44,17 @@ export async function surfaces(root,windows=[]){
       const scale=tile?.26:.82
       m.normalScale.set(scale,-scale)
       m.roughness=tile?.76:1
-      if(tile)m.color.multiplyScalar(1.13)
+      // GeoCeramica Must Sand: cloudy beige to cream, each tile a little different.
+      if(tile){
+        m.map=textures.tegel
+        m.color.setRGB(...[[1.03,.975,.88],[.985,.94,.87],[1.06,1.01,.925]][m.name.at(-1)])
+      }
+      // GeoRetron Privato Ammersoyen: an even brown black.
+      if(m.name.startsWith('Klinker'))m.color.setRGB(.205,.200,.196).multiplyScalar(.90+.07*m.name.at(-1))
     }
+    // The joints between the tiles are nearly black.
+    if(m.name==='Voeg')m.color.setRGB(.016,.016,.017)
+    if(m.name==='Deur')m.color.setRGB(.132,.156,.161)
     if(m.name==='Gras'){
       m.bumpMap=m.map
       m.bumpScale=.009
