@@ -252,6 +252,7 @@ test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{
   rig.add(camera)
   const button={hidden:true},support={},store={}
   const pen=new Proxy({},{get:(_,k)=>k==='fillStyle'||k==='font'?'':()=>{},set:()=>true})
+  const scales=[]
   let requests=0,mode=false,pose
   const env={document:{querySelector:s=>s==='#vr'?button:support,createElement:()=>({getContext:()=>pen})},isSecureContext:true,
     localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=v},
@@ -263,7 +264,7 @@ test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{
       return {supportedFrameRates:[72],updateTargetFrameRate:()=>new Promise(()=>{})}
     }}}}
   Object.assign(xr,{setReferenceSpaceType:type=>assert.equal(type,'local-floor'),
-    setFramebufferScaleFactor:()=>{},getController:i=>controller[i],
+    setFramebufferScaleFactor:v=>scales.push(v),setFoveation:v=>assert.equal(v,0),getCamera:()=>({cameras:[{viewport:{z:2448,w:2693}}]}),getController:i=>controller[i],
     setSession:async()=>xr.dispatchEvent({type:'sessionstart'})})
   const start={x:4,z:6,yaw:0}
   const tick=await headset({renderer:{xr},scene,rig,camera,route:()=>proposed,start:()=>start,moved:p=>pose=p,mode:v=>mode=v,message:assert.fail},env)
@@ -303,7 +304,7 @@ test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{
   xr.dispatchEvent({type:'sessionend'})
   assert.equal(mode,false)
   assert.ok(rings.every(o=>!o.visible))
-  assert.ok('tuin33.scherpte' in store)
+  assert.ok('tuin33.beeld' in store)
   await button.onclick()
   tick(.02)
   close(pose.x,7.35);close(rig.position.y,.10)
@@ -314,6 +315,18 @@ test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{
   assert.ok(rings[0].visible&&rings[0].position.y>.10)
   hand.dispatchEvent({type:'select'})
   close(pose.x,rings[0].position.x);close(pose.z,rings[0].position.z)
+  // A picks the next sharpness, once per press, and remembers it.
+  source[1].gamepad.buttons[4]={pressed:true}
+  tick(.02);tick(.02)
+  source[1].gamepad.buttons[4]={pressed:false}
+  tick(.02)
+  xr.dispatchEvent({type:'sessionend'})
+  assert.equal(JSON.parse(store['tuin33.beeld']).level,1)
+  assert.match(support.textContent,/Scherpte midden · 2448 × 2693/)
+  await button.onclick()
+  tick(.02)
+  // This headset kept drawing all of it, so the next picture is made smaller.
+  assert.deepEqual([scales[0],scales.at(-1)],[1.7,1.4])
   // A mistake along the way may not stop the picture, but the next visit should tell.
   const {error}=console
   console.error=()=>{}
@@ -324,18 +337,24 @@ test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{
   assert.equal(mode,false)
   assert.match(support.textContent,/Fout: stuk/)
 })
-test('De bril kiest zelf een resolutie die vloeiend blijft',async()=>{
+test('De bril blijft scherp en wordt alleen grover als het echt hapert',async()=>{
   const {governor,steps,stick}=await import('./walk/xr.mjs')
-  const run=(g,time,n)=>{for(let i=0;i<n;i++)g.pass(time,1000/72)}
-  const slow=governor(1)
-  run(slow,28,2000)
+  const run=(g,time,seconds)=>{for(let t=0;t<seconds*1000;t+=time)g.pass(time)}
+  // Slow while the garden is still being prepared: that says nothing.
+  const start=governor()
+  run(start,90,6)
+  run(start,13.9,60)
+  assert.equal(start.at,0)
+  assert.equal(start.rate,72)
+  // A little below the pace of the screen is no reason for a coarser picture.
+  const heavy=governor()
+  run(heavy,20,60)
+  assert.equal(heavy.at,0)
+  const slow=governor()
+  run(slow,40,60)
   assert.equal(slow.at,steps.length-1)
-  const quick=governor(1)
-  run(quick,13.9,3000)
-  assert.equal(quick.at,0)
-  const pause=governor(1)
-  run(pause,900,2000)
-  assert.equal(pause.at,1)
+  slow.choose(0)
+  assert.equal(slow.at,0)
   assert.deepEqual(stick({gamepad:{axes:[0,0,.05,-.1]}}),[0,0])
   assert.deepEqual(stick({gamepad:{axes:[0,0,0,-1]}}),[0,-1])
   assert.deepEqual(stick(undefined),[0,0])
@@ -417,7 +436,6 @@ test('De vooraf berekende vormen voor de bril kloppen en worden gebruikt',async(
 
 test('In de bril knipperen dunne vormen niet: het gaas wordt een strook en gras vervalt in de verte',async()=>{
   const {calm,lighter}=await import('./walk/lighter.mjs')
-  const {steps}=await import('./walk/xr.mjs')
   const {BufferGeometry,Float32BufferAttribute,Mesh,MeshStandardMaterial,Scene}=await import('three')
   const steel=new MeshStandardMaterial(),named=(name,o)=>Object.assign(o,{name})
   // Two wires of 30 points, one upright and one along the garden.
@@ -440,10 +458,8 @@ test('In de bril knipperen dunne vormen niet: het gaas wordt een strook en gras 
   const count=()=>twin.group.children.reduce((n,o)=>n+o.geometry.index.count,0)
   twin.near(0,1,0)
   assert.equal(count(),72)
-  twin.near(0,1,5)
+  twin.near(0,1,10)
   assert.equal(count(),36)
-  // Coarse edges flicker most, so only a headset that cannot keep up gets them.
-  assert.ok(steps.slice(0,4).every(o=>o.edge===0))
 })
 
 test('Druif en blauwe regen groeien per jaar en eindigen als volgroeide plant',()=>{

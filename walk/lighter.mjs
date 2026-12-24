@@ -7,7 +7,7 @@ import {wires} from './wires.mjs'
 // of everything that stands still for that: surfaces of the same material become one mesh,
 // cut into cells, and each cell has plainer versions for a distance. A version differs
 // from the original by less than a pixel of the headset from where it is used.
-export const levels=[[0,.0012],[2.6,.004],[7,.011],[16,.03]]
+export const levels=[[0,.0008],[3.5,.0025],[9,.006],[20,.015]]
 const cell=4,small=3000
 
 // Everything about a material except its colour. That moves to the points of the mesh, but
@@ -86,7 +86,7 @@ export function calm(root){
       const {normal}=o.geometry.attributes
       for(let i=0;i<normal.count;i++)normal.setXYZ(i,0,1,0)
       normal.needsUpdate=true
-      o.userData.until=1
+      o.userData.until=2
     }
     const soft={Terras_Kit:'#5d6162',Terras_Voeg:'#5b564d'}[o.name]
     if(!soft)return
