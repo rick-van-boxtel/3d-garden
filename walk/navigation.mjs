@@ -1,5 +1,6 @@
 import * as house from './house-plan.mjs'
 import {vegetablePlot} from '../vegetable-plan.mjs'
+import {olivePlan} from '../style-plan.mjs'
 
 // Floor coordinates in metres. Only the virtual camera moves, never the plot.
 export const ground=.05, eye=1.61
@@ -13,6 +14,8 @@ export function route(L,plan,sets,proposed){
   if(front&&p.valid){
     for(const [x,z] of p.posts)box(x,z,.12,.12)
     if(d.fits)box(d.x,d.z,d.length,d.back-d.front)
+    const tree=olivePlan(L,plan,sets)
+    if(tree.valid)box(tree.x,tree.z,2*tree.radius,2*tree.radius)
   }
   if(corner&&s.valid){
     for(const [x,z] of s.posts)box(x,z,.12,.12)

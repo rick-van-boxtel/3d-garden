@@ -154,6 +154,7 @@ export function designLayer(model,redraw,craft=null){
         mesh.castShadow=mesh.receiveShadow=true
         mesh.userData.design=key
         mesh.userData.roof=roof
+        mesh.userData.finish=finish
         mesh.userData.stone=finish.startsWith("Keramiek")||finish==="Voeg"||finish==="Naad"
         root.add(mesh)
       }

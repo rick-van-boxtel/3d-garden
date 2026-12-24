@@ -111,12 +111,34 @@
   </section>
   <section id="garden" class="sheet" aria-label="Tuin" hidden>
     <div class="heading">
+      <button class="tab" aria-controls="style">Stijl</button>
       <button class="tab" aria-controls="canopy">Klimplant</button>
       <button class="tab" aria-controls="cover">Schaduwdoek</button>
       <button class="tab" aria-controls="plot">Moestuin</button>
       <button class="close" aria-label="Tuin sluiten"><i data-icon="close"></i></button>
     </div>
-    <div id="canopy" class="page">
+    <div id="style" class="page">
+      <div id="finish" class="rows">
+        <div class="row"><h3>Afwerking</h3>
+          <div class="choice two" role="group" aria-label="Afwerking van pergola en overkapping">
+            <button data-look="hout">Warm hout</button>
+            <button data-look="zwart">Zwart en hout</button>
+          </div>
+        </div>
+        <div id="floors" class="row"><h3>Vloer</h3>
+          <div class="choice two" role="group" aria-label="Vloer van de overkapping en het pad erheen">
+            <button data-floor="natuursteen">Natuursteen</button>
+            <button data-floor="travertijn">Travertijn</button>
+          </div>
+        </div>
+        <details>
+          <summary><span>Over deze keuze</span><em>Uitleg</em></summary>
+          <p id="styleNote" aria-live="polite"></p>
+        </details>
+      </div>
+      <div class="missing" hidden><p></p><button data-show="1">Toon de pergola</button></div>
+    </div>
+    <div id="canopy" class="page" hidden>
       <div id="vine" class="rows">
         <div class="row"><h3>Plant</h3>
           <div class="choice two" role="group" aria-label="Klimplant">
@@ -204,7 +226,7 @@
     <p>Sleep om rond te kijken. Tik op de grond om te lopen, gebruik de ronde knop of druk op de pijltjes of WASD.</p>
     <details>
       <summary>De tuin vergelijken</summary>
-      <p><b>Nu</b> toont je huidige tuin. <b>Pergola</b> voegt de pergola met klimplant en de eettafel toe. Bij <b>Compleet</b> zie je ook de overkapping met loungebank en de moestuin langs de hedera. De afwerking van de moestuin kies je bij <b>Tuin</b>.</p>
+      <p><b>Nu</b> toont je huidige tuin. <b>Pergola</b> voegt de pergola met klimplant en de eettafel toe. Bij <b>Compleet</b> zie je ook de overkapping met loungebank en de moestuin langs de hedera. De afwerking van de moestuin kies je bij <b>Tuin</b>. Onder <b>Stijl</b> wissel je daar het hout, de vloer van de overkapping en het scherm naast de tafel.</p>
       <p>Kies bij <b>Plekken</b> een bestemming of tik op de plattegrond. Kies Woonkamer om terug te keren naar het beginbeeld. De tuindeur opent vanzelf.</p>
     </details>
     <details>

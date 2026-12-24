@@ -24,6 +24,7 @@ import {breeze} from './breeze.mjs'
 import {skylight,front} from './house-plan.mjs'
 import {temporaryShade} from './cover.mjs'
 import {vegetables} from './vegetables.mjs'
+import {finishes} from './look.mjs'
 import {blocked} from '../shade.mjs'
 import study from '../model/light/shade.json'
 import {shadows} from './shadows.mjs'
@@ -118,6 +119,7 @@ async function start(){
   const sets=placement(L,plan)
   layer.rebuild(plan,'druif',{...sets,styles:{pergola:'zwart',shelter:'zwart'}})
   const temporary=temporaryShade(plan),plot=vegetables(L,root,textures,cloth,settings.garden,settings.bare)
+  const finish=finishes(L,plan,sets,layer,textures,cloth)
   await progress.step('street')
   const context=surroundings(base),houses=neighborhood(base)
   context.moveFence(L.D)
@@ -139,7 +141,7 @@ async function start(){
   const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight(0xfffcf6,0xcac1aa,1.52)
   const ray=new T.Vector3()
   const sky=skyDome(lucht,ray)
-  scene.add(root,room.group,layer.root,temporary.root,plot.group,houses.group,sun,sun.target,ambient,sky,hedge.group,...blades.meshes)
+  scene.add(root,room.group,layer.root,temporary.root,plot.group,finish.group,houses.group,sun,sun.target,ambient,sky,hedge.group,...blades.meshes)
   scene.fog=new T.FogExp2(0xd3e0e6,.012)
   sun.target.position.set((L.X+L.left)/2,1.3,(L.D-front)/2)
   sun.castShadow=true
@@ -151,7 +153,7 @@ async function start(){
   renderer.shadowMap.type=T.PCFSoftShadowMap
   await progress.step('light')
   room.group.userData.shadowGrid=.02
-  const cast=await shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door,hedge.group],layers:[layer.root,temporary.root,plot.group]},progress.pass)
+  const cast=await shadows(renderer,sun,{fixed:[root,room.group,context.group],moving:[door,hedge.group],layers:[layer.root,temporary.root,plot.group,finish.group]},progress.pass)
   // The simple ivy has served its purpose, for the shadows and as an example.
   for(const o of hedge.hidden)o.removeFromParent()
   // Light from the sky, the windows and the surroundings. See bake.mjs.
@@ -286,6 +288,10 @@ async function start(){
   const beds={'stuc-schors':'Gestucte muurtjes van 12 cm dik met een deksteen, en boomschors tot onder de klimop.',
     stuc:'Gestucte muurtjes van 12 cm dik met een deksteen, en licht split tot onder de klimop.',
     hout:'Houten planken geven ongeveer de helft meer teeltgrond dan de muurtjes. Boomschors loopt door tot onder de klimop.'}
+  const looksNote={hout:'Balken, palen, wanden en plafond van hetzelfde warme hout.',
+    zwart:'Zwart gebeitste balken en palen, met latten en wanden van warm hout.'}
+  const floorNote={natuursteen:'Onregelmatige platte stenen met brede, lichte voegen, en losse stapstenen in het gras.',
+    travertijn:'Lichte travertijn in verschillende maten door elkaar, met stapstenen uit één stuk.'}
   const slider=$('#time'),year=$('#year')
   const write=(selector,text)=>{
     const node=$(selector)
@@ -306,6 +312,7 @@ async function start(){
     const years=grown??reach(age,date,species),size=years>=growth[species].full?Infinity:years,crop=harvest(size,species)
     layer.grow(size)
     layer.display(p,s,plant.leaves*density(size,species),false,false,plant.clusters*crop,plant.buds*crop,{}, {},plant.canes)
+    finish.show(settings,p,s)
     foliage[species](date,plant.growth,size)
     plot.show(date,phase>1)
     const there=phase>1&&plot.plot.valid
@@ -313,6 +320,11 @@ async function start(){
     $('#beds').hidden=!there
     write('#gardenNote',beds[settings.garden])
     missing('#plot',there,phase>1,'Je ziet de moestuin bij Compleet.','De moestuin past niet binnen je opgeslagen maten.')
+    for(const key of ['look','floor'])for(const b of document.querySelectorAll(`[data-${key}]`))b.setAttribute('aria-pressed',String(b.dataset[key]===settings[key]))
+    $('#finish').hidden=!p&&!s
+    $('#floors').hidden=!s
+    write('#styleNote',[looksNote[settings.look],s&&floorNote[settings.floor]].filter(Boolean).join(' '))
+    missing('#style',p||s,phase>0,'Hiervoor heb je de pergola nodig.','Pergola en overkapping passen niet binnen je opgeslagen maten.')
     // Sky light through the glazing, relative to the garden without pergola.
     share=skylight(s?2:p?1:0,size===Infinity?plant:{leaves:layer.cover(),canes:plant.canes&&size>2},species)
     // The cover takes its share of what the vine lets through.
@@ -458,6 +470,11 @@ async function start(){
   for(const b of document.querySelectorAll('[data-garden]'))b.onclick=()=>{
     settings.garden=b.dataset.garden
     for(const o of plot.use(settings.garden))outdoor.apply(o.material)
+    season()
+    shine(playing?.part)
+  }
+  for(const key of ['look','floor'])for(const b of document.querySelectorAll(`[data-${key}]`))b.onclick=()=>{
+    settings[key]=b.dataset[key]
     season()
     shine(playing?.part)
   }
@@ -792,6 +809,8 @@ async function start(){
     outdoor.apply(o.material)
     inGarden.push(o)
   }
+  for(const m of finish.materials)outdoor.apply(m)
+  inGarden.push(...finish.group.children.filter(o=>!o.userData.leafy))
   outdoor.apply(blades.meshes[0].material,true)
   baked=await bake(renderer,{L,plan,garden:inGarden,room:room.group.children,casters:cast.casters(),
     outdoor:outdoor.uniforms,indoor:room.uniforms},progress.part,store)

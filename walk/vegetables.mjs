@@ -5,6 +5,7 @@ import {bed,compost,head,rack,season,styles,vegetablePlot} from '../vegetable-pl
 import {V,board,kit,seeded} from './cloth.mjs'
 import {look as leafLook,pictures,planting} from './crops.mjs'
 import {leafMaps} from './leaf-maps.mjs'
+import {loose} from './paving.mjs'
 import {broad,foliage,plainer,repeated} from './plants.mjs'
 
 // The vegetable garden in the walk: beds, climbing racks, compost and wheelie bins, and
@@ -63,65 +64,6 @@ function block(x,x1,y,y1,z,z1,r){
   }
   return g
 }
-// What lies on the paths, seen from above: chips of bark or broken stone. One picture for
-// the colour and one for the relief, which repeat every 80 cm.
-function loose(kind){
-  const n=1024,pictures=[0,1].map(()=>{
-    const canvas=document.createElement('canvas')
-    canvas.width=canvas.height=n
-    return canvas.getContext('2d',{willReadFrequently:true})
-  }),[colour,height]=pictures,random=seeded(kind==='schors'?71:72),bark=kind==='schors'
-  colour.fillStyle=bark?'#2c1d13':'#8d8371'
-  height.fillStyle='#000'
-  for(const c of pictures)c.fillRect(0,0,n,n)
-  const tones=bark?['#5a3b26','#6d4a30','#7d583b','#4a3020','#8c6a49','#5f4531']:['#d9cdb4','#cbbd9f','#e6dcc6','#bfb399','#d2c3a8','#efe7d6','#b3a88f']
-  const total=bark?5200:15000
-  for(let i=0;i<total;i++){
-    const long=bark?random(16,58):random(7,15),wide=bark?random(6,17):long*random(.62,.95),x=random(0,n),y=random(0,n),a=random(0,6.3),level=Math.round(40+205*i/total)
-    const corners=bark?7:6,shape=Array.from({length:corners},(_,k)=>[Math.cos(k*2*Math.PI/corners)*long/2*random(.8,1.1),Math.sin(k*2*Math.PI/corners)*wide/2*random(.75,1.1)])
-    const tone=tones[Math.floor(random(0,tones.length-.001))],slope=random(-26,26)
-    for(const dx of [-n,0,n])for(const dy of [-n,0,n]){
-      if(x+dx<-40||x+dx>n+40||y+dy<-40||y+dy>n+40)continue
-      for(const c of pictures){
-        c.setTransform(Math.cos(a),Math.sin(a),-Math.sin(a),Math.cos(a),x+dx,y+dy)
-        c.beginPath()
-        for(const [u,v] of shape)c.lineTo(u,v)
-        c.closePath()
-      }
-      colour.fillStyle=tone
-      colour.fill()
-      colour.lineWidth=1.2
-      colour.strokeStyle=bark?'#1c110a80':'#6b604c66'
-      colour.stroke()
-      const g=height.createLinearGradient(-long/2,0,long/2,0)
-      for(const [t,l] of [[0,level-slope],[1,level+slope]]){
-        const q=Math.max(0,Math.min(255,Math.round(l)))
-        g.addColorStop(t,`rgb(${q},${q},${q})`)
-      }
-      height.fillStyle=g
-      height.fill()
-    }
-  }
-  const h=height.getImageData(0,0,n,n).data,normal=new Uint8Array(n*n*4),at=(x,y)=>h[4*(((y+n)%n)*n+(x+n)%n)]
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    const dx=(at(x-1,y)-at(x+1,y))/70,dy=(at(x,y-1)-at(x,y+1))/70,l=127.5/Math.hypot(dx,dy,1),o=4*(y*n+x)
-    normal[o]=127.5+dx*l;normal[o+1]=127.5+dy*l;normal[o+2]=127.5+l;normal[o+3]=255
-  }
-  const texture=data=>{
-    const t=new T.DataTexture(data,n,n)
-    t.wrapS=t.wrapT=T.RepeatWrapping
-    t.magFilter=T.LinearFilter
-    t.minFilter=T.LinearMipmapLinearFilter
-    t.generateMipmaps=true
-    t.anisotropy=8
-    t.needsUpdate=true
-    return t
-  }
-  const map=texture(new Uint8Array(colour.getImageData(0,0,n,n).data.buffer))
-  map.colorSpace=T.SRGBColorSpace
-  return {map,normalMap:texture(normal)}
-}
-
 function timberwork(plot,style,bare){
   const {add,rod,finish}=kit(),random=seeded(907)
   for(let i=0;i<4;i++)random()
