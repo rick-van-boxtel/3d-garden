@@ -5,7 +5,7 @@ import {topMesh} from '../furniture.mjs'
 import {board,joined,kit,pad,pillow,seeded,weave,loops} from './cloth.mjs'
 import {sofa,pillows} from './sofa.mjs'
 import {probeCode} from './bake.mjs'
-import {west,east,floor,ceiling,inner,front,kitchenWindow as K,pieces} from './house-plan.mjs'
+import {west,east,floor,ceiling,inner,front,kitchenWindow as K,pieces,recess} from './house-plan.mjs'
 
 // --- Openings in the existing shell -------------------------------------------------
 
@@ -287,7 +287,7 @@ export function interior(L,textures,cloth){
   for(const [a,b,c,d] of [[west,K.x1,P,top],[K.x2,6.82,P,top],[K.x1,K.x2,P,K.low],[K.x1,K.x2,K.high,top]])
     span('Muur',a,b,front,back,c,d)
   // Behind the garage door, so the opaque glass has nothing bright behind it.
-  span('Garage',.02,west-.2,.14,.2,0,top)
+  span('Garage',.02,west-.2,.14+recess,.2+recess,0,top)
   for(const x of [west,east-.014])span('Plint',x,x+.014,inner,x===west?8.15:5.75,P,P+.088)
   for(const [a,b] of [[west,L.glass],[L.end,east]])span('Plint',a,b,inner,inner+.016,P,P+.088)
   span('Plint',8.286,8.3,5.75,7.76,P,P+.088)

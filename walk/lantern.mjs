@@ -71,9 +71,9 @@ export function lantern(root,L){
 
 // The cube throws its light up and down along the wall, in the shape of an hourglass.
 export function wallCube(root,L,[X]){
-  const x=X(8.905),add=adder(root,'Kubus_')
-  const h=L.doorTop-.32,s=cubeSize/2,wall=.003,z=s+.004
-  const steel=clear(root,(a,b)=>Math.abs(a-x)<.09&&b>h-.45&&b<h+.1).clone()
+  const x=X(8.865),add=adder(root,'Kubus_')
+  const h=L.doorTop-.26,s=cubeSize/2,wall=.003,z=s+.004
+  const steel=clear(root,(a,b)=>Math.abs(a-x)<.13&&b>h-.51&&b<h+.1).clone()
   steel.name='Kubuslamp'
   steel.color.setRGB(.022,.023,.026)
   steel.metalness=.1

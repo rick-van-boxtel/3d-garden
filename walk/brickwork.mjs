@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {recess} from './house-plan.mjs'
+import {beyond} from './frontage.mjs'
 
 // The facade as it is built: hand-formed bricks of about 205 x 48 mm in a loose bond of
 // stretchers and headers, with grey joints. The walls are flat and the shader lays the
@@ -66,10 +68,10 @@ export function brickMaterial({steen,'steen-vorm':shape}){
 // [from, to, bottom, top]. The reveals are the thin sides next to the frames.
 export function facade(L){
   const top=L.H-.065
-  return [[0,L.grey,0,top],[L.grey,L.greyEnd,L.doorTop,top],[L.greyEnd,L.glass,0,top],[L.glass,L.end,L.doorTop,top],[L.end,L.W,0,top]]
+  return [[0,L.grey,0,top],[L.grey,L.greyEnd,L.doorTop,top],[L.greyEnd,L.glass,0,top],[L.glass,L.end,L.doorTop,top],[L.end,L.W+beyond,0,top]]
 }
 export function brickwork(L,textures){
-  const position=[],normal=[],index=[],deep=-.03
+  const position=[],normal=[],index=[],deep=-.03-recess
   // A grid of about 25 cm, for the soft light that bake.mjs stores per point.
   function face(origin,u,v,n){
     const long=w=>Math.hypot(...w),a=Math.max(1,Math.ceil(long(u)/.25)),b=Math.max(1,Math.ceil(long(v)/.25)),first=position.length/3
@@ -102,8 +104,8 @@ export function brickwork(L,textures){
     }
   }
   // The edge of the roof stands out a little. The brickwork runs up to the white trim.
-  face([0,L.H-.121,.0165],[L.W,0,0],[0,.05,0],[0,0,1])
-  face([0,L.H-.121,0],[L.W,0,0],[0,0,.0165],[0,-1,0])
+  face([0,L.H-.121,.0165],[L.W+beyond,0,0],[0,.05,0],[0,0,1])
+  face([0,L.H-.121,0],[L.W+beyond,0,0],[0,0,.0165],[0,-1,0])
   const g=new T.BufferGeometry().setIndex(index)
   g.setAttribute('position',new T.Float32BufferAttribute(position,3))
   g.setAttribute('normal',new T.Float32BufferAttribute(normal,3))
@@ -120,7 +122,7 @@ export function backing(root,L){
   const p=mesh.geometry.attributes.position,old=mesh.geometry.index.array,keep=[]
   for(let i=0;i<old.length;i+=3){
     const [a,b,c]=[0,1,2].map(k=>p.getX(old[i+k]))
-    if(Math.max(a,b,c)-Math.min(a,b,c)<1e-4&&a>.01&&a<L.W-.01)continue
+    if(Math.max(a,b,c)-Math.min(a,b,c)<1e-4&&a>.01&&a<L.W+beyond-.01)continue
     keep.push(old[i],old[i+1],old[i+2])
   }
   mesh.geometry.setIndex(keep)

@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {BoxGeometry,BufferAttribute,Group,Mesh,MeshStandardMaterial} from 'three'
 import {layout} from './measurements.mjs'
 import {facade} from './walk/brickwork.mjs'
+import {beyond} from './walk/frontage.mjs'
 import {boxPoints,eachBox,keepBoxes} from './walk/fence.mjs'
 import {edgePath} from './walk/paths.mjs'
 
@@ -15,10 +16,10 @@ test('Het metselwerk sluit aan op deur, pui en dakrand, ook met eigen maten',()=
       assert.ok(b>a&&high>low)
       assert.equal(a,i?parts[i-1][1]:0)
     })
-    assert.equal(parts.at(-1)[1],L.W)
+    assert.equal(parts.at(-1)[1],L.W+beyond)
     const area=parts.reduce((sum,[a,b,low,high])=>sum+(b-a)*(high-low),0)
     const open=(L.greyEnd-L.grey+L.end-L.glass)*L.doorTop
-    assert.ok(Math.abs(area-(L.W*(L.H-.065)-open))<1e-9)
+    assert.ok(Math.abs(area-((L.W+beyond)*(L.H-.065)-open))<1e-9)
   }
 })
 // Boxes with as many points as those of the model.

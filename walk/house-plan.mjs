@@ -1,6 +1,9 @@
 // Ground floor in the garden frame. Same room as model/room.py, used by the light study.
 // Distances into the house count from the rear wall: z = -d.
 export const west=3.935,east=9.335,floor=.10,ceiling=2.72,inner=.35,front=11.65
+// How far the frames of both garden doors stand back in the brickwork, more than in the
+// model. Read from photographs.
+export const recess=.075
 // Kitchen window at the street side, shared with model/interior/room.py.
 export const kitchenWindow={x1:4.62,x2:6.02,low:1.20,high:2.60}
 

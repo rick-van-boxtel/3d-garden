@@ -62,6 +62,69 @@ export function keepBoxes(mesh,test){
   eachBox(mesh,box=>{if(test(box))kept.add(box.index)})
   mesh.geometry.setIndex(Array.from(mesh.geometry.index.array).filter(i=>kept.has(Math.floor(i/boxPoints))))
 }
+// Right of the gate the real fence has panels of 12, 10 and 10 boards, counted on
+// photographs. In the model the last panel has 8. Two posts move for that, and the boards
+// are spread evenly. With a very different width of the garden the model stays as it is.
+export const panelBoards=[12,10,10]
+export function realPanels(root){
+  const meshes=[],posts=[],caps=[]
+  root.traverse(o=>{
+    if(!o.isMesh||!o.name.startsWith('Achter_'))return
+    if(o.geometry.attributes.position.count%boxPoints)caps.push(o)
+    else meshes.push(o)
+  })
+  for(const o of meshes)if(o.name==='Achter_Paal')eachBox(o,b=>{if(b.max[1]-b.min[1]>1)posts.push({o,...b})})
+  posts.sort((a,b)=>a.min[0]-b.min[0])
+  const row=posts.slice(-4),board=.145,total=panelBoards.reduce((a,b)=>a+b)
+  if(posts.length<6)return false
+  const post=row[0].max[0]-row[0].min[0],from=row[0].max[0],room=row[3].min[0]-from-2*post
+  const gap=(room-total*board)/(total-panelBoards.length)
+  if(gap<.02||gap>.07)return false
+  const old=row.slice(1).map((p,i)=>[row[i].max[0],p.min[0]]),fresh=[]
+  let x=from
+  for(const n of panelBoards){const to=x+n*board+(n-1)*gap;fresh.push([x,to]);x=to+post}
+  const slide=(g,first,count,dx)=>{const p=g.attributes.position;for(let i=first;i<first+count;i++)p.setX(i,p.getX(i)+dx)}
+  // Board number k of the front row starts at k pitches, the back row half a pitch further.
+  const pitch=board+gap,spare=[]
+  const seen=old.map(()=>[[],[]])
+  for(const o of meshes)eachBox(o,b=>{
+    const mid=(b.min[0]+b.max[0])/2,i=old.findIndex(([a,c])=>mid>a&&mid<c)
+    if(i<0)return
+    if(b.max[0]-b.min[0]<.5&&b.max[1]-b.min[1]>1)seen[i][b.max[2]<row[0].min[2]+.045?0:1].push({o,...b})
+    else{
+      // Rails, bottom boards and caps run from post to post.
+      const p=o.geometry.attributes.position,middle=(old[i][0]+old[i][1])/2
+      for(let k=b.first;k<b.first+boxPoints;k++){const s=p.getX(k)<middle?0:1;p.setX(k,p.getX(k)+fresh[i][s]-old[i][s])}
+    }
+  })
+  for(const [i,rows] of seen.entries())for(const [back,list] of rows.entries()){
+    list.sort((a,b)=>a.min[0]-b.min[0])
+    const n=panelBoards[i]-back,at=k=>fresh[i][0]+k*pitch+back*pitch/2
+    list.forEach((b,k)=>{if(k<n)slide(b.o.geometry,b.first,boxPoints,at(k)-b.min[0])})
+    for(let k=list.length;k<n;k++){const b=list[k%list.length];spare.push({...b,dx:at(k)-at(k%list.length)})}
+  }
+  for(const {o,first,dx} of spare){
+    const g=o.geometry,n=g.attributes.position.count,inside=Array.from(g.index.array).filter(i=>i>=first&&i<first+boxPoints)
+    for(const [name,a] of Object.entries(g.attributes)){
+      const w=a.itemSize,array=new a.array.constructor((n+boxPoints)*w)
+      array.set(a.array)
+      array.set(a.array.subarray(first*w,(first+boxPoints)*w),n*w)
+      g.setAttribute(name,new T.BufferAttribute(array,w,a.normalized))
+    }
+    g.setIndex([...g.index.array,...inside.map(i=>i-first+n)])
+    slide(g,n,boxPoints,dx)
+  }
+  row.slice(1,3).forEach((b,i)=>{
+    const dx=fresh[i][1]-b.min[0]
+    slide(b.o.geometry,b.first,boxPoints,dx)
+    for(const {geometry:g} of caps){
+      const p=g.attributes.position
+      for(let k=0;k<p.count;k++)if(p.getX(k)>b.min[0]-.02&&p.getX(k)<b.max[0]+.02)p.setX(k,p.getX(k)+dx)
+    }
+  })
+  for(const {geometry:g} of [...meshes,...caps])g.boundingBox=g.boundingSphere=null
+  return true
+}
 const chance=(a,b=0)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v)}
 
 // The picture holds ten planks of 145 mm by 1.8 m. Every board takes its own one, turned

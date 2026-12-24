@@ -15,12 +15,14 @@ import {clothMaps} from './cloth.mjs'
 import {craft} from './craft.mjs'
 import {interior,openHouse,openUpper} from './house.mjs'
 import {skies,conditions} from './conditions.mjs'
-import {fenceDetail,weatheredFence} from './fence.mjs'
+import {fenceDetail,weatheredFence,realPanels} from './fence.mjs'
 import {backing,brickwork} from './brickwork.mjs'
 import {garageDoor} from './garage.mjs'
 import {burning,lantern,lit,wallCube} from './lantern.mjs'
 import {edgePath,layTiles} from './paths.mjs'
-import {meshFence,pipes} from './hardware.mjs'
+import {hoseReel,pipes,tap} from './water.mjs'
+import {closeTerrace,pebbles,setBack,threshold,widen} from './frontage.mjs'
+import {meshFence} from './hardware.mjs'
 import {gardenColors} from './foliage.mjs'
 import {climber,ivy,leafUniforms} from './plants.mjs'
 import {lawn as grass} from './lawn.mjs'
@@ -121,6 +123,14 @@ async function start(){
   garageDoor(root,L,transforms(base,L).Gevel)
   const outside=[lantern(root,L),wallCube(root,L,transforms(base,L).Gevel)]
   const {door,panes}=openHouse(root,L)
+  setBack(root,L,door)
+  threshold(root,L,door)
+  widen(root,L)
+  closeTerrace(root,L)
+  pipes(root,L)
+  tap(root,L)
+  hoseReel(root,L)
+  realPanels(root)
   const [{lucht,reflect,textures},cloth]=await Promise.all([surfaces(root,panes),clothMaps()])
   const room=interior(L,textures,cloth)
   await progress.step('garden')
@@ -152,15 +162,15 @@ async function start(){
   layTiles(root)
   edgePath(root,L)
   meshFence(root)
-  pipes(root)
   root.traverse(o=>{
-    if(o.isMesh&&(/^(Garagedeur_(Kozijn|Blad)|Gevel_Metselwerk)$/.test(o.name)||/^(Regenpijp|Keramiek\d)$/.test(o.material.name)))lit(o.material)
+    if(o.isMesh&&(/^(Garagedeur_(Kozijn|Blad)|Gevel_Metselwerk)$/.test(o.name)||/^(Regenpijp\w*|Keramiek\d)$/.test(o.material.name)))lit(o.material)
   })
   scene.add(fenceDetail(root,base.FH,maps.Achter[1],boards))
   const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight(0xfffcf6,0xcac1aa,1.52)
   const ray=new T.Vector3()
   const sky=skyDome(lucht,ray)
-  scene.add(root,room.group,layer.root,temporary.root,plot.group,finish.group,houses.group,sun,sun.target,ambient,sky,hedge.group,...blades.meshes)
+  const stones=pebbles(L)
+  scene.add(root,stones,room.group,layer.root,temporary.root,plot.group,finish.group,houses.group,sun,sun.target,ambient,sky,hedge.group,...blades.meshes)
   scene.fog=new T.FogExp2(0xd3e0e6,.012)
   sun.target.position.set((L.X+L.left)/2,1.3,(L.D-front)/2)
   sun.castShadow=true
@@ -863,7 +873,7 @@ async function start(){
     outdoor.apply(o.material)
     inGarden.push(o)
   }
-  for(const m of finish.materials)outdoor.apply(m)
+  for(const m of [...finish.materials,...stones.children.map(o=>o.material)])outdoor.apply(m)
   inGarden.push(...finish.group.children.filter(o=>!o.userData.leafy))
   outdoor.apply(blades.meshes[0].material,true)
   baked=await bake(renderer,{L,plan,garden:inGarden,room:room.group.children,casters:cast.casters(),
