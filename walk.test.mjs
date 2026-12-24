@@ -402,7 +402,7 @@ test('De bril blijft scherp en wordt alleen grover als het echt hapert',async()=
   // What the user picks stays, also when it is slow. A slide show does not.
   run(heavy,33,60)
   assert.deepEqual([heavy.at,heavy.rate],[0,30])
-  run(heavy,100,2)
+  run(heavy,100,2.5)
   assert.equal(heavy.at,1)
   assert.deepEqual(stick({gamepad:{axes:[0,0,.05,-.1]}}),[0,0])
   assert.deepEqual(stick({gamepad:{axes:[0,0,0,-1]}}),[0,-1])
