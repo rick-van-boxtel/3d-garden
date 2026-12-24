@@ -372,7 +372,7 @@ export function climber(layer,mesh,species){
   const eye=new T.Vector3()
   // From a distance a leaf needs no relief and a cane fewer rings.
   show.near=(x,y,z,headset)=>{
-    const near=headset?.9:3
+    const near=headset?1.8:3
     eye.set(x,y,z)
     for(const {g} of bays)g.setIndex(shape.userData.far&&g.boundingSphere.distanceToPoint(eye)>near?shape.userData.far:shape.index)
     if(headset)large??=canes.flatMap(o=>pieced(o,2.5))
@@ -783,7 +783,7 @@ export function ivy(root){
     eye.set(x,y,z)
     for(const {mesh,stalks,shape:g,flat} of parts){
       const far=g.boundingSphere.distanceToPoint(eye)
-      mesh.geometry=headset&&far>.8?flat:g
+      mesh.geometry=headset&&far>1.5?flat:g
       g.setIndex(far>(headset?0:2.6)?shape.userData.far:shape.index)
       stalks.visible=far<(headset?.3:3.5)
     }

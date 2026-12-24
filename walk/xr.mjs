@@ -9,36 +9,33 @@ export function stick(source){
   return far<dead?[0,0]:[x,y].map(v=>v/far*Math.min(1,(far-dead)/(.95-dead)))
 }
 
-// The sharpest picture that the headset can keep up with. `scale` is the share of the
-// pixels in each direction, `edge` how much coarser the corners of the eyes are drawn.
-// Coarse edges flicker with the smallest movement: at half the pixels leaves and lines
-// flicker more than twice as much. So they come last.
-export const steps=[{scale:1,edge:0},{scale:.9,edge:0},{scale:.82,edge:0},{scale:.75,edge:0},{scale:.7,edge:.33},{scale:.62,edge:.67}]
-export function governor(start=1){
-  let at=Math.min(steps.length-1,Math.max(0,start)),count=0,sum=0,calm=0,tries=0,mean=0
+// How many pixels a picture gets in each direction, compared with what the browser finds
+// enough. The screen of a Quest 2 shows more than that: below 1.4 everything further away
+// looks blurred. The user picks one with A or X.
+export const steps=[1.7,1.4,1.15]
+export const names=['hoog','midden','laag']
+// Measures the speed. Only a picture that really stutters lowers the sharpness by itself,
+// after the first seconds, in which the garden is still being prepared.
+export function governor(start=0){
+  let at=Math.min(steps.length-1,Math.max(0,start)),total=0,count=0,sum=0,rate=0
   return {
     get at(){return at},
     // Pictures per second, lately.
-    get rate(){return mean?Math.round(1000/mean):0},
-    // Milliseconds since the last picture, and how long one may take. Returns whether to change.
-    pass(time,budget){
-      // The menu of the headset was open, or the garden was still loading.
-      if(!(time>0)||time>250)return false
+    get rate(){return rate},
+    choose(value){at=value;total=count=sum=0},
+    // Milliseconds since the last picture. Returns whether the sharpness changed.
+    pass(time){
+      // The menu of the headset was open.
+      if(!(time>0)||time>1000)return false
+      total+=time
       sum+=time
-      if(++count<45)return false
-      mean=sum/count
+      count++
+      if(sum<1000*(total>8000?4:1))return false
+      rate=Math.round(1000*count/sum)
       sum=count=0
-      if(mean>budget*1.12){
-        calm=0
-        if(at===steps.length-1)return false
-        at++
-        return true
-      }
-      // Try a sharper picture again after a while, but not over and over.
-      if(++calm<24*(1+tries)||!at||tries>2)return false
-      calm=0
-      tries++
-      at--
+      if(total<8000||rate>=40||at===steps.length-1)return false
+      at++
+      total=0
       return true
     }
   }
@@ -46,24 +43,35 @@ export function governor(start=1){
 
 function panel(document){
   const canvas=document.createElement('canvas'),c=canvas.getContext('2d')
-  canvas.width=1024;canvas.height=600
-  c.fillStyle='rgba(24,32,27,.94)'
-  c.beginPath();c.roundRect(4,4,1016,592,44);c.fill()
-  c.fillStyle='#fff'
-  c.font='600 54px Manrope,sans-serif'
-  c.fillText('Zo loop je rond',64,104)
+  canvas.width=1024;canvas.height=730
   const rows=[['Linkerstick','lopen'],['Rechterstick','opzij draait, vooruit loopt'],['Trekker','spring naar de groene ring'],
-    ['Trekker op een stoel','gaan zitten'],['B of Y','deze uitleg tonen of sluiten']]
-  rows.forEach(([key,text],i)=>{
-    c.fillStyle='#a9e39b';c.font='600 38px Manrope,sans-serif';c.fillText(key,64,196+i*82)
-    c.fillStyle='#fff';c.font='500 38px Manrope,sans-serif';c.fillText(text,484,196+i*82)
-  })
+    ['Trekker op een stoel','gaan zitten'],['A of X','andere scherpte'],['B of Y','deze uitleg tonen of sluiten']]
+  function draw(state){
+    c.clearRect(0,0,1024,730)
+    c.fillStyle='rgba(24,32,27,.94)'
+    c.beginPath();c.roundRect(4,4,1016,722,44);c.fill()
+    c.fillStyle='#fff'
+    c.font='600 54px Manrope,sans-serif'
+    c.fillText('Zo loop je rond',64,104)
+    rows.forEach(([key,text],i)=>{
+      c.fillStyle='#a9e39b';c.font='600 38px Manrope,sans-serif';c.fillText(key,64,190+i*78)
+      c.fillStyle='#fff';c.font='500 38px Manrope,sans-serif';c.fillText(text,484,190+i*78)
+    })
+    c.fillStyle='#cfd8d1';c.font='500 34px Manrope,sans-serif';c.fillText(state,64,676)
+  }
+  draw('')
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
-  const mesh=new T.Mesh(new T.PlaneGeometry(1.1,.645),new T.MeshBasicMaterial({map,transparent:true,depthTest:false,fog:false}))
+  const mesh=new T.Mesh(new T.PlaneGeometry(1.1,.784),new T.MeshBasicMaterial({map,transparent:true,depthTest:false,fog:false}))
   mesh.renderOrder=20
   mesh.visible=false
+  let shown=''
+  mesh.userData.tell=state=>{
+    if(state===shown)return
+    draw(shown=state)
+    map.needsUpdate=true
+  }
   return mesh
 }
 
@@ -74,13 +82,13 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
   const button=env.document.querySelector('#vr')
   if(!env.navigator.xr||!env.isSecureContext)return
   try{if(!await env.navigator.xr.isSessionSupported('immersive-vr'))return}catch{return}
-  const xr=renderer.xr,memory='tuin33.scherpte'
-  let level=1,last={}
-  try{last=JSON.parse(env.localStorage?.getItem(memory))??{};level=last.level??1}catch{/* Start without a memory. */}
+  const xr=renderer.xr,memory='tuin33.beeld'
+  let level=0,last={}
+  try{last=JSON.parse(env.localStorage?.getItem(memory))??{};level=last.level??0}catch{/* Start without a memory. */}
   xr.enabled=true
   xr.setReferenceSpaceType('local-floor')
   const head=new T.Vector3(),ahead=new T.Vector3(),origin=new T.Vector3(),dir=new T.Vector3()
-  let session,placed=false,sit=null,turned=false,held=false,help=null,helped=0,pacer=governor(level),size=1
+  let session,placed=false,sit=null,turned=false,held=false,help=null,helped=0,pacer=governor(level),pushed=false,room=steps[0],wide=0
   const look=()=>{
     rig.updateMatrixWorld(true)
     head.copy(camera.position)
@@ -191,16 +199,23 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
     helped=0
   }
   function sharpness(frame){
-    const {scale,edge}=steps[pacer.at]
-    xr.setFoveation?.(edge)
-    // The size of the picture itself is fixed until the next visit, but part of it can be used.
+    // Use a part of the picture for the steps below the sharpest.
     const views=frame?.getViewerPose(xr.getReferenceSpace())?.views??[]
-    for(const view of views)view.requestViewportScale?.(Math.min(1,scale/size))
+    for(const view of views)view.requestViewportScale?.(Math.min(1,steps[pacer.at]/room))
   }
+  // What the headset really does, on the board and afterwards in the help text.
+  function state(){
+    const {z=0,w=0}=xr.getCamera?.().cameras?.[0]?.viewport??{}
+    wide=Math.max(wide,z)
+    return `Scherpte ${names[pacer.at]} · ${z} × ${w} · ${pacer.rate||'…'} beelden per seconde`
+  }
+  // Not every browser can use a part of the picture. Then the choice counts from the next
+  // start, with a picture of that size.
+  const stuck=()=>(xr.getCamera?.().cameras?.[0]?.viewport.z??0)>=.98*wide
   // How it went last time, for a question about a slow or empty picture.
   function report(){
     env.document.querySelector('#support').textContent='VR is beschikbaar. Kies eerst je tuinversie, seizoen en startplek. Sluit deze uitleg en tik op VR.'+
-      (last.rate?` Vorige keer: ${last.rate} beelden per seconde, scherpte ${Math.round(steps[level].scale*100)}%.`:'')+(last.error?` Fout: ${last.error}`:'')
+      (last.state?` Vorige keer: ${last.state}.`:'')+(last.error?` Fout: ${last.error}`:'')
   }
   function keep(){try{env.localStorage?.setItem(memory,JSON.stringify(last))}catch{/* Nothing to compare with next time. */}}
   button.hidden=false
@@ -213,9 +228,13 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
       // From here on the headset shows its own loading screen until the first picture. So
       // wait for nothing else: a promise that hangs would keep the user there forever.
       pacer=governor(level)
-      size=steps[pacer.at].scale
-      xr.setFramebufferScaleFactor(1.2*size)
-      last={level}
+      // Three.js starts with the edges of the picture as coarse as they come, and those
+      // flicker with the smallest movement.
+      xr.setFoveation?.(0)
+      room=last.fixed?steps[level]:steps[0]
+      wide=0
+      xr.setFramebufferScaleFactor(room)
+      last={level,fixed:last.fixed}
       await xr.setSession(session)
       const rates=session.supportedFrameRates
       if(rates&&Array.from(rates).includes(72))session.updateTargetFrameRate(72).catch(()=>{/* Keeps its own pace. */})
@@ -236,8 +255,9 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
   xr.addEventListener('sessionend',()=>{
     for(const {ring,beam} of controllers)ring.visible=beam.visible=false
     if(help)help.visible=false
-    level=pacer.at
-    last={...last,level,rate:pacer.rate}
+    const now=state()
+    if(steps[pacer.at]<room)last.fixed=stuck()
+    last={...last,level,state:now}
     keep()
     report()
     mode(false)
@@ -274,13 +294,22 @@ export async function headset({renderer,scene,rig,camera,route,start,moved,mode,
       else showHelp()
     }
     held=pressed
+    const sharper=hands.some(o=>o.source.gamepad?.buttons[4]?.pressed)
+    if(sharper&&!pushed){
+      level=(pacer.at+1)%steps.length
+      pacer.choose(level)
+      sharpness(frame)
+      if(!help?.visible)showHelp()
+    }
+    pushed=sharper
+    if(help?.visible)help.userData.tell(state())
     look()
     settle(head.x,head.z)
     for(const own of controllers){
       if(own.source&&own.controller.visible)aim(own)
       else own.ring.visible=own.beam.visible=false
     }
-    if(pacer.pass(passed,1000/(session?.frameRate||72)))sharpness(frame)
+    if(pacer.pass(passed))sharpness(frame)
   }
   // Whatever goes wrong here, the picture itself must go on.
   return (time,passed=0,frame=null)=>{

@@ -183,7 +183,8 @@ async function start(){
   scene.fog=new T.FogExp2(0xd3e0e6,.012)
   sun.target.position.set((L.X+L.left)/2,1.3,(L.D-front)/2)
   sun.castShadow=true
-  sun.shadow.mapSize.set(2048,2048)
+  // A headset draws this once and then looks at it from close by.
+  sun.shadow.mapSize.setScalar(glasses?4096:2048)
   sun.shadow.normalBias=.007
   sun.shadow.bias=-.00009
   renderer.shadowMap.enabled=true
