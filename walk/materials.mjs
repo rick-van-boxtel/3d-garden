@@ -1,16 +1,17 @@
 import * as T from 'three'
+import {versioned} from './files.mjs'
 
 export async function surfaces(root,windows=[]){
   const textures={}
   const loader=new T.TextureLoader()
   await Promise.all(['douglas','nerf','korrel','mat','lucht','planken','planken-nerf','beton','steen','steen-vorm','tegel'].map(async name=>{
-    const t=await loader.loadAsync('maps/'+name+'.webp')
+    const t=await loader.loadAsync(versioned('maps/'+name+'.webp'))
     t.wrapS=t.wrapT=T.RepeatWrapping
     t.flipY=false
     t.anisotropy=4
     textures[name]=t
   }))
-  textures.floor=await loader.loadAsync('meubelhout.jpg')
+  textures.floor=await loader.loadAsync(versioned('meubelhout.jpg'))
   textures.floor.wrapS=textures.floor.wrapT=T.RepeatWrapping
   textures.floor.colorSpace=T.SRGBColorSpace
   textures.floor.anisotropy=4

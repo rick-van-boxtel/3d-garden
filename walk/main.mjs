@@ -48,6 +48,7 @@ import {lightStore,unzipped} from './light-store.mjs'
 import {splitAll} from './split.mjs'
 import {drawAhead,shapes as leaves} from './leaf-maps.mjs'
 import {pictures as crops} from './crops.mjs'
+import {installable,stayCurrent,versioned} from './files.mjs'
 
 const $=selector=>document.querySelector(selector)
 const icons={map:Plan,back:ArrowLeft,spring:Sprout,fall:Leaf,winter:Snowflake,calendar:CalendarDays,pause:Pause,
@@ -66,10 +67,11 @@ function failure(){
   $('#load').hidden=false
   $('#load>div').innerHTML='<b>De wandeling kon niet starten</b><span>Controleer je verbinding en of je browser WebGL 2 ondersteunt.</span><a href="./#inrichting">Bekijk de vaste beelden</a>'
 }
+installable($('#install'))
 const progress=loading($('#load'))
 async function load(){
   const zipped=typeof DecompressionStream==='function'
-  const response=await fetch(zipped?'wandelen.bin.gz':'wandelen.bin')
+  const response=await fetch(versioned(zipped?'wandelen.bin.gz':'wandelen.bin'))
   if(!response.ok)throw Error('Tuinmodel '+response.status)
   const parts=[],reader=response.body.getReader()
   let size=0,total=0
@@ -91,7 +93,7 @@ async function load(){
 
 async function start(){
   soften()
-  const store=lightStore('licht.bin.gz')
+  const store=lightStore(versioned('licht.bin.gz'))
   const canvas=$('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(66,1,.04,110)
   const rig=new T.Group()
@@ -855,5 +857,6 @@ async function start(){
   if(!plan.pergola.valid||!plan.shelter.valid)warning='Een constructie past niet binnen je opgeslagen maten en is verborgen.'
   message(warning||(matchMedia('(pointer:coarse)').matches?'Sleep om te kijken · Tik op de grond om erheen te lopen':'Sleep om te kijken · Klik op de grond of gebruik WASD om te lopen'))
   canvas.addEventListener('webglcontextlost',failure)
+  stayCurrent($('#renew'),typeof DecompressionStream==='function'?['wandelen.bin']:['wandelen.bin.gz'])
 }
 start().catch(e=>{console.error(e);failure()})

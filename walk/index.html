@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#183c30">
   <title>Wandelen · Tuin 33</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="app-192.png">
+  <link rel="apple-touch-icon" href="app-180.png">
+  <link rel="manifest" href="app.webmanifest" crossorigin="use-credentials">
   <link rel="stylesheet" href="wandelen.css">
   <link rel="preload" href="wandelen.js" as="script" fetchpriority="high">
   <link rel="preload" href="wandelen.bin.gz" as="fetch" fetchpriority="low" crossorigin>
@@ -215,6 +217,7 @@
     </div>
   </section>
   <div id="hint" role="status" hidden></div>
+  <button id="renew" hidden>Nieuwe versie · Vernieuwen</button>
   <div id="load"><div>
     <b>Huis en tuin worden geladen</b><output>0%</output>
     <div class="bar" role="progressbar" aria-label="Laden" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
@@ -224,6 +227,12 @@
     <form method="dialog"><button aria-label="Sluiten"><i data-icon="close"></i></button></form>
     <h1 id="title">Zo werkt de wandeling</h1>
     <p>Sleep om rond te kijken. Tik op de grond om te lopen, gebruik de ronde knop of druk op de pijltjes of WASD.</p>
+    <button id="install" hidden>Zet als app op je telefoon</button>
+    <details>
+      <summary>Als app op je telefoon</summary>
+      <p>Open in Chrome het menu met de drie puntjes en kies <b>Toevoegen aan startscherm</b> en dan <b>Installeren</b>. Op een iPhone kies je in Safari <b>Deel</b> en dan <b>Zet op beginscherm</b>.</p>
+      <p>De app opent zonder adresbalk en toont met internet altijd de nieuwste tuin. Na het eerste bezoek werkt de wandeling ook zonder internet.</p>
+    </details>
     <details>
       <summary>De tuin vergelijken</summary>
       <p><b>Nu</b> toont je huidige tuin. <b>Pergola</b> voegt de pergola met klimplant en de eettafel toe. Bij <b>Compleet</b> zie je ook de overkapping met loungebank en de moestuin langs de hedera. De afwerking van de moestuin kies je bij <b>Tuin</b>. Onder <b>Stijl</b> wissel je daar het hout, de vloer van de overkapping en het scherm naast de tafel.</p>
