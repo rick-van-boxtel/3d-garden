@@ -44,12 +44,12 @@ export async function surfaces(root,windows=[]){
       const scale=tile?.26:.82
       m.normalScale.set(scale,-scale)
       m.roughness=tile?.76:1
-      // Cloudy warm grey, each tile a little different.
+      // GeoCeramica Must Sand: cloudy beige to cream, each tile a little different.
       if(tile){
         m.map=textures.tegel
-        m.color.setRGB(...[[1,.985,.955],[.955,.95,.94],[1.03,1.02,1]][m.name.at(-1)])
+        m.color.setRGB(...[[1.03,.975,.88],[.985,.94,.87],[1.06,1.01,.925]][m.name.at(-1)])
       }
-      // The path is an even, dark grey.
+      // GeoRetron Privato Ammersoyen: an even brown black.
       if(m.name.startsWith('Klinker'))m.color.setRGB(.205,.200,.196).multiplyScalar(.90+.07*m.name.at(-1))
     }
     // The joints between the tiles are nearly black.
