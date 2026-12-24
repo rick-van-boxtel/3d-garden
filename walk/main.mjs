@@ -24,8 +24,7 @@ import {breeze} from './breeze.mjs'
 import {skylight,front} from './house-plan.mjs'
 import {temporaryShade} from './cover.mjs'
 import {vegetables} from './vegetables.mjs'
-import {blocked,covers as shades} from '../shade.mjs'
-import {styles as gardens} from '../vegetable-plan.mjs'
+import {blocked} from '../shade.mjs'
 import study from '../model/light/shade.json'
 import {shadows} from './shadows.mjs'
 import {bake,bounce,gardenLight} from './bake.mjs'
@@ -179,6 +178,10 @@ async function start(){
   function select(name){
     spot=name
     for(const b of document.querySelectorAll('[data-spot]'))b.setAttribute('aria-pressed',String(spot===b.dataset.spot))
+    here()
+  }
+  function here(){
+    $('#where').textContent=(spot&&$(`[data-spot="${spot}"]`)?.textContent)||'Rondlopen'
   }
   // Leave the seat before taking the first step.
   function rise(){
@@ -280,6 +283,12 @@ async function start(){
     const node=$(selector)
     if(node.textContent!==text)node.textContent=text
   }
+  // Without the pergola or the vegetable garden a page offers to show it.
+  function missing(page,there,chosen,hidden,unfit){
+    $(page+' .missing').hidden=there
+    $(page+' .missing button').hidden=chosen
+    write(page+' .missing p',chosen?unfit:hidden)
+  }
   function season(){
     light=daylight(date)
     tomorrow=daylight(shift(date,1))
@@ -294,8 +303,8 @@ async function start(){
     const there=phase>1&&plot.plot.valid
     for(const b of document.querySelectorAll('[data-garden]'))b.setAttribute('aria-pressed',String(b.dataset.garden===settings.garden))
     $('#beds').hidden=!there
-    write('#gardenText',there?gardens[settings.garden].title:'Niet zichtbaar')
-    write('#gardenNote',there?beds[settings.garden]:plot.plot.valid?'Kies bovenaan Compleet om de moestuin te zien.':'De moestuin past niet binnen je opgeslagen maten.')
+    write('#gardenNote',beds[settings.garden])
+    missing('#plot',there,phase>1,'Je ziet de moestuin bij Compleet.','De moestuin past niet binnen je opgeslagen maten.')
     // Sky light through the glazing, relative to the garden without pergola.
     share=skylight(s?2:p?1:0,size===Infinity?plant:{leaves:layer.cover(),canes:plant.canes&&size>2},species)
     // The cover takes its share of what the vine lets through.
@@ -309,12 +318,11 @@ async function start(){
     $('#shades').hidden=!p
     $('#size').hidden=!settings.shade
     $('#position').hidden=settings.shade!=='harmonica'
-    write('#shadeText',!p?'Geen pergola':settings.shade?shades[settings.shade].title:'Geen')
     write('#tableShade',`≈ ${june[option??'kaal'].shade}%`)
     write('#roomLight',`≈ ${Math.round(share*100)}%`)
-    write('#shadeNote',!p?'Kies bovenaan Pergola of Compleet om tijdelijke schaduw te bekijken.':
-      settings.shade&&!up?`Op ${short(date)} is dit opgeborgen. Kies een datum van april tot en met oktober.`:
-      `${advice[settings.shade??'']} Tafel: 21 juni, 12 tot 16 uur, zonder blad. Binnen: vergeleken met de tuin van nu, in jaar ${age}${age===lastYear?'+':''}${settings.shade?`. Zonder extra schaduw is dat ≈ ${Math.round(without*100)}%`:''}.`)
+    $('#stored').hidden=!settings.shade||up
+    write('#stored',`Op ${short(date)} is het doek opgeborgen. Je ziet het van april tot en met oktober.`)
+    write('#shadeNote',`${advice[settings.shade??'']} Tafel: 21 juni, 12 tot 16 uur, zonder blad. Binnen: vergeleken met de tuin van nu, in jaar ${age}${age===lastYear?'+':''}${settings.shade?`. Zonder extra schaduw is dat ≈ ${Math.round(without*100)}%`:''}.`)
     if(baked)baked.phase(s?2:p?1:0)
     // Leaves stop most of the light above the table, the rest comes through them. Cloth takes
     // the same part of the sky away, spread evenly over the pergola.
@@ -332,12 +340,12 @@ async function start(){
     $('#months b').style.cssText=`--from:${(from-1)/(year.max-1)};--to:${(to-1)/(year.max-1)}`
     $('#day').value=date
     write('#date span',long(date))
-    write('#dateText',short(date))
     for(const b of document.querySelectorAll('[data-season]')){
       b.setAttribute('aria-pressed',String(date.slice(5)===b.dataset.season))
     }
     write('[data-spot="tafel"]',p&&sets.dining.fits?'Aan tafel':'Terras')
     write('[data-spot="lounge"]',s&&sets.lounge.fits?'Lounge':'Tuinhoek')
+    here()
     write('output[for=year]',short(date))
     const top=light.position((light.rise+light.set)/2).altitude
     write('#sun',`De zon komt deze dag tot ${Math.round(top)}° hoog.`)
@@ -352,12 +360,10 @@ async function start(){
     for(const b of document.querySelectorAll('[data-year]'))b.setAttribute('aria-pressed',String(+b.dataset.year===age))
     for(const b of document.querySelectorAll('[data-plant]'))b.setAttribute('aria-pressed',String(b.dataset.plant===species))
     $('#vine').hidden=!p
-    $('#estimate').hidden=!p
-    write('#coverText',p?`${species==='druif'?'Druif':'Blauwe regen'} · jaar ${age}${age===lastYear?'+':''}`:'Geen pergola')
-    write('#growth',p?`${story[species][Math.min(age,growth[species].full)-1]}${plant.leaves?'':` Op ${short(date)} heeft hij geen blad.`}`:
-      'Kies bovenaan Pergola of Compleet om de bladgroei en het effect op het licht te bekijken.')
+    for(const page of ['#canopy','#cover'])missing(page,p,phase>0,'Hiervoor heb je de pergola nodig.','De pergola past niet binnen je opgeslagen maten.')
+    write('#grown',phase?`Jaar ${age}${age===lastYear?'+':''}`:'Zoals nu')
+    write('#growth',`${story[species][Math.min(age,growth[species].full)-1]}${plant.leaves?'':` Op ${short(date)} heeft hij geen blad.`}`)
     write('#daylight',`≈ ${percent}%`)
-    $('#estimate .meter div').style.width=percent+'%'
   }
   // What depends on the time. While a year plays, part is the elapsed share of the day,
   // so the sun glides from one date to the next.
@@ -410,7 +416,7 @@ async function start(){
   }
   function weatherIcon(){
     const icon={zon:Sun,sluier:CloudSun,bewolkt:Cloud}[settings.weather]
-    $('[aria-controls="light"]').title='Datum, tijd en weer · '+settings.weather
+    $('[aria-controls="light"]').title='Seizoen, tijd en weer · '+settings.weather
     $('[aria-controls="light"] svg').replaceWith(createElement(icon,{width:21,height:21,'aria-hidden':'true'}))
     for(const b of document.querySelectorAll('[data-weather]')){
       b.setAttribute('aria-pressed',String(b.dataset.weather===settings.weather))
@@ -434,7 +440,7 @@ async function start(){
     if(kind&&!settings.shade&&age>=growth[species].full-1){
       if(playing?.what==='growth')play(null)
       age=2;grown=null
-      message('De klimplant staat nu op jaar 2. Pas het aan bij Klimplant.')
+      message('De klimplant staat nu op jaar 2. Pas het aan bij Tuin, Klimplant.')
     }
     settings.shade=kind
     season()
@@ -473,6 +479,7 @@ async function start(){
     show()
   }
   for(const b of document.querySelectorAll('[data-phase]'))b.onclick=()=>change(+b.dataset.phase)
+  for(const b of document.querySelectorAll('[data-show]'))b.onclick=()=>change(+b.dataset.show)
   // Play a day from sunrise to sunset, or a year at one time of the day.
   let playing=null,resume=false
   const buttons={day:$('#play'),year:$('#playyear'),growth:$('#playvine')}
@@ -486,7 +493,9 @@ async function start(){
     for(const [name,button] of Object.entries(buttons)){
       const on=name===what
       const label=on?'Pauzeren':names[name]+' afspelen'
-      button.replaceChildren(createElement(on?Pause:Play,{width:17,height:17,'aria-hidden':'true'}),label)
+      button.replaceChildren(createElement(on?Pause:Play,{width:17,height:17,'aria-hidden':'true'}))
+      button.title=label
+      button.setAttribute('aria-label',label)
       button.setAttribute('aria-pressed',String(on))
     }
     $('#pause').hidden=!what

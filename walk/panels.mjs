@@ -1,47 +1,40 @@
+// Three buttons stay in view at the bottom. Each opens a low panel above them, so
+// the garden remains visible while you compare. A panel remembers its last tab.
 export function panels(onMap){
   const $=s=>document.querySelector(s)
-  let current=null,page='quick'
-  const trigger=id=>$('[aria-controls="'+id+'"]')
-  const headings={quick:'Daglicht',calendar:'Datum en afspelen',canopy:'Klimplant en lichtinval',cover:'Tijdelijke schaduw',garden:'Moestuin'}
-  function show(next,focus=true){
-    const previous=page
-    page=next
-    for(const node of document.querySelectorAll('#light .page'))node.hidden=node.id!==next
-    $('#return').hidden=next==='quick'
-    $('#lightTitle').textContent=headings[next]
-    // Keep a single time control, including its current value and handlers.
-    $(next==='calendar'?'#exactTime':'#quickTime').append($('#timeTrack'))
-    $('#light').scrollTop=0
-    if(focus)(next==='quick'&&previous!=='quick'?trigger(previous):$('#lightTitle')).focus({preventScroll:true})
+  const bar=[...document.querySelectorAll('#open button')]
+  const target=button=>button.getAttribute('aria-controls')
+  let current=null
+  for(const node of document.querySelectorAll('.sheet')){
+    const tabs=[...node.querySelectorAll('.tab')]
+    const show=tab=>{
+      for(const b of tabs){
+        b.setAttribute('aria-expanded',String(b===tab))
+        $('#'+target(b)).hidden=b!==tab
+      }
+      node.scrollTop=0
+    }
+    for(const b of tabs)b.onclick=()=>show(b)
+    if(tabs.length)show(tabs[0])
+    node.querySelector('.close').onclick=()=>sheet(null)
   }
   function sheet(id){
     const previous=current
     current=id
     for(const node of document.querySelectorAll('.sheet'))node.hidden=node.id!==id
-    for(const b of document.querySelectorAll('#open button'))b.setAttribute('aria-expanded',String(b.getAttribute('aria-controls')===id))
-    $('#open').hidden=$('#stick').hidden=!!id
+    for(const b of bar)b.setAttribute('aria-expanded',String(target(b)===id))
+    document.body.classList.toggle('choosing',!!id)
     if(!id){
-      if(previous)trigger(previous).focus({preventScroll:true})
+      if(previous)bar.find(b=>target(b)===previous).focus({preventScroll:true})
       return
     }
     $('#hint').hidden=true
-    if(id==='places'){
-      onMap()
-      $('#places').scrollTop=0
-      $('#placesTitle').focus({preventScroll:true})
-    }else{
-      show('quick',false)
-      $('#lightTitle').focus({preventScroll:true})
-    }
+    if(id==='places')onMap()
+    $('#'+id).scrollTop=0
   }
-  for(const b of document.querySelectorAll('#open button'))b.onclick=()=>sheet(b.getAttribute('aria-controls'))
-  for(const b of document.querySelectorAll('.options button'))b.onclick=()=>show(b.getAttribute('aria-controls'))
-  for(const b of document.querySelectorAll('.sheet .close'))b.onclick=()=>sheet(null)
-  $('#return').onclick=()=>show('quick')
+  for(const b of bar)b.onclick=()=>sheet(current===target(b)?null:target(b))
   window.addEventListener('keydown',e=>{
-    if(e.key!=='Escape'||!current||$('dialog').open||e.defaultPrevented)return
-    if(current==='light'&&page!=='quick')show('quick')
-    else sheet(null)
+    if(e.key==='Escape'&&current&&!$('dialog').open&&!e.defaultPrevented)sheet(null)
   })
   return sheet
 }
