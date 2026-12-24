@@ -154,7 +154,7 @@ function timberwork(plot,style,bare){
     for(let i=0;i<uv.count;i++)uv.setXY(i,p.getX(i)/.8,p.getZ(i)/.8)
     add('Pad',m)
   }
-  drawBins({add,rod},plot.containers)
+  drawBins({add},plot.containers)
   return finish()
 }
 
@@ -406,7 +406,7 @@ export function vegetables(L,root,textures,cloth,look='stuc-schors',bare=false){
   const materials={Stuc:plain(0xebe5d8,.95,{normalMap:korrel,normalScale:new T.Vector2(.5,-.5)}),Deksteen:plain(0xcfc0a4,.8,{normalMap:korrel,roughnessMap:mat,normalScale:new T.Vector2(.25,-.25)}),Plank0:wood[0],Plank1:wood[1],Plank2:wood[2],Kops:plain(0xcdb79a,.9,{map:cloth.kops}),Schroef:plain(0xaeb2b0,.4,{metalness:.7}),
     Grond:ground([.50,.46,.43]),Vers:ground([.72,.62,.44]),Rijp:ground([.36,.32,.29]),Bamboe:plain(0xb9a064,.6),Draad:plain(0x3c4a3f,.6),
     Groenblad:plain(0x5f7f33,.8,two),Oudblad:plain(0x6d4a28,.95,two),Stro:plain(0xb79d5e,.9,two),Schil:plain(0xa8642c,.7,two),
-    Groenbak:plain(0x4a7253,.55),Bak:plain(0x2f3336,.55),Blauwbak:plain(0x2163b8,.55),Band:plain(0x17191a,.9),Naaf:plain(0x3a3d3f,.6),Etiket:plain(0xdedcd4,.6)}
+    Groenbak:plain(0x6a996e,.46,{vertexColors:true}),Bak:plain(0x3a3d42,.42,{vertexColors:true}),Blauwbak:plain(0x2f7bdc,.42,{vertexColors:true}),Band:plain(0x2b2c2f,.75),Naaf:plain(0x111214,.8),Spaak:plain(0x3a3c40,.6),Etiket:plain(0xdedcd4,.6)}
   const ways={},shared={materials,paint:{},
     paths:kind=>ways[kind]??=plain(0xffffff,.95,{...loose(kind),normalScale:new T.Vector2(.9,.9)})}
   const made={},eye=new T.Vector3()

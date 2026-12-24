@@ -4,7 +4,7 @@ import * as T from 'three'
 import base from './layout.json' with {type:'json'}
 import {layout} from './measurements.mjs'
 import {boxPoints,eachBox,panelBoards,realPanels} from './walk/fence.mjs'
-import {closeTerrace,setBack} from './walk/frontage.mjs'
+import {closeTerrace,setBack,threshold} from './walk/frontage.mjs'
 import {recess} from './walk/house-plan.mjs'
 import {hoseReel,pipePlaces,pipes,tap} from './walk/water.mjs'
 import {bins,drawBins} from './walk/bins.mjs'
@@ -73,5 +73,30 @@ test('Regenpijp, kraan, haspel en containers blijven binnen hun ruimte, ook met 
     for(const {geometry} of tools.finish()){geometry.computeBoundingBox();all.union(geometry.boundingBox)}
     assert.ok(all.max.z<L.D-.03&&all.max.y<1.2&&all.min.y>.03)
     containers.slice(1).forEach((c,i)=>assert.ok(containers[i].x-c.x>(bins[i].w+bins[i+1].w)/2))
+  }
+})
+test('Onder de kozijnen is het zwart, ook waar het model een witte onderregel had',()=>{
+  for(const values of [{},{fixed:1.5,height:2.3}]){
+    const L=layout(base,values),root=new T.Group(),door=new T.Group()
+    const frame=boxes('Gevel_Kader',[[L.glass,L.glass+.06,.055,L.doorTop,-.134,-.024],[L.glass+.06,L.end-.06,.055,.114,-.134,-.024]])
+    frame.material.name='Kader'
+    door.position.set(L.middle,0,-.036)
+    root.add(frame,door)
+    setBack(root,L,door)
+    threshold(root,L,door)
+    root.updateMatrixWorld(true)
+    let white=0
+    root.traverse(o=>{
+      if(!o.isMesh)return
+      assert.ok(o.geometry.attributes.position.array.every(Number.isFinite))
+      if(o.material.name!=='Kader')return
+      white++
+      const {index,attributes:{position}}=o.geometry
+      for(let i=0;i<index.count;i++){
+        const v=new T.Vector3().fromBufferAttribute(position,index.getX(i)).applyMatrix4(o.matrixWorld)
+        assert.ok(v.y>(o.parent===door?.11:.117)&&v.z<.03)
+      }
+    })
+    assert.ok(white>=3)
   }
 })

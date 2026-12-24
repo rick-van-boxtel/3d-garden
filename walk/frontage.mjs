@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {recess} from './house-plan.mjs'
 import {seeded,V} from './cloth.mjs'
-import {fittings,slab,soft,takeOut} from './shapes.mjs'
+import {bar,fittings,slab,soft,takeOut} from './shapes.mjs'
 
 // What the photographs show around the frames: they stand back in the brickwork, on a dark
 // strip, with pebbles in front of them up to the face of the wall. Sizes are estimates.
@@ -26,53 +26,101 @@ export function setBack(root,L,door){
   door.position.z-=recess
 }
 
-// Dark strip and sill below the living room frames, and the small parts on the door.
-// Everything on the leaf turns with it. Call after openHouse.
+// What the frames of the living room look like up close: wide white posts, a sloping white
+// rail with a metal bead below the fixed panes, and a set-back dark strip under all of it.
+// Under the door that strip becomes a sill that sticks out, between a dark block below each
+// post. Everything on the leaf turns with it. Call after setBack.
+export const post=.090
 export function threshold(root,L,door){
   for(const o of [...root.children])if(/^Gevel_(Beton|Staal)/.test(o.name)&&o.isMesh)
     takeOut(o,t=>t.every(([x,y,z])=>x>L.grey-.03&&x<L.end+.03&&y<.121&&z>-.25&&z<.05))
-  const face=-.024-recess
-  const looks={Rand:[[.018,.020,.023],.62],Dorpel:[[.040,.045,.052],.5],Wit:[[.80,.79,.76],.5],Alu:[[.46,.48,.50],.38,.35],
-    Chroom:[[.50,.52,.54],.28,.45],Zwart:[[.012,.013,.014],.5],Rol:[[.82,.82,.80],.5],Sleuf:[[.16,.16,.15],.8]}
-  const {add,rod,done}=fittings(root,'Pui',looks)
-  const a=L.fixed,b=L.middle
-  add('Rand',slab(L.glass,L.end,0,.108,-.21,face+.002),slab(L.grey,L.greyEnd,0,.084,-.21,face+.002))
-  // The bottom rail of the fixed panes: white with a sloping edge, and a metal bead on top.
-  for(const [x,x1] of [[L.glass,a-.022],[b+.022,L.end]]){
-    add('Wit',soft(x,x1,.108,.160,face-.05,face+.018,.006))
-    add('Alu',slab(x+.05,x1-.045,.160,.180,face-.05,face+.004))
+  // The white bottom rail of the model gives way to the dark strip, and its posts stop above it.
+  for(const o of [...root.children]){
+    if(!o.isMesh||!/^Gevel_Kader/.test(o.name))continue
+    const inside=(x,z)=>x>L.glass-.01&&x<L.end+.01&&z>-.25&&z<-.05
+    takeOut(o,t=>t.every(([x,y,z])=>inside(x,z)&&y<.1195))
+    const p=o.geometry.attributes.position
+    for(let i=0;i<p.count;i++)if(inside(p.getX(i),p.getZ(i))&&p.getY(i)<.1195)p.setY(i,.1195)
   }
-  // The sill below the door sticks out, with a dark block at the foot of both posts.
-  add('Dorpel',soft(a-.022,b+.022,.058,.108,-.2,face+.050,.010))
-  for(const x of [a-.024,b-.004])add('Dorpel',soft(x,x+.028,.05,.150,-.2,face+.030,.004))
-  // The bolt that keeps the open door in place, on the frame of the pane next to it.
-  const bolt=b+.33
-  add('Zwart',soft(bolt-.036,bolt+.036,.092,.140,face,face+.050,.005))
-  add('Alu',soft(bolt-.022,bolt+.022,.100,.132,face+.048,face+.052,.0018))
-  rod('Zwart',V(bolt+.005,.116,face+.050),V(bolt+.005,.116,face+.062),.013,16)
-  add('Alu',soft(bolt-.001,bolt+.011,.108,.124,face+.060,face+.092,.003))
+  // F is the front of the frames. Outlines below are [distance to the front, height].
+  const F=-.024-recess,at=list=>list.map(([z,y])=>[F+z,y])
+  let white=null
+  root.traverse(o=>{if(o.isMesh&&o.material.name==='Kader')white??=o.material})
+  white??=new T.MeshStandardMaterial()
+  white.color.setRGB(.845,.836,.79)
+  const looks={Kader:white,Rand:[[.016,.018,.021],.6],Dorpel:[[.072,.079,.089],.48],Neut:[[.030,.033,.038],.5],Alu:[[.46,.48,.50],.38,.35],Groef:[[.22,.24,.26],.6],
+    Chroom:[[.50,.52,.54],.28,.45],Zwart:[[.012,.013,.014],.5],Rubber:[[.010,.011,.012],.7],Rol:[[.82,.82,.80],.5],Sleuf:[[.50,.49,.45],.7]}
+  const {add,rod,done}=fittings(root,'Pui',looks)
+  const a=L.fixed,b=L.middle,mid=(L.glass+a)/2,gap=.008,head=L.doorTop-post
+  add('Rand',slab(L.glass,L.end,0,.120,-.21,F-.003))
+  const posts=[[L.glass,L.glass+post],[mid-post/2,mid+post/2],[a-gap-post,a-gap],[b+gap,b+gap+post],[L.end-post,L.end]]
+  for(const [x,x1] of posts)add('Kader',soft(x,x1,.118,L.doorTop-.001,-.2,F+.002,.004))
+  for(const [i,k] of [[0,1],[1,2],[3,4]]){
+    const x=posts[i][1],x1=posts[k][0],g=.009
+    add('Kader',bar(x-.002,x1+.002,at([[-.1,.118],[.007,.118],[.009,.121],[.009,.151],[.005,.156],[-.028,.171],[-.1,.171]])),
+      soft(x-.002,x1+.002,head,L.doorTop-.001,-.2,F+.001,.004))
+    add('Alu',bar(x,x1,at([[-.045,.171],[-.022,.171],[-.022,.175],[-.028,.200],[-.045,.200]])))
+    // The black rubber around the glass.
+    add('Rubber',slab(x,x1,.198,.210,F-.046,F-.029),slab(x,x1,head-g,head,F-.046,F-.024),slab(x,x+g,.2,head,F-.046,F-.024),slab(x1-g,x1,.2,head,F-.046,F-.024))
+  }
+  // The sill: ribs on the side of the room, a flat part that slopes outwards and a round nose.
+  add('Dorpel',bar(a-gap,b+gap,at([[-.16,.03],[-.16,.118],[-.149,.118],[-.147,.108],[-.133,.108],[-.131,.118],[-.121,.118],[-.119,.108],[-.103,.108],[-.101,.118],[-.091,.118],
+    [-.088,.1075],[-.010,.1025],[.004,.1005],[.011,.096],[.014,.088],[.014,.03]])))
+  for(const z of [-.140,-.111])add('Groef',slab(a-gap,b+gap,.107,.1086,F+z-.005,F+z+.005))
+  for(const [x,x1,s] of [[a-gap-post,a-gap,1],[b+gap,b+gap+post,-1]]){
+    const inner=s>0?x1:x
+    add('Neut',soft(x-.001,x1+.001,.0,.1185,-.24,F+.010,.004),slab(Math.min(inner,inner+s*(gap-.001)),Math.max(inner,inner+s*(gap-.001)),.09,.152,-.24,F+.004))
+  }
+  // The bolt that keeps the open door in place, on the rail of the pane next to it.
+  const bolt=b+.262
+  add('Zwart',bar(bolt-.036,bolt+.036,at([[-.01,.108],[.034,.108],[.040,.112],[.040,.148],[.010,.159],[-.01,.159]])))
+  add('Alu',new T.CapsuleGeometry(.0135,.026,4,12).rotateZ(Math.PI/2).scale(1,1,.16).translate(bolt,.129,F+.040))
+  rod('Chroom',V(bolt-.018,.129,F+.041),V(bolt-.018,.129,F+.0432),.004,10)
+  rod('Zwart',V(bolt+.006,.129,F+.040),V(bolt+.006,.129,F+.056),.0125,20)
+  add('Chroom',soft(bolt-.002,bolt+.014,.125,.133,F+.05,F+.086,.003))
+  // The same sill below the garage door, with a block at the foot of both posts.
+  const [g,h]=[L.grey+.053,L.greyEnd-.053]
+  add('Dorpel',bar(g,h,at([[-.09,.0],[-.09,.119],[-.012,.119],[-.010,.113],[.014,.108],[.021,.102],[.022,.094],[.022,.0]])))
+  for(const [x,x1] of [[L.grey,g],[h,L.greyEnd]])add('Neut',soft(x,x1,0,.136,-.2,F+.024,.005))
   done()
 
-  // The leaf: a high bottom rail with a groove, two drain slots, and the clip for the bolt.
-  const leaf=fittings(door,'Tuindeur',looks,[b,0,-.036-recess]),front=-.036-recess,l=a+.066,r=b-.066
-  leaf.add('Wit',slab(l-.004,r+.004,.120,.330,front-.066,front-.003),slab(l-.004,r+.004,.120,.196,front-.01,front-.001),slab(l-.004,r+.004,.204,.330,front-.01,front-.0005))
-  leaf.add('Zwart',slab(l-.004,r+.004,.330,.339,front-.036,front-.008))
+  // The leaf has wider stiles than in the model.
+  const wide=L.middle-L.fixed,grow=.030
+  door.traverse(o=>{
+    if(!o.isMesh||!/_(Kader|Kit)/.test(o.name))return
+    const p=o.geometry.attributes.position
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i)
+      if(x<-wide+.085&&x>-wide+.055)p.setX(i,x+grow)
+      else if(x>-.085&&x<-.055)p.setX(i,x-grow)
+      if(y>L.doorTop-.145&&y<L.doorTop-.115)p.setY(i,y-grow)
+    }
+    o.geometry.boundingBox=o.geometry.boundingSphere=null
+  })
+  // Bottom rail of two boards, the lower one with a sloping top edge.
+  const Z=-.036-recess,leaf=fittings(door,'Tuindeur',looks,[b,0,Z]),l=a+.064+grow,r=b-.064-grow
+  const side=list=>list.map(([z,y])=>[Z+z,y])
+  leaf.add('Kader',slab(a+.002,l,.111,.125,Z-.07,Z),slab(r,b-.002,.111,.125,Z-.07,Z),
+    bar(l,r,side([[-.066,.111],[-.003,.111],[-.003,.197],[-.010,.206],[-.010,.212],[-.004,.214],[-.004,.322],[-.010,.330],[-.066,.330]])))
+  leaf.add('Rubber',slab(l,r,.330,.341,Z-.036,Z-.014))
+  // Two milled drain slots.
   for(const x of [l+.075,r-.075]){
-    leaf.add('Sleuf',new T.CapsuleGeometry(.0065,.024,4,10).rotateZ(Math.PI/2).scale(1,1,.16).translate(x,.292,front-.0004))
+    leaf.add('Sleuf',new T.CapsuleGeometry(.0085,.026,4,12).rotateZ(Math.PI/2).scale(1,1,.05).translate(x,.293,Z-.0038))
+    leaf.add('Kader',new T.CapsuleGeometry(.0068,.026,4,12).rotateZ(Math.PI/2).scale(1,1,.05).translate(x,.2918,Z-.0034))
   }
   const clip=r-.130,y=.158
-  leaf.add('Chroom',slab(clip-.022,clip+.022,y-.026,y+.026,front,front+.0025),
-    slab(clip-.022,clip+.022,y+.0235,y+.026,front,front+.026),slab(clip-.022,clip+.022,y-.026,y-.0235,front,front+.026))
-  for(const s of [-1,1]){
-    leaf.rod('Chroom',V(clip-.030,y+s*.014,front+.030),V(clip+.030,y+s*.014,front+.030),.0042,10)
-    leaf.rod('Rol',V(clip-.014,y+s*.014,front+.030),V(clip+.014,y+s*.014,front+.030),.0082,12)
+  leaf.add('Chroom',slab(clip-.020,clip+.020,y-.012,y+.027,Z-.003,Z+.001),bar(clip-.020,clip+.020,side([[0,y+.027],[.024,y+.006],[.024,y+.004],[0,y+.025]])))
+  for(const s of [0,-1]){
+    leaf.rod('Chroom',V(clip-.021,y+.002+s*.017,Z+.022),V(clip+.021,y+.002+s*.017,Z+.022),.0045,12)
+    leaf.rod('Rol',V(clip-.010,y+.002+s*.017,Z+.022),V(clip+.010,y+.002+s*.017,Z+.022),.0080,14)
   }
-  for(const h of [.30,2.10,2.31]){
-    const top=Math.min(h,L.doorTop-.24+(h-2.31))
-    leaf.rod('Chroom',V(b-.006,top-.046,front+.010),V(b-.006,top+.046,front+.010),.0085,12)
-    leaf.add('Chroom',slab(b-.030,b+.012,top-.044,top+.044,front,front+.003))
+  // Of the hinges only the knuckle shows, on the joint with the post.
+  for(const h of [.315,2.10,2.31]){
+    const m=Math.min(h,L.doorTop-.24+(h-2.31)),x=b+.002,z=Z+.013
+    leaf.rod('Chroom',V(x,m-.045,z),V(x,m+.045,z),.0085,16)
+    for(const s of [-1,1])leaf.rod('Zwart',V(x,m+s*.018-.001,z),V(x,m+s*.018+.001,z),.0088,16)
   }
-  for(const o of leaf.done())o.geometry.computeBoundingSphere()
+  leaf.done()
   // Handle and plate are brushed steel, not black.
   door.traverse(o=>{
     if(!o.isMesh||o.material.name!=='Staal')return
@@ -109,8 +157,8 @@ export function closeTerrace(root,L){
 // White and cream pebbles between the frames and the tiles: a bed drawn as a picture with
 // loose stones on top. Its own mesh, so the stored light does not have to know each stone.
 export function pebbles(L){
-  const random=seeded(4021),group=new T.Group(),spans=[[L.glass,L.end],[L.grey,L.greyEnd]],z0=-recess-.026,z1=.001
-  const tones=['#e9e4d6','#ded8c8','#f1ede2','#d3ccba','#cfcabd','#e6dfcb','#dcd2b8','#c2bfb4','#d9cfc2','#efe9da','#b7b6a4','#d8bfa6','#c89f7d','#a9a396','#8c8a83','#b98d6b','#55534f']
+  const random=seeded(4021),group=new T.Group(),spans=[[L.glass,L.end],[L.grey,L.greyEnd]],z0=-recess-.029,z1=.001
+  const tones=['#f3f1ea','#ebe8de','#f6f4ee','#e3e0d4','#eeeae0','#dedbd0','#f0ebdc','#e6dfcc','#d2d0c8','#f4f1e8','#e9dccb','#eceadf','#d9dacb','#c9c7bf','#e3d0bb','#b9b6ae','#d3b190','#8f8d88','#55554f']
   const pick=()=>tones[Math.min(tones.length-1,Math.floor(tones.length*random()**1.35))]
   const canvas=document.createElement('canvas'),wide=1024,high=256,scale=wide/.44
   canvas.width=wide;canvas.height=high
@@ -118,7 +166,7 @@ export function pebbles(L){
   c.fillStyle='#4d483e'
   c.fillRect(0,0,wide,high)
   for(let i=0;i<1500;i++){
-    const long=scale*(.004+.0050*random()),short=long*(.6+.35*random()),x=random()*wide,y=random()*high,a=random()*6.3,tone=pick()
+    const long=scale*(.005+.0060*random()),short=long*(.6+.35*random()),x=random()*wide,y=random()*high,a=random()*6.3,tone=pick()
     for(const dx of [-wide,0,wide])for(const dy of [-high,0,high]){
       if(x+dx<-40||x+dx>wide+40||y+dy<-40||y+dy>high+40)continue
       c.setTransform(Math.cos(a),Math.sin(a),-Math.sin(a),Math.cos(a),x+dx,y+dy)
@@ -161,8 +209,8 @@ export function pebbles(L){
   add('Kiezelbed',position,normal,index,[['uv',new T.Float32BufferAttribute(uv,2)]],new T.MeshStandardMaterial({map,roughness:.85}))
   const p=[],q=[],order=[],tint=[],colour=new T.Color(),around=8
   const turn=new T.Quaternion(),lean=new T.Euler(),v=new T.Vector3(),m=new T.Vector3()
-  for(const [x0,x1] of spans)for(let i=0;i<(x1-x0)*340;i++){
-    const long=.0052+.0058*random()**1.6,half=[long,long*(.55+.25*random()),long*(.66+.3*random())]
+  for(const [x0,x1] of spans)for(let i=0;i<(x1-x0)*320;i++){
+    const long=.0058+.0076*random()**1.7,half=[long,long*(.55+.25*random()),long*(.66+.3*random())]
     const at=[x0+.006+(x1-x0-.012)*random(),.0455+.006*random(),z0+.032+(z1-z0-.039)*random()]
     turn.setFromEuler(lean.set(.7*(random()-.5),6.3*random(),.7*(random()-.5),'YXZ'))
     colour.set(pick())
