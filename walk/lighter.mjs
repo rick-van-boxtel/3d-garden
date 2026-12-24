@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {MeshoptDecoder as Decoder} from 'meshoptimizer/decoder'
 import {MeshoptSimplifier as Simplifier} from 'meshoptimizer/simplifier'
+import {wires} from './wires.mjs'
 
 // A headset draws the garden twice for every picture, 72 times a second. This makes a copy
 // of everything that stands still for that: surfaces of the same material become one mesh,
@@ -67,6 +68,33 @@ export function title(geometry){
   geometry.boundingBox??geometry.computeBoundingBox()
   const {min,max}=geometry.boundingBox,round=v=>Math.round(v*500)
   return [geometry.attributes.position.count,geometry.index?.count??0,...min.toArray().map(round),...max.toArray().map(round)].join()
+}
+// Shapes thinner than a pixel flicker with every movement of the head, the more so when they
+// stand out. Give those softer contrast, and leave them out further away (`until` is the
+// first level without them).
+export function calm(root){
+  const fence=wires(root)
+  if(fence){
+    root.add(fence.mesh)
+    // The boxes stay for the shadows.
+    for(const o of fence.replaced)o.userData.until=0
+  }
+  root.traverse(o=>{
+    if(!o.isMesh)return
+    if(/^Gazon_Spriet/.test(o.name)){
+      // Blades catch the light like the lawn below them.
+      const {normal}=o.geometry.attributes
+      for(let i=0;i<normal.count;i++)normal.setXYZ(i,0,1,0)
+      normal.needsUpdate=true
+      o.userData.until=1
+    }
+    const soft={Terras_Kit:'#5d6162',Terras_Voeg:'#5b564d'}[o.name]
+    if(!soft)return
+    o.material=o.material.clone()
+    o.material.color.set(soft)
+    // The slots of the drain, on a grey strip.
+    if(o.name==='Terras_Kit')o.userData.until=2
+  })
 }
 // The file: the length of a table, the table, and then all lists one after another.
 export async function recipes(bytes){
@@ -181,6 +209,7 @@ export function lighter(scene,{moving=[],prepared=async()=>null}={}){
         }
         if(mixed)from.forEach((i,k)=>attributes.color.setXYZ(start+k,r*(c?c.getX(i):1),g*(c?c.getY(i):1),b*(c?c.getZ(i):1)))
         by.forEach((index,level)=>{
+          if(level>=o.userData.until)return
           for(let t=0;t<index.length;t+=3){
             const a=to[index[t]],b=to[index[t+1]],c=to[index[t+2]]
             // Streets further away are cut into larger cells.

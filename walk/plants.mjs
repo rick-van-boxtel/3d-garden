@@ -181,7 +181,13 @@ export function foliage({maps,roughness,name='',calm=1,glow=1,spots=false}){
         worldPosition.xyz+=sunRay*.016;
         #endif
         #include <shadowmap_vertex>`)
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vLeaf;uniform float cold;')
+    // The part of the pixel on either side of the edge, a little wider than one pixel. The
+    // standard one only counts the inside, so small leaves shrink and flicker.
+    shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`#ifdef USE_ALPHATEST
+        diffuseColor.a=clamp((diffuseColor.a-alphaTest)/max(1.6*fwidth(diffuseColor.a),1e-4)+.5,0.,1.);
+        if(diffuseColor.a<=0.)discard;
+      #endif`)
+      .replace('#include <common>','#include <common>\nvarying vec4 vLeaf;uniform float cold;')
       .replace('#include <map_fragment>',`#include <map_fragment>
         diffuseColor.rgb*=vLeaf.rgb;
         #ifdef SPOTS

@@ -303,7 +303,7 @@ test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{
   xr.dispatchEvent({type:'sessionend'})
   assert.equal(mode,false)
   assert.ok(rings.every(o=>!o.visible))
-  assert.ok('tuin33.bril' in store)
+  assert.ok('tuin33.scherpte' in store)
   await button.onclick()
   tick(.02)
   close(pose.x,7.35);close(rig.position.y,.10)
@@ -413,6 +413,37 @@ test('De vooraf berekende vormen voor de bril kloppen en worden gebruikt',async(
   assert.equal(twin.stale,false)
   ring.visible=false
   assert.ok(twin.stale)
+})
+
+test('In de bril knipperen dunne vormen niet: het gaas wordt een strook en gras vervalt in de verte',async()=>{
+  const {calm,lighter}=await import('./walk/lighter.mjs')
+  const {steps}=await import('./walk/xr.mjs')
+  const {BufferGeometry,Float32BufferAttribute,Mesh,MeshStandardMaterial,Scene}=await import('three')
+  const steel=new MeshStandardMaterial(),named=(name,o)=>Object.assign(o,{name})
+  // Two wires of 30 points, one upright and one along the garden.
+  const points=[[.006,1.9,.006],[.008,.008,8.4]].flatMap(size=>Array.from({length:30},(_,i)=>size.map((v,k)=>v*(i>>k&1))).flat())
+  const wire=named('Gaas_Staal001',new Mesh(new BufferGeometry().setAttribute('position',new Float32BufferAttribute(points,3)),steel))
+  const posts=named('Gaas_Staal',new Mesh(new BoxGeometry(.05,2,.05,1,1,1),steel))
+  const blades=named('Gazon_Spriet0',new Mesh(new BoxGeometry(.01,.04,.01),new MeshStandardMaterial()))
+  const scene=new Scene(),root=new Group()
+  scene.add(root)
+  root.add(wire,posts,blades)
+  calm(root)
+  const strip=root.children.find(o=>o.name==='Gaas_Draad')
+  assert.ok(strip.material.transparent)
+  assert.equal(wire.userData.until,0)
+  assert.equal(posts.userData.until,undefined)
+  const {edge}=strip.geometry.attributes
+  assert.ok(Math.abs(edge.getY(0)-.003)<1e-6&&Math.abs(edge.getY(edge.count-1)-.004)<1e-6)
+  const twin=lighter(scene)
+  await twin.build()
+  const count=()=>twin.group.children.reduce((n,o)=>n+o.geometry.index.count,0)
+  twin.near(0,1,0)
+  assert.equal(count(),72)
+  twin.near(0,1,5)
+  assert.equal(count(),36)
+  // Coarse edges flicker most, so only a headset that cannot keep up gets them.
+  assert.ok(steps.slice(0,4).every(o=>o.edge===0))
 })
 
 test('Druif en blauwe regen groeien per jaar en eindigen als volgroeide plant',()=>{
