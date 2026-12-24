@@ -319,7 +319,7 @@ test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{
   xr.dispatchEvent({type:'sessionend'})
   assert.equal(mode,false)
   assert.ok(rings.every(o=>!o.visible))
-  assert.ok('tuin33.scherp' in store)
+  assert.ok('tuin33.scherp.2' in store)
   await button.onclick()
   tick(.02)
   assert.ok(curtain.visible)
@@ -338,7 +338,7 @@ test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{
   source[1].gamepad.buttons[4]={pressed:false}
   tick(.02)
   xr.dispatchEvent({type:'sessionend'})
-  assert.equal(JSON.parse(store['tuin33.scherp']).level,1)
+  assert.equal(JSON.parse(store['tuin33.scherp.2']).level,1)
   assert.match(support.textContent,/Scherpte 4 van 5 · 2448 × 2693/)
   await button.onclick()
   tick(.02)
@@ -426,14 +426,14 @@ test('De kopie voor de bril houdt vorm, kleur en licht en laat bewegende delen m
 })
 
 test('De vooraf berekende vormen voor de bril kloppen en worden gebruikt',async()=>{
-  const {lighter,recipes,title}=await import('./walk/lighter.mjs')
+  const {levels,lighter,recipes,title}=await import('./walk/lighter.mjs')
   const {gunzipSync}=await import('node:zlib')
   const {Mesh,MeshStandardMaterial,Scene,TorusGeometry}=await import('three')
   const found=await recipes(new Uint8Array(gunzipSync(readFileSync('walk/bril.bin.gz'))))
   assert.ok(found.size>20)
   for(const [name,steps] of found){
     const points=+name.split(',')[0]
-    assert.equal(steps.length,4)
+    assert.equal(steps.length,levels.length)
     steps.forEach((list,i)=>{
       assert.ok(list.length%3===0&&(!i||list.length<=steps[i-1].length)&&list.every(k=>k<points),name)
     })
@@ -441,7 +441,7 @@ test('De vooraf berekende vormen voor de bril kloppen en worden gebruikt',async(
   const scene=new Scene(),ring=new Mesh(new TorusGeometry(1,.3,60,120),new MeshStandardMaterial())
   scene.add(ring)
   const list=Uint32Array.from(ring.geometry.index.array.slice(0,3000))
-  const twin=lighter(scene,{prepared:async()=>new Map([[title(ring.geometry),[list,list,list,list]]])})
+  const twin=lighter(scene,{prepared:async()=>new Map([[title(ring.geometry),levels.map(()=>list)]])})
   await twin.build()
   assert.equal(twin.fresh.size,0)
   assert.equal(twin.stale,false)
@@ -455,6 +455,28 @@ test('De vooraf berekende vormen voor de bril kloppen en worden gebruikt',async(
   assert.equal(twin.stale,false)
   ring.visible=false
   assert.ok(twin.stale)
+})
+
+test('Takken in de verte worden eenvoudiger maar houden hun dikte',async()=>{
+  const {slim}=await import('./walk/plants.mjs')
+  const {BufferGeometry,Float32BufferAttribute}=await import('three')
+  const {MeshoptSimplifier}=await import('meshoptimizer/simplifier')
+  await MeshoptSimplifier.ready
+  // A straight cane of one metre, with every point in its heart and the bark in `ring`.
+  const position=[],ring=[],far=[]
+  for(let k=0;k<=20;k++)for(let s=0;s<6;s++){
+    position.push(0,k/20,0)
+    ring.push(.02*Math.cos(s*Math.PI/3),0,.02*Math.sin(s*Math.PI/3),0)
+    const p=6*k+s,q=6*k+(s+1)%6
+    if(k<20)far.push(p,q,p+6,q,q+6,p+6)
+  }
+  const geometry=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(position,3)).setAttribute('ring',new Float32BufferAttribute(ring,4))
+  const {array}=slim({geometry,far:{array:Uint32Array.from(far)}},.0018)
+  assert.ok(array.length>=36&&array.length<far.length/4)
+  const wide=axis=>Math.max(...Array.from(array,i=>ring[4*i+axis]))-Math.min(...Array.from(array,i=>ring[4*i+axis]))
+  assert.ok(wide(0)>.035&&wide(2)>.03)
+  const high=Array.from(array,i=>position[3*i+1])
+  assert.ok(Math.min(...high)<.002&&Math.max(...high)>.998)
 })
 
 test('In de bril knipperen dunne vormen niet: het gaas wordt een strook',async()=>{
