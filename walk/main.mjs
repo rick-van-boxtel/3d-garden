@@ -18,7 +18,7 @@ import {skies,conditions} from './conditions.mjs'
 import {fenceDetail,weatheredFence} from './fence.mjs'
 import {backing,brickwork} from './brickwork.mjs'
 import {garageDoor} from './garage.mjs'
-import {burning,lantern,lit} from './lantern.mjs'
+import {burning,lantern,lit,wallCube} from './lantern.mjs'
 import {edgePath,layTiles} from './paths.mjs'
 import {meshFence,pipes} from './hardware.mjs'
 import {gardenColors} from './foliage.mjs'
@@ -116,7 +116,7 @@ async function start(){
   const {scene:root}=await new GLTFLoader().parseAsync(fitModel(model,base,L),'')
   await progress.step('house')
   garageDoor(root,L,transforms(base,L).Gevel)
-  const outside=lantern(root,L)
+  const outside=[lantern(root,L),wallCube(root,L,transforms(base,L).Gevel)]
   const {door,panes}=openHouse(root,L)
   const [{lucht,reflect,textures},cloth]=await Promise.all([surfaces(root,panes),clothMaps()])
   const room=interior(L,textures,cloth)
@@ -417,7 +417,7 @@ async function start(){
     room.uniforms.street.value.setRGB(.93,.97,1).multiplyScalar(level)
     const {direct,diffuse,cloud}=skies[settings.weather]
     sky.material.uniforms.overcast.value=cloud
-    outside.burn(burning(ray.y,cloud))
+    for(const lamp of outside)lamp.burn(burning(ray.y,cloud),1-day)
     sun.intensity*=direct
     ambient.intensity*=diffuse
     ambient.color.lerp(neutral,cloud*day)

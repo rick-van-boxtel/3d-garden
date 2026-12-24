@@ -4,7 +4,7 @@ import * as T from 'three'
 import base from './layout.json' with {type:'json'}
 import {layout,transforms} from './measurements.mjs'
 import {garageDoor} from './walk/garage.mjs'
-import {burning,lantern} from './walk/lantern.mjs'
+import {burning,cube,lantern,wallCube} from './walk/lantern.mjs'
 
 // One small triangle per part, at the place of the part in garden.glb.
 function model(){
@@ -25,6 +25,7 @@ function model(){
   part('Gevel_Kader','Kader',[5,1,0])
   // The lamp with the slats, and the lamp on the other side of the terrace.
   part('Gevel_Staal','Staal',[3.38,2,.05],[8.9,2,.05])
+  part('Gevel_Staal.003','Staal',[8.84,1.96,.05],[8.96,2.08,.05])
   part('Gevel_Licht','Licht',[3.4,2,.05])
   return root
 }
@@ -53,6 +54,21 @@ test('De lantaarn vervangt de oude lamp en hangt tussen garagedeur en regenpijp'
     assert.equal(root.getObjectByName('Gevel_Staal').geometry.index.count,3)
     const frame=new T.Box3().setFromObject(root.getObjectByName('Lantaarn_Frame'))
     assert.ok(frame.min.x>L.greyEnd&&frame.max.x<L.pipe-.04&&frame.max.y<L.H-.1)
+  }
+})
+test('De kubuslamp hangt tussen schuifpui en regenpijp en schijnt overdag zwakker',()=>{
+  for(const values of [{},{height:2.3}]){
+    const L=layout(base,values),root=model(),map=transforms(base,L).Gevel
+    for(const {geometry:{attributes:{position:p}}} of root.children)for(let i=0;i<p.count;i++)p.setXY(i,map[0](p.getX(i)),map[1](p.getY(i)))
+    const light=wallCube(root,L,map),house=new T.Box3().setFromObject(root.getObjectByName('Kubus_Huis'))
+    assert.equal(root.getObjectByName('Gevel_Staal.003'),undefined)
+    assert.ok(house.min.x>L.end+.1&&house.max.x<L.W-.2&&house.max.y<L.doorTop&&house.min.z>=0)
+    light.burn(1,0)
+    const day=cube.value.w
+    light.burn(1,1)
+    assert.ok(day>0&&day<cube.value.w/2)
+    light.burn(0,1)
+    assert.equal(cube.value.w,0)
   }
 })
 test('De lantaarn brandt in het donker en op een grijze winterdag, niet in de zon',()=>{
