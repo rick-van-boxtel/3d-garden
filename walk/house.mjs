@@ -142,12 +142,15 @@ export function roomLight(L){
     vec3 daylight(vec3 p,vec3 n,out float paneVisibility){
       // Share of the garden window, the kitchen window and the room itself in sight.
       vec3 seen=gl_FrontFacing?vSeen:vBehind;
+      float contactLight=1.;
       if(baked>.5&&p.y<${(floor+.03).toFixed(3)}&&n.y>.8){
         vec2 at=(p.xz-vec2(${west.toFixed(3)},${(-front).toFixed(3)}))/vec2(${(east-west).toFixed(3)},${(front-inner).toFixed(3)});
         // By eye: a bit deeper below furniture, or the feet seem to float.
-        seen=pow(texture2D(boards,at).rgb,vec3(1.5));
+        vec4 board=texture2D(boards,at);
+        seen=pow(board.rgb,vec3(1.5));
+        contactLight=1.-board.a;
       }
-      paneVisibility=seen.x;
+      paneVisibility=seen.x*contactLight;
       // What stands in the way sends a little of its own light back.
       vec2 view=mix(vec2(.16),vec2(1.),seen.xy);
       float d=-p.z;
@@ -168,7 +171,7 @@ export function roomLight(L){
       vec3 corner=mix(vec3(1.),.66+.34*smoothstep(0.,.55,near),1.-abs(n));
       // Furniture and curtains now hold light back. Lift the whole, so the room keeps the
       // average brightness it had. The same factor for every date, phase and plant.
-      return 1.36*(light*corner.x*corner.y+(baked>.5?.74*seen.z*bounced(p,n):vec3(0.)))*adapt;
+      return 1.36*contactLight*(light*corner.x*corner.y+(baked>.5?.74*seen.z*bounced(p,n):vec3(0.)))*adapt;
     }`.replace('SIDE_GARDEN','1.').replace('SIDE_STREET','-1.')
   function apply(material){
     material.defines={...material.defines,SOLID:''}

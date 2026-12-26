@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {west,east,floor,ceiling,inner,front,kitchenWindow as K,recess} from './house-plan.mjs'
+import {contacts,gardenContacts} from './contact.mjs'
 import {paint} from './loading.mjs'
 import {settled} from './warm.mjs'
 
@@ -160,7 +161,7 @@ export function gardenLight(L,shelter){
     vec3 outdoors(vec3 n,vec3 sky,vec3 soil){
       vec2 uv=(vOpen.xyz.xz+n.xz*(.12+.35*vOpen.y)-plot.xy)*plot.zw,here=(vOpen.xz-plot.xy)*plot.zw;
       float up=.5+.5*n.y,high=log2(1.+max(0.,vOpen.y)*7.);
-      float open=vOpen.w;
+      float open=vOpen.w,contactLight=1.;
       #ifdef ON_GROUND
         bool lies=true;
       #else
@@ -170,9 +171,10 @@ export function gardenLight(L,shelter){
       float depth=min(inset.x,inset.y),back=min(wall.x,wall.y);
       bool inside=phase.z>.5&&depth>-.25&&back>0.&&vOpen.y<canopyHeight+.21;
       if(lies&&all(greaterThan(here,vec2(0.)))&&all(lessThan(here,vec2(1.)))){
-        vec2 g=texture(ground,here).rg;
+        vec3 g=texture(ground,here).rgb;
+        contactLight=1.-g.b*smoothstep(.5,.95,n.y);
         open=g.r+g.g*through;
-        if(up>.97&&!inside)return sky*open+soil*(1.-open)*.62;
+        if(up>.97&&!inside)return contactLight*(sky*open+soil*(1.-open)*.62);
       }
       // The window frame, seen from the room, is lit by the room.
       if(n.z<-.5&&vOpen.z<.06&&vOpen.y<2.6)return (sky*up+soil*(1.-up))*.8;
@@ -193,7 +195,7 @@ export function gardenLight(L,shelter){
         light=mix(light,light*vec3(.69,.64,.59)+shelterSky*(.18+.82*contact),covered);
       }
       // Surfaces that no longer see the sky look at the lit garden instead.
-      return light+near.rgb*(1.3*(1.-up)+.6*up*(1.-open))*(lies?0.:1.);
+      return contactLight*light+near.rgb*(1.3*(1.-up)+.6*up*(1.-open))*(lies?0.:1.);
     }`
   function apply(material,flat=false){
     if(material.userData.outdoors)return
@@ -236,7 +238,7 @@ const paving=(p,v)=>v.every(i=>p.getY(i)<.07)
 
 // garden and room are lists of meshes. occluders come from the light copy of the model
 // in shadows.mjs, layers holds the two structures as [name, meshes].
-export async function bake(renderer,{L,plan,garden,room,casters,outdoor,indoor},report=()=>{},store={sources:[],save(){}}){
+export async function bake(renderer,{L,plan,garden,room,casters,outdoor,indoor,pots=[]},report=()=>{},store={sources:[],save(){}}){
   const {extensions}=renderer
   if(!extensions.has('EXT_color_buffer_float'))return false
   const deep=extensions.has('EXT_float_blend')
@@ -275,9 +277,17 @@ export async function bake(renderer,{L,plan,garden,room,casters,outdoor,indoor},
   await paint()
   const key=fingerprint(outside.data,inside.data,...[...casters.fixed,...casters.pergola,...casters.shelter,...room.filter(o=>o.castShadow)]
     .flatMap(o=>[(o.userData.shadow??o.geometry).attributes.position.array,o.matrixWorld.elements]))
+  // Rebuild these short-range shadows from the current layout even on a
+  // cache hit. The daylight cache only stores the original light channels.
+  function prepare(answer){
+    gardenContacts(answer.soil,soilSize,[L.left,L.X,0,L.D],{...casters,pergola:[...casters.pergola,...pots]})
+    const mask=contacts(room,boardsSize,[west,east,-front,-inner],floor+.025)
+    for(let i=0;i<mask.length;i++)answer.boards[0][4*i+3]=mask[i]
+    return use(renderer,answer,outside,inside,outdoor,indoor)
+  }
   for(const source of store.sources){
     const answer=recall(await source(),key,outside,inside)
-    if(answer)return use(renderer,answer,outside,inside,outdoor,indoor)
+    if(answer)return prepare(answer)
   }
   for(const area of [outside,inside])area.points=keep(new Points(area.data,area.width,area.height,deep))
   const soil=keep(new Points(gridPoints(L.left,L.X,0,L.D,.058,...soilSize),...soilSize,deep))
@@ -528,7 +538,7 @@ export async function bake(renderer,{L,plan,garden,room,casters,outdoor,indoor},
   const fresh=()=>record(answer,outside,inside)
   // Not worth a pause while loading.
   setTimeout(()=>store.save(fresh()),4000)
-  return {...use(renderer,answer,outside,inside,outdoor,indoor),fresh}
+  return {...prepare(answer),fresh}
 }
 
 // Hand the answers to the meshes and the two maps.
@@ -565,7 +575,8 @@ function use(renderer,answer,outside,inside,outdoor,indoor){
   const now=new T.WebGLRenderTarget(...soilSize,{depthBuffer:false,...smooth})
   const compose=pass(precisions+`out vec4 o;uniform sampler2D s0,s1;uniform vec3 phase;
     void main(){ivec2 i=ivec2(gl_FragCoord.xy);vec4 x=texelFetch(s0,i,0),y=texelFetch(s1,i,0);
-      o=vec4(dot(phase,vec3(x.rg,y.r)),dot(phase.yz,vec2(x.b,y.g)),0.,1.);}`,
+      float occlusion=max(x.a,max((phase.y+phase.z)*y.b,phase.z*y.a));
+      o=vec4(dot(phase,vec3(x.rg,y.r)),dot(phase.yz,vec2(x.b,y.g)),occlusion,1.);}`,
     {s0:{value:open},s1:{value:through},phase:outdoor.phase})
   outdoor.ground.value=now.texture
   return {phase(n){

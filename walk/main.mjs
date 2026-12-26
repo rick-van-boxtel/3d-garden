@@ -940,6 +940,7 @@ async function start(){
   inGarden.push(...finish.group.children.filter(o=>!o.userData.leafy))
   outdoor.apply(blades.meshes[0].material,true)
   baked=await bake(renderer,{L,plan,garden:inGarden,room:room.group.children,casters:cast.casters(),
+    pots:finish.group.children.filter(o=>o.castShadow&&!o.userData.leafy),
     outdoor:outdoor.uniforms,indoor:room.uniforms},progress.part,store)
   season()
   if(glasses){
