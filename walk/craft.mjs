@@ -36,7 +36,7 @@ export function craft({floor,douglas,nerf,mat},maps){
     Blad:new T.MeshStandardMaterial({map:top,bumpMap:top,bumpScale:.5,roughness:.52}),
     Latten:new T.MeshStandardMaterial({map:floor,bumpMap:floor,bumpScale:.5,color:0xf3e3d2,roughness:.60}),
     Kopblad:new T.MeshStandardMaterial({map:sawn,color:0xdac6b2,roughness:.72}),
-    Kops:new T.MeshStandardMaterial({map:maps.kops,roughness:.88}),
+    Kops:new T.MeshStandardMaterial({vertexColors:true,map:maps.kops,roughness:.88}),
     // Powder coating: a fine matt grain, no bare metal.
     Stel:new T.MeshStandardMaterial({color:0x2f3630,roughness:.58,roughnessMap:mat}),
     Zand:new T.MeshStandardMaterial({color:0xd7c8b0,roughness:.62}),
@@ -48,8 +48,8 @@ export function craft({floor,douglas,nerf,mat},maps){
     Object.assign(all,materials)
     for(let i=0;i<5;i++){
       const oak=all['Eik'+i]
-      Object.assign(oak,{map:douglas,normalMap:nerf,roughnessMap:mat,roughness:.92})
-      oak.normalScale.set(.6,-.6)
+      Object.assign(oak,{vertexColors:true,map:douglas,normalMap:nerf,roughnessMap:mat,roughness:.92})
+      oak.normalScale.set(.78,-.78)
     }
     // Black stain leaves the grain visible.
     all.Frame.color.set(0x474c4a)

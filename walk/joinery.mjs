@@ -17,7 +17,16 @@ export function timber([finish,x,x1,z,z1,y,y1],i){
   // Discard a few values: neighbouring seeds start out alike.
   for(let k=0;k<4;k++)random()
   const painted=finish==='Frame'
-  const [sides,ends]=board(...size,{ease:painted?.004:.0022,offset:[random(),random()],dark:painted})
+  const [sides,ends]=board(...size,{ease:painted?.004:.0022,offset:[random(),random()],dark:painted,
+    wrap:true,grain:Math.max(...size,random(2.7,3.55))})
+  const value=random(.91,1.10),hue=random(-.08,.08)
+  for(const g of [sides,ends]){
+    const n=g.attributes.position.count,color=new T.BufferAttribute(new Float32Array(3*n),3)
+    const tone=value*(g===ends?.86:1)
+    for(let k=0;k<n;k++)color.setXYZ(k,tone*(1+hue*.38),tone,tone*(1-hue))
+    g.setAttribute('color',color)
+    if(painted)g.setAttribute('sawn',new T.BufferAttribute(new Float32Array(n).fill(g===ends?1:0),1))
+  }
   return [[finish,sides.translate(...centre)],[painted?finish:'Kops',ends.translate(...centre)]]
 }
 

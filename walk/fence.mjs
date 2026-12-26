@@ -127,26 +127,30 @@ export function realPanels(root){
 }
 const chance=(a,b=0)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v)}
 
-// The picture holds ten planks of 145 mm by 1.8 m. Every board takes its own one, turned
+// The picture holds ten planks of 145 mm by 2.24 m. Every board takes a crop, turned
 // or mirrored, and a colour of its own. `lying` boards have the grain along their length.
-const planks=10,plankLength=1.8
+const planks=10,plankLength=2.24
 function grain(g,{first,min,max},baseHeight,{warm=0,back=0,count=boxPoints}={}){
   const {position:p,uv,color}=g.attributes,size=max.map((v,k)=>v-min[k])
   const long=size.indexOf(Math.max(...size)),wide=[0,1,2].filter(k=>k!==long).sort((a,b)=>size[b]-size[a])[0]
   const thin=3-long-wide,a=min[0]*7.3+min[2]*3.1+min[1],b=back+long
-  const cell=Math.floor(chance(a,b)*planks),mirror=chance(a,b+1)<.5,turn=chance(a,b+2)<.5,start=size[long]>=plankLength||long===1?0:chance(a,b+3)*(1-size[long]/plankLength)
-  const light=.86+.30*chance(a,b+4),grey=.55*chance(a,b+5)*(1-warm)
-  // From fresh orange brown to weathered grey, as on the real fence.
-  const tint=[light*(1.02+.10*warm-.07*grey),light*(.98-.04*warm+.05*grey),light*(.93-.12*warm+.20*grey)]
+  // Step through the atlas along each panel. Give each crop a little room
+  // above and below, so turning a piece never wraps into the opposite end.
+  const cell=long===1?T.MathUtils.euclideanModulo(Math.floor(min[wide]/.145)*7+back*3+thin,planks):Math.floor(chance(a,b)*planks)
+  const mirror=chance(a,b+1)<.5,turn=chance(a,b+2)<.5
+  const length=Math.min(.99,size[long]/plankLength*(.94+.12*chance(a,b+6)))
+  const start=.005+chance(a,b+3)*(.99-length)
+  const light=.84+.35*chance(a,b+4),grey=chance(a,b+5)*(1-warm)
+  const tint=[light*(1.02+.11*warm-.12*grey),light*(.99-.045*warm+.055*grey),light*(.95-.17*warm+.25*grey)]
   for(let i=first;i<first+count;i++){
     const at=[p.getX(i),p.getY(i),p.getZ(i)]
     // The narrow sides show the edge of the same plank.
     let u=(at[wide]-min[wide]+.4*(at[thin]-min[thin]))/Math.max(.145,size[wide]+.4*size[thin])
     if(mirror)u=1-u
-    let v=(max[long]-at[long])/Math.max(plankLength,size[long])
+    let v=(max[long]-at[long])/size[long]
     if(turn)v=1-v
-    uv.setXY(i,(cell+.025+.95*u)/planks,v+start)
-    const shade=(long===1?.80+.20*T.MathUtils.smoothstep(at[1],.1,baseHeight):.94)*(back?.80:1)
+    uv.setXY(i,(cell+.025+.95*u)/planks,start+v*length)
+    const shade=(long===1?.88+.12*T.MathUtils.smoothstep(at[1],.1,baseHeight):.94)*(back?.67:1)
     color.setXYZ(i,tint[0]*shade,tint[1]*shade,tint[2]*shade)
   }
 }
@@ -160,6 +164,20 @@ function coloured(g){
 // Call after the measurements are applied and before the shadows and the soft light.
 export function weatheredFence(root,{planken,'planken-nerf':nerf,beton,korrel}){
   const wood=new T.MeshStandardMaterial({map:planken,normalMap:nerf,normalScale:new T.Vector2(.8,-.8),vertexColors:true,roughness:.93})
+  // The foot catches splash from the ground. Vary the waterline in metres,
+  // independent of which way a board was turned in the atlas.
+  wood.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vFence;')
+      .replace('#include <project_vertex>',`#include <project_vertex>
+        vFence=(modelMatrix*vec4(transformed,1.)).xyz;`)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vFence;')
+      .replace('#include <map_fragment>',`#include <map_fragment>
+        float s=vFence.x+vFence.z;
+        float foot=.19+.04*sin(s*9.)+.02*sin(s*57.)+.08*(sampledDiffuseColor.g-.25);
+        float rain=1.-smoothstep(foot-.015,foot+.17,vFence.y);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.62,.72,.63),rain);`)
+  }
+  wood.customProgramCacheKey=()=>'weathered-fence'
   const concrete=new T.MeshStandardMaterial({map:beton,normalMap:korrel,normalScale:new T.Vector2(.5,-.5),roughness:.9,side:T.DoubleSide})
   const steel=new T.MeshStandardMaterial({color:0xaab0b1,roughness:.46,metalness:.35})
   const meshes=[],posts={Buren:[],Achter:[]},jambs=[],wide=({min,max})=>max[0]-min[0]>.8||max[2]-min[2]>.8

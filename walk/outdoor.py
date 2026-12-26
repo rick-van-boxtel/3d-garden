@@ -30,14 +30,14 @@ def step(a,b,x):
     t=np.clip((x-a)/(b-a),0,1)
     return t*t*(3-2*t)
 
-# --- Ten planks of 145 mm by 1.8 m, side by side. The grain runs down the picture. ---
+# --- Ten planks of 145 mm by 2.24 m, side by side. The grain runs down the picture. ---
 h,w,count=2048,204,10
 wood=np.zeros((h,2048,3),np.float32)
 height=np.zeros((h,2048),np.float32)
 for plank in range(count):
     size=(h,w)
     y,x=np.mgrid[:h,:w].astype(np.float32)
-    y*=1800/h
+    y*=2240/h
     x*=145/w
     # A plank is a flat cut through a cone of year rings. Where the cut comes close to the
     # heart of the tree the rings open into arches.
@@ -49,42 +49,55 @@ for plank in range(count):
     field=np.hypot(side,depth)+.45*noise(size,50,9)
     knots=[]
     for _ in range(rng.integers(2,7)):
-        knots.append((rng.uniform(8,137),rng.uniform(30,1770),rng.uniform(3.5,8.5),rng.uniform(1.0,1.6)))
+        knots.append((rng.uniform(8,137),rng.uniform(30,2210),rng.uniform(3.5,10.5),rng.uniform(.95,1.85)))
     for a,b,r,long in knots:
         d=np.hypot(x-a,(y-b)/long)
         # The rings bend around the knot, further along the plank than across it.
-        field+=np.sign(a-heart)*-r*1.5*np.exp(-((x-a)/(r*1.7))**2-((y-b)/(r*5))**2)*np.sign((x-a)*(a-heart)+1e-3)
-        field+=r*.9*np.exp(-(d/(r*1.5))**2)
-    ring=(field/rng.uniform(4.2,6.6))%1
-    late=step(.42,.86,ring)*(1-step(.94,1,ring))
+        field-=.78*(x-a)*np.exp(-((x-a)/(r*2))**2-((y-b)/(r*6))**2)*np.sign(a-heart)
+        field+=r*.55*np.exp(-(d/(r*1.5))**2)
+    spacing=rng.uniform(3.9,6.1)
     fibre=noise(size,60,130)*.5+noise(size,150,100)*.35
-    grey=np.clip(rng.uniform(.15,.85)+.20*noise(size,7,3)+.10*noise(size,40,26),0,1)
-    early=mix([176,138,100],[166,150,133],grey)
-    dark=mix([122,76,43],[128,103,80],grey*.8)
-    c=early+(dark-early)*(late*.72)[...,None]
-    c*=(1+.055*fibre+.035*noise(size,900,60))[...,None]
-    # Thin black streaks where the rain runs down.
-    streak=step(1.45,2.5,noise(size,16,64))*.38
-    c=c*(1-streak[...,None])+np.array([62,54,46])*streak[...,None]
-    z=late*.55+.10*fibre
+    # Uneven growth and erosion. The grain wanders rather than following
+    # rings of one fixed width from the pith out to the bark.
+    ring=(field/spacing+.27*np.sin(field*.21)+.05*fibre)%1
+    late=step(.49,.85,ring)*(1-step(.88,1,ring))
+    exposure=rng.uniform(.22,.96)
+    runoff=noise(size,7,3)
+    wash=noise(size,40,26)
+    grey=np.clip(exposure+.25*runoff+.15*wash,0,1)
+    early=mix([190,150,109],[178,165,146],grey)
+    dark=mix([132,84,48],[129,112,92],grey)
+    c=early+(dark-early)*(late*(.8-.37*grey))[...,None]
+    dust=noise(size,900,60)
+    c*=(1+.087*fibre+.043*dust+.033*wash+.033*runoff)[...,None]
+    # Long damp streaks and hairline checks with small breaks in the fibres.
+    falls=noise(size,16,64)
+    streak=step(.65,2.4,falls)*.24
+    c=mix(c,[71,60,48],streak)
+    z=late*(.24+.18*grey)+.105*fibre+.025*dust
     for a,b,r,long in knots:
-        d=np.hypot(x-a,(y-b)/long)+.35*noise(size,240,28)
-        halo=np.exp(-np.clip(d-r,0,None)/(r*.55))*.65
-        c=c*(1-halo[...,None])+np.array([133,72,38])*halo[...,None]
-        inside=1-step(r*.86,r*1.05,d)
-        core=mix([98,54,32],[52,31,21],.5+.5*np.cos(d*4.2)*.55-.3*(d/r-.5))
+        wobble=noise(size,240,28)
+        u=x-a+.17*(y-b)*np.sin(a)
+        v=(y-b)/long
+        d=np.hypot(u,v)+.48*wobble
+        halo=np.exp(-np.clip(d-r,0,None)/(r*.6))*.52
+        c=mix(c,[146,101,64],halo)
+        inside=1-step(r*.83,r*1.12,d)
+        core=mix([149,99,66],[74,47,30],.46+.33*np.cos(d*2.7)+.16*wobble-.23*(d/r-.5))
         c=c*(1-inside[...,None])+core*inside[...,None]
-        rim=np.exp(-((d-r)/.6)**2)*.6
+        rim=np.exp(-((d-r)/.72)**2)*.43
         c*=(1-rim)[...,None]
-        # A dry crack across the heart.
         t=rng.uniform(0,3.1)
-        crack=np.exp(-(((x-a)*np.cos(t)+(y-b)*np.sin(t))/.35)**2)*(d<r*.8)
-        c*=(1-.55*crack)[...,None]
-        z=z*(1-inside)+inside*(.45-.5*crack)-rim*.4
+        crack=np.exp(-((u*np.cos(t)+v*np.sin(t)+wobble*.2)/.48)**2)*(d<r*.87)
+        split=np.exp(-((x-a+.65*falls+.13*wobble)/.49)**2-(v/(r*6))**2)
+        c*=(1-.50*crack-.46*split)[...,None]
+        z=z*(1-inside)+inside*(.27-.5*crack)-rim*.6-.45*split
     left=round(plank*2048/count)
-    wood[:,left:left+w]=c
-    height[:,left:left+w]=z
-wood[:,2040:]=wood[:,2036:2037]
+    # Fill the rounding pixel between atlas columns as well.
+    right=round((plank+1)*2048/count)
+    col=np.minimum(np.arange(right-left),w-1)
+    wood[:,left:right]=c[:,col]
+    height[:,left:right]=z[:,col]
 save('planken',wood,88)
 save('planken-nerf',slopes(height,1.15),86)
 

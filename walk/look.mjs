@@ -83,6 +83,30 @@ function pottedOlive({x,z,radius:r}){
   return [...parts.finish(),{material:'Loof',geometry}]
 }
 
+// The ends of a heavy beam share a draw call with the long faces, also
+// when switched to black stain. The cuts show rings instead of lengthwise grain.
+function endGrain(material,kops,black){
+  material.vertexColors=true
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.endMap={value:kops}
+    shader.vertexShader=shader.vertexShader.replace('#include <common>',
+      '#include <common>\nattribute float sawn; varying float vSawn;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvSawn=sawn;')
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>',
+      '#include <common>\nuniform sampler2D endMap; varying float vSawn;')
+      .replace('#include <normal_fragment_maps>',`if(vSawn<.5){
+        #include <normal_fragment_maps>
+      }`)
+      .replace('#include <map_fragment>',`if(vSawn>.5){
+        vec3 rings=texture2D(endMap,vMapUv).rgb;
+        diffuseColor.rgb*=${black?'vec3(rings.r)':'rings'};
+      }else{
+        #include <map_fragment>
+      }`)
+  }
+  material.customProgramCacheKey=()=>black?'stained-frame':'warm-frame'
+}
+
 export function finishes(L,plan,sets,layer,textures,cloth){
   const group=new T.Group(),{douglas,nerf,mat,korrel}=textures,{shelter:s}=plan
   const plain=(color,roughness,more)=>new T.MeshStandardMaterial({color,roughness,...more})
@@ -99,6 +123,8 @@ export function finishes(L,plan,sets,layer,textures,cloth){
   // The heavy timber in the same warm wood as the laths, just a little deeper.
   const warm=wood([.96,.72,.47]),frames=layer.root.children.filter(o=>o.userData.finish==='Frame')
   const black=frames[0]?.material
+  endGrain(warm,cloth.kops,false)
+  if(black)endGrain(black,cloth.kops,true)
   const made={floor:{},path:{},tree:[]}
   function put(list,parts,shadow){
     for(const {material,geometry} of parts){
