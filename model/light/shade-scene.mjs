@@ -4,10 +4,10 @@ import fs from 'node:fs'
 import * as T from 'three'
 import {design} from '../../design.mjs'
 import {shadeSet,harmonica,stands} from '../../shade.mjs'
-import {vines,covers} from '../../vines.mjs'
+import {vines,covers,stage} from '../../vines.mjs'
 import {surroundings} from '../../sun-shadows.mjs'
 import {daylight,direction,facadeBearing} from '../../solar.mjs'
-import {stage} from '../../vines.mjs'
+const species=process.argv[2]
 
 export const cases=['nu','kaal','dicht','half','open','spandoek','jong','jongDicht','volgroeid','breed',
   'heelDicht','heelHalf','heelOpen','heelSpandoek']
@@ -49,20 +49,40 @@ for(const [name,share] of [['heelDicht',stands.dicht],['heelHalf',stands.half],[
 add(bit('heelSpandoek'),'spandoek',1,'heel')
 // A standard accordion of 290 cm reaches almost to the house. For comparison.
 for(const {geometry} of harmonica(plan,stands.dicht,2.9))mesh(bit('breed'),geometry)
-for(const [,rank,verts] of vines(p,'druif').leaves){
-  if(rank>=covers.verwacht)continue
+const vine=vines(p,species||'druif')
+// For the walk, trace the same canopy in every shade setting, including
+// the uncovered reference. Branches are common to both sides of each ratio.
+if(species)for(const [a,b,r,annual] of vine.stems){
+  const [u,v]=[a,b].map(([x,z,y])=>new T.Vector3(x,y,z)),dir=v.clone().sub(u)
+  const branch=new T.CylinderGeometry(r,r,dir.length(),6)
+    .applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize()))
+  mesh(built,branch.translate(...u.lerp(v,.5).toArray()),annual?-2:-1)
+}
+for(const [,rank,verts] of vine.leaves){
+  if(!species&&rank>=covers.verwacht)continue
   const list=[]
   for(let i=1;i<verts.length;i++)for(const j of [0,i,i%(verts.length-1)+1]){
     const [x,z,y]=verts[j]
     list.push(x,y,z)
   }
   const g=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(list,3))
+  if(species){mesh(built,g,rank);continue}
   mesh(bit('volgroeid'),g,rank/covers.verwacht)
   if(rank<covers.jong)mesh(bit('jong')|bit('jongDicht'),g,rank/covers.jong)
 }
 fs.closeSync(out)
 const lines=[]
-for(const [i,md] of dates.entries()){
+// One sky integration per canopy density. Noon sun samples for all
+// calendar anchors use the same density index and are kept in date order.
+const ranks=[0,.05,.1,.2,.4,.6,.8,1]
+const anchors=['01-01','02-01','03-01','03-28','03-29','04-01','04-15','05-01','05-15','06-01','06-21',
+  '07-01','07-15','08-01','08-15','09-01','09-15','10-01','10-15','10-24','10-25','10-31','11-15','12-01','12-21','12-31']
+if(species){
+  for(const [i,rank] of ranks.entries())for(const md of anchors){
+    const day=daylight('2026-'+md)
+    for(let t=725;t<960;t+=10)lines.push([facadeBearing,i,t,rank,+(rank>.1),...direction(day.position(t),facadeBearing)].join(' '))
+  }
+}else for(const [i,md] of dates.entries()){
   const date='2026-'+md,day=daylight(date),{growth}=stage(date,'druif')
   for(let t=5;t<1440;t+=10){
     const pos=day.position(t),d=direction(pos,facadeBearing)
@@ -70,4 +90,4 @@ for(const [i,md] of dates.entries()){
   }
 }
 fs.writeFileSync('sun.txt',lines.join('\n'))
-fs.writeFileSync('cases.json',JSON.stringify({cases,dates}))
+fs.writeFileSync('cases.json',JSON.stringify(species?{cases,ranks,anchors}:{cases,dates}))

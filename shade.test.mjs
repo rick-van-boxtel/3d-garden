@@ -67,3 +67,51 @@ test('De lichtstudie bevat elke keuze en een link kiest ze',()=>{
   assert.deepEqual([pick('stand=y').position,pick('jaar=99').year],['dicht',null])
   assert.equal(pick('plek=gazon').spot,'gazon')
 })
+
+test('Een doek wijzigt alleen de schaduw, de druif blijft even oud',async()=>{
+  const {lightComparison}=await import('./walk/daylight.mjs')
+  const {stage}=await import('./vines.mjs')
+  const date='2026-10-21',plant=stage(date)
+  const check=shade=>lightComparison(2,plant,'druif',date,120,{shade,size:'heel',position:'dicht'})
+  const start=check(null),closed=check('harmonica')
+  assert.equal(Math.round(start.share*100),40)
+  assert.equal(closed.without,start.share)
+  assert.ok(closed.share<start.share&&closed.share>.18)
+  assert.deepEqual(check(null),start)
+  assert.deepEqual(conditions(new URLSearchParams('schaduw=harmonica&jaar=6'),date).year,6)
+})
+
+test('Tafelschaduw volgt zon en blad, een opgeborgen doek heeft geen effect',async()=>{
+  const {lightComparison}=await import('./walk/daylight.mjs')
+  const {stage}=await import('./vines.mjs')
+  const {daylight}=await import('./solar.mjs')
+  const cloth={shade:'harmonica',size:'heel',position:'dicht'}
+  const read=(day,settings,plant=stage(day))=>lightComparison(2,plant,'druif',day,daylight(day).offset,settings)
+  const june='2026-06-21',oct='2026-10-21'
+  assert.ok(read(june,{}).table>read(oct,{}).table+40)
+  assert.ok(read(june,cloth).table>read(june,{}).table)
+  const bare={leaves:0,canes:false}
+  assert.equal(read(june,cloth,bare).table,study['06-21'].heelDicht.shade)
+  for(const date of ['2026-11-01','2026-12-21','2028-02-29','2029-03-31']){
+    assert.deepEqual(read(date,cloth),read(date,{}))
+  }
+  assert.deepEqual(lightComparison(0,bare,'druif',june,120,cloth),{share:1,without:1,table:null})
+})
+
+test('Beide klimplanten en alle doekstanden houden de lichtvergelijking begrensd',async()=>{
+  const {lightComparison}=await import('./walk/daylight.mjs')
+  const {skylight}=await import('./walk/house-plan.mjs')
+  for(const species of ['druif','blauweregen'])for(const phase of [1,2]){
+    for(const leaves of [0,.025,.1,.24,.55,.6,.87,1]){
+      const plant={leaves,canes:leaves>.1}
+      const get=options=>lightComparison(phase,plant,species,'2031-06-15',120,options)
+      const bare=get({})
+      assert.equal(bare.share,skylight(phase,plant,species))
+      for(const size of Object.keys(sizes))for(const shade of Object.keys(covers))for(const position of Object.keys(stands)){
+        const sample=get({shade,size,position})
+        assert.ok(sample.table>=bare.table&&sample.table<=100)
+        assert.ok(sample.share>0&&sample.share<=bare.share)
+      }
+    }
+  }
+})
