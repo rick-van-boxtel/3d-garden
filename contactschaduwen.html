@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contactschaduwen · Tuin 33</title>
+<style>
+@font-face{font-family:Manrope;src:url(manrope.woff2);font-display:swap}
+*{box-sizing:border-box}
+body{max-width:968px;margin:auto;padding:20px clamp(14px,4vw,24px) 40px;background:#f8f7f2;color:#163e32;font:16px/1.5 Manrope,system-ui,sans-serif}
+header,nav,.modes{display:flex;align-items:center;gap:6px}
+header{justify-content:space-between;font-size:14px;font-weight:750}
+a{color:inherit;text-underline-offset:3px}
+h1{font:normal clamp(31px,8vw,52px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:28px 0 6px}
+p{margin:0 0 14px}
+nav,.modes{flex-wrap:wrap}
+nav a,button{padding:10px 15px;border-radius:22px;border:1px solid #becdc3;text-decoration:none;background:none;cursor:pointer;font:700 14px/22px Manrope,system-ui,sans-serif;color:inherit;text-align:center}
+a[aria-current],button[aria-pressed=true]{color:white;background:#194b3d;border-color:#194b3d}
+@media(max-width:530px){nav{display:grid;grid-template-columns:1fr 1fr}nav a,button{padding:10px 6px}}
+section{margin-top:20px;scroll-margin-top:12px}
+h2{font-size:18px;margin:0 0 8px}
+figure{margin:0;position:relative}
+figure+figure{margin-top:10px}
+img{display:block;width:100%;height:auto;border-radius:12px}
+figcaption{position:absolute;top:10px;left:10px;color:white;background:#122d26e8;font-size:14px;font-weight:700;border-radius:20px;padding:4px 12px}
+section p{margin-top:14px}
+footer{border-top:1px solid #c7d2ca;padding:12px 0;font-size:14px;color:#496459}
+.enhanced section{margin-top:12px}
+.enhanced h2{display:none}
+.enhanced .pair{position:relative;--split:50%;isolation:isolate}
+.enhanced figure+figure{margin:0}
+.enhanced figure+figure figcaption{right:10px;left:auto}
+.enhanced figure:first-child{position:absolute;inset:0;z-index:1;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.enhanced figure+figure{clip-path:inset(0 0 0 var(--split))}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y;z-index:3}
+.pair:focus-within{outline:2px solid #24684c;outline-offset:4px;border-radius:12px}
+.handle{position:absolute;top:0;bottom:0;left:var(--split);background:white;width:2px;z-index:2;pointer-events:none}
+.handle:after{content:'↔';position:absolute;left:1px;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:white;box-shadow:0 1px 5px #0005;font:24px/42px system-ui;text-align:center;width:42px}
+.modes{justify-content:center;margin-top:12px}
+.modes button{min-width:25%}
+</style>
+</head>
+<body>
+<header><span>Tuin 33 &nbsp; / &nbsp; V3.3</span><a href="wandelen.html?datum=2026-06-21&amp;weer=bewolkt&amp;plek=gazon&amp;wind=uit">Open de wandeling</a></header>
+<h1>Contactschaduwen</h1>
+<p id="help">Kies een plek om de beelden onder elkaar te bekijken.</p>
+<nav aria-label="Kijkpunten">
+  <a href="#stoel">Stoelpoten</a><a href="#zon">Zon op het terras</a><a href="#lounge">Lounge</a><a href="#paal">Eethoek</a><a href="#laag">Salontafels</a><a href="#kamer">Woonkamer</a>
+</nav>
+<main>
+<section id="stoel">
+  <h2>Stoelpoten</h2>
+  <div class="pair">
+    <figure><img src="renders/contact-stoel-voor.webp" width="920" height="640" alt="Stoelpoten · Voor"><figcaption>Voor</figcaption></figure>
+    <figure><img src="renders/contact-stoel-na.webp" width="920" height="640" alt="Stoelpoten · Na"><figcaption>Na</figcaption></figure>
+  </div>
+  <p>Let op de voorste stoelpoot. Het donkere randje is smaller en de zachte schaduw valt vooral richting de gevel.</p>
+</section>
+<section id="zon">
+  <h2>Zon op het terras</h2>
+  <div class="pair">
+    <figure><img src="renders/contact-zon-voor.webp" width="920" height="640" alt="Zon op het terras · 13.00"><figcaption>13.00</figcaption></figure>
+    <figure><img src="renders/contact-zon-na.webp" width="920" height="640" alt="Zon op het terras · 16.30"><figcaption>16.30</figcaption></figure>
+  </div>
+  <p>Dezelfde stoel op twee tijdstippen, bij volle zon. De slagschaduw draait mee met de zon.</p>
+</section>
+<section id="lounge">
+  <h2>Lounge</h2>
+  <div class="pair">
+    <figure><img src="renders/contact-lounge-voor.webp" width="920" height="640" alt="Lounge · Voor"><figcaption>Voor</figcaption></figure>
+    <figure><img src="renders/contact-lounge-na.webp" width="920" height="640" alt="Lounge · Na"><figcaption>Na</figcaption></figure>
+  </div>
+  <p>De twee open zijden laten licht binnen. De zachte schaduw valt meer naar de houten wanden.</p>
+</section>
+<section id="paal">
+  <h2>Eethoek</h2>
+  <div class="pair">
+    <figure><img src="renders/contact-paal-voor.webp" width="920" height="640" alt="Eethoek · Voor"><figcaption>Voor</figcaption></figure>
+    <figure><img src="renders/contact-paal-na.webp" width="920" height="640" alt="Eethoek · Na"><figcaption>Na</figcaption></figure>
+  </div>
+  <p>Kijk naar het licht op de tegels onder de tafel en bij de olijfpot.</p>
+</section>
+<section id="laag">
+  <h2>Salontafels</h2>
+  <div class="pair">
+    <figure><img src="renders/contact-laag-voor.webp" width="920" height="640" alt="Salontafels · Voor"><figcaption>Voor</figcaption></figure>
+    <figure><img src="renders/contact-laag-na.webp" width="920" height="640" alt="Salontafels · Na"><figcaption>Na</figcaption></figure>
+  </div>
+  <p>Vanaf het kleed zie je de kruisvormige onderstellen. Het daglicht komt vooral door de achterpui.</p>
+</section>
+<section id="kamer">
+  <h2>Woonkamer</h2>
+  <div class="pair">
+    <figure><img src="renders/contact-kamer-voor.webp" width="920" height="640" alt="Woonkamer · Voor"><figcaption>Voor</figcaption></figure>
+    <figure><img src="renders/contact-kamer-na.webp" width="920" height="640" alt="Woonkamer · Na"><figcaption>Na</figcaption></figure>
+  </div>
+  <p>De schaduw valt van de achterpui af, de kamer in. Vorm en maat van de onderstellen zijn geschat op basis van de foto’s.</p>
+</section>
+</main>
+<footer>21 juni · Compleet · Wind uit<br>Voor en na zijn beide bij bewolking om 13.00 uur gerenderd. Bij ‘Zon op het terras’ vergelijk je twee tijdstippen in de nieuwe versie.</footer>
+<script>
+// All views and the anchor navigation also work in script-free viewers.
+if(CSS.supports('clip-path','inset(0)')){
+  const links=[...document.querySelectorAll('nav a')]
+  const sections=[...document.querySelectorAll('section')]
+  const modes=document.createElement('div')
+  modes.className='modes'
+  const slider=document.createElement('input')
+  slider.type='range'
+  slider.setAttribute('aria-label','Verplaats de scheidslijn')
+  const handle=document.createElement('span')
+  handle.className='handle'
+  let active
+  function split(value){
+    slider.value=value
+    slider.setAttribute('aria-valuetext',value+'% '+modes.firstChild.textContent+', '+(100-value)+'% '+modes.lastChild.textContent)
+    active.style.setProperty('--split',value+'%')
+    handle.hidden=value<6||value>94
+    for(const button of modes.children){
+      const on=button.value==='50'?value>0&&value<100:Number(button.value)===value
+      button.setAttribute('aria-pressed',String(on))
+    }
+  }
+  for(const [text,value] of [['Voor',100],['Vergelijk',50],['Na',0]]){
+    const button=document.createElement('button')
+    button.textContent=text
+    button.value=value
+    button.onclick=()=>split(value)
+    modes.append(button)
+  }
+  slider.oninput=()=>split(slider.valueAsNumber)
+  function show(){
+    const current=links.find(link=>link.hash===location.hash)||links[0]
+    for(const link of links){
+      if(link===current)link.setAttribute('aria-current','location')
+      else link.removeAttribute('aria-current')
+    }
+    for(const section of sections)section.hidden='#'+section.id!==current.hash
+    active=document.querySelector(current.hash+' .pair')
+    const captions=active.querySelectorAll('figcaption')
+    modes.firstChild.textContent=captions[0].textContent
+    modes.lastChild.textContent=captions[1].textContent
+    active.append(handle,slider)
+    active.after(modes)
+    split(50)
+  }
+  document.body.classList.add('enhanced')
+  document.querySelector('#help').textContent='Sleep de lijn of tik op de knoppen onder het beeld.'
+  for(const link of links)link.onclick=event=>{
+    event.preventDefault()
+    try{history.replaceState(null,'',link.hash)}catch{location.hash=link.hash}
+    show()
+  }
+  window.addEventListener('hashchange',show)
+  show()
+}
+</script>
+</body>
+</html>

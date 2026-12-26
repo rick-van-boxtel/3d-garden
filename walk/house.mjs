@@ -142,12 +142,15 @@ export function roomLight(L){
     vec3 daylight(vec3 p,vec3 n,out float paneVisibility){
       // Share of the garden window, the kitchen window and the room itself in sight.
       vec3 seen=gl_FrontFacing?vSeen:vBehind;
+      float contactLight=1.;
       if(baked>.5&&p.y<${(floor+.03).toFixed(3)}&&n.y>.8){
         vec2 at=(p.xz-vec2(${west.toFixed(3)},${(-front).toFixed(3)}))/vec2(${(east-west).toFixed(3)},${(front-inner).toFixed(3)});
         // By eye: a bit deeper below furniture, or the feet seem to float.
-        seen=pow(texture2D(boards,at).rgb,vec3(1.5));
+        vec4 board=texture2D(boards,at);
+        seen=pow(board.rgb,vec3(1.5));
+        contactLight=1.-board.a;
       }
-      paneVisibility=seen.x;
+      paneVisibility=seen.x*contactLight;
       // What stands in the way sends a little of its own light back.
       vec2 view=mix(vec2(.16),vec2(1.),seen.xy);
       float d=-p.z;
@@ -168,7 +171,7 @@ export function roomLight(L){
       vec3 corner=mix(vec3(1.),.66+.34*smoothstep(0.,.55,near),1.-abs(n));
       // Furniture and curtains now hold light back. Lift the whole, so the room keeps the
       // average brightness it had. The same factor for every date, phase and plant.
-      return 1.36*(light*corner.x*corner.y+(baked>.5?.74*seen.z*bounced(p,n):vec3(0.)))*adapt;
+      return 1.36*contactLight*(light*corner.x*corner.y+(baked>.5?.74*seen.z*bounced(p,n):vec3(0.)))*adapt;
     }`.replace('SIDE_GARDEN','1.').replace('SIDE_STREET','-1.')
   function apply(material){
     material.defines={...material.defines,SOLID:''}
@@ -385,13 +388,23 @@ export function interior(L,textures,cloth){
     const x=4.865+2.318*i/116
     line('Wol',[x,2.882+s*1.278,.009],[x+r(-.007,.007),2.882+s*r(1.325,1.338),.004],.0034,5)
   }
-  for(const [x,d,rad,h,m] of [[6.171,2.64,.397,.454,'Lak'],[6.6,3.008,.282,.367,'Noten']]){
-    add(m,topMesh(2*rad,2*rad,.026,rad,.007).translate(...V(x,d,h+.013).toArray()))
-    for(let i=0;i<3;i++){
-      const a=i*2*Math.PI/3,foot=[x+.88*rad*Math.cos(a),d+.88*rad*Math.sin(a),.016],head=[x+.8*rad*Math.cos(a),d+.8*rad*Math.sin(a),h-.01]
-      rod('Lak',V(...foot),V(...head),.0085,14,.0125)
-      line('Lak',[head[0],head[1],h-.016],[head[0],head[1],h-.012],.030,20)
+  // The two round tops and their heights stay in the original envelopes.
+  // Estimated square steel sections, with crossed runners resting on the rug.
+  for(const [x,d,rad,h] of [[6.171,2.64,.397,.454],[6.6,3.008,.282,.367]]){
+    const steel=.018,reach=.85*rad,bottom=.016,under=h-.013
+    add('Noten',topMesh(2*rad,2*rad,.026,rad,.007).translate(...V(x,d,h+.013).toArray()))
+    for(const axis of [0,1]){
+      const angle=.10+axis*Math.PI/2
+      const bar=(offset,height,width,thickness)=>block('Lak',x+offset*Math.cos(angle),
+        P+height,-d-offset*Math.sin(angle),width,thickness,steel,.0013,angle)
+      // Split one rail at the crossing to avoid coplanar faces.
+      for(const y of [bottom+steel/2,under-steel/2]){
+        if(axis===0)bar(0,y,2*reach+steel,steel)
+        else for(const sign of [-1,1])bar(sign*(reach+steel)/2,y,reach,steel)
+      }
+      for(const sign of [-1,1])bar(sign*reach,(bottom+under)/2,steel,under-bottom-2*steel)
     }
+    disc('Staal',x,d,bottom+steel+.0007,.005,.0014,12)
   }
   B('Boek',6.21,2.554,.483,.255,.19,.031)
   B('Ivoor',6.20,2.56,.505,.245,.178,.018)
