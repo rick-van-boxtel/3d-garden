@@ -68,18 +68,20 @@ int main(int argc,char**argv){
  const int W=108,H=106;int N=argc>1?atoi(argv[1]):3000;
  vector<array<double,K>> through(sun.size()),table(sun.size()),floorArea(sun.size());
  const bool beamOnly=argc>2&&string(argv[2])=="--beam";
- vector<int> maps(beamOnly?0:days*K*W*H,0);
+ // The walk needs only the table and sky at the glazing, not a floor map.
+ const bool walkOnly=argc>2&&string(argv[2])=="--walk";
+ vector<int> maps(beamOnly||walkOnly?0:days*K*W*H,0);
  #pragma omp parallel for schedule(dynamic)
  for(int i=0;i<sun.size();i++){
  auto [b,md,t,l,canes,d]=sun[i];int count=0;
- int n=b==182?N:N/3;
+ int n=walkOnly?0:(b==182?N:N/3);
  for(int j=0;j<n;j++){
  float x=4.902+3.521*frac(j*.7548776662+.137*i),y=.15+2.31*frac(j*.569840291+.296*i);
  if(!glass(x,y))continue;
  int m=test({x,y,-.08},d,l,canes);count++;
  for(int k=0;k<K;k++)through[i][k]+=(m>>k&1);
  }
- for(double&v:through[i])v/=count;
+ if(count)for(double&v:through[i])v/=count;
  if(beamOnly||b!=182)continue;
  {
  // Sun on the horizontal tabletop, 12-16h statistics are computed downstream.
@@ -88,6 +90,7 @@ int main(int argc,char**argv){
  int m=test({x,.815f,z},d,l,canes);
  for(int k=0;k<K;k++)table[i][k]+=(m>>k&1)/240.;
  }}
+ if(walkOnly)continue;
  for(int v=0;v<H;v++){
  float z=-.35f-.05f*(v+.5f);float u=(-.08f-z)/d.z,h=.1f+d.y*u;
  if(h>2.46)break;
@@ -110,13 +113,14 @@ int main(int argc,char**argv){
  for(int k=0;k<K;k++)result<<b<<','<<md<<','<<t<<','<<l<<','<<d.z<<','<<k<<','<<through[i][k]<<','<<table[i][k]<<','<<floorArea[i][k]<<'\n';
  }
  if(beamOnly)return 0;
- ofstream out("maps",ios::binary);out.write((char*)maps.data(),maps.size()*sizeof(int));
+ if(!walkOnly){ofstream out("maps",ios::binary);out.write((char*)maps.data(),maps.size()*sizeof(int));}
  ofstream dif("sky.csv");
  // Uniform sky solid angles, CIE overcast luminance proportional to 1+2 sin(altitude).
  vector<array<double,K>> sky(days*5);
  #pragma omp parallel for schedule(dynamic)
  for(int idx=0;idx<days*5;idx++){
  int md=idx/5,zone=idx%5;
+ if(walkOnly&&zone)continue;
  float l=0;bool canes=false;for(auto&r:sun)if(r.i==md){l=r.leaf;canes=r.canes;break;}
  mt19937 gen(33+zone);uniform_real_distribution<float> rnd(0,1);
  int n=zone?N*14:N*60;

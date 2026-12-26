@@ -25,12 +25,12 @@ function stained({image}){
 
 // Everything the design layer needs to draw furniture and timber up close.
 export function craft({floor,douglas,nerf,mat},maps){
-  const cloth=(color,normal=.75)=>new T.MeshStandardMaterial({color,map:maps['weef-tint'],normalMap:maps.weef,
+  const cloth=(color,normal=.75)=>new T.MeshStandardMaterial({color,defines:{WOVEN:''},map:maps['weef-tint'],normalMap:maps.weef,
     normalScale:new T.Vector2(normal,-normal),roughness:.96})
   const metal=(color,roughness,metalness=.75)=>new T.MeshStandardMaterial({color,roughness,metalness})
   const {top,sawn}=staves(floor,maps.kops)
   const materials={
-    Stof:cloth(0xdccab6),Bies:cloth(0xb29c88,.4),Zitstof:cloth(0xf3e9d9),Zitbies:cloth(0xc9bba7,.4),
+    Stof:cloth(0xeee2d5),Bies:cloth(0xc3b19f,.4),Zitstof:cloth(0xf3e9d9),Zitbies:cloth(0xc9bba7,.4),
     Koord:new T.MeshStandardMaterial({color:0x7d7963,roughness:.93,normalMap:maps.cord,normalScale:new T.Vector2(.9,.9)}),
     Wikkel:new T.MeshStandardMaterial({color:0x757159,roughness:.93}),
     Blad:new T.MeshStandardMaterial({map:top,bumpMap:top,bumpScale:.5,roughness:.52}),

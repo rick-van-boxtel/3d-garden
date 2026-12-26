@@ -139,7 +139,7 @@ export function roomLight(L){
       vec3 c=normalize(vec3(r.y,r.w,z)-p),d=normalize(vec3(r.x,r.w,z)-p);
       return max(0.,side*(edge(a,b,n)+edge(b,c,n)+edge(c,d,n)+edge(d,a,n))*.1591549);
     }
-    vec3 daylight(vec3 p,vec3 n){
+    vec3 daylight(vec3 p,vec3 n,out float paneVisibility){
       // Share of the garden window, the kitchen window and the room itself in sight.
       vec3 seen=gl_FrontFacing?vSeen:vBehind;
       if(baked>.5&&p.y<${(floor+.03).toFixed(3)}&&n.y>.8){
@@ -147,15 +147,21 @@ export function roomLight(L){
         // By eye: a bit deeper below furniture, or the feet seem to float.
         seen=pow(texture2D(boards,at).rgb,vec3(1.5));
       }
+      paneVisibility=seen.x;
       // What stands in the way sends a little of its own light back.
       vec2 view=mix(vec2(.16),vec2(1.),seen.xy);
       float d=-p.z;
       vec3 q=vec3(p.xy,min(p.z,-.16));
       // The dividing walls keep the kitchen window out of the seating area.
       float open=smoothstep(5.5,8.5,d);
-      // Light that has touched the oak floor and the walls is warmer.
-      vec3 bounce=vec3(1.08,.98,.86);
-      vec3 light=garden*(9.*view.x*opening(q,n,pane,-.1,SIDE_GARDEN)+seen.z*bounce*(1.3*exp(-d*.15)+.12));
+      // The oak floor is a broad, warm secondary light near the glazing.
+      // Keep the window side of cushions cooler than the shaded side.
+      vec3 floorLight=vec3(.5*(pane.x+pane.y),.1,-1.45)-p;
+      float oak=max(0.,dot(n,floorLight))*max(0.,-floorLight.y)/(2.8+dot(floorLight,floorLight));
+      vec3 bounce=vec3(1.04,.98,.91);
+      vec3 sky=vec3(.98,1.04,1.13);
+      vec3 light=garden*(sky*9.*view.x*opening(q,n,pane,-.1,SIDE_GARDEN)+seen.z*bounce*(1.3*exp(-d*.15)+.12));
+      light+=garden*seen.z*vec3(1.08,.73,.45)*oak;
       light+=street*open*(7.*opening(q,n,vec4(${K.x1.toFixed(2)},${K.x2.toFixed(2)},${K.low.toFixed(2)},${K.high.toFixed(2)}),${(-front-.18).toFixed(2)},SIDE_STREET)*view.y+.55*seen.z*bounce);
       // Corners where walls, floor and ceiling meet stay slightly darker.
       vec3 near=min(p-vec3(${west.toFixed(3)},${floor.toFixed(2)},-20.),vec3(${east.toFixed(3)},${ceiling.toFixed(2)},${(-inner).toFixed(2)})-p);
@@ -172,7 +178,26 @@ export function roomLight(L){
         '#include <project_vertex>\nvRoom=(modelMatrix*vec4(transformed,1.)).xyz;\nvSeen=1.-bakeA.xyz;\nvBehind=1.-bakeB.xyz;')
       shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+code)
         .replace('#include <lights_fragment_begin>',
-          '#include <lights_fragment_begin>\nirradiance=daylight(vRoom,inverseTransformDirection(normal,viewMatrix));')
+          `#include <lights_fragment_begin>
+          vec3 roomNormal=inverseTransformDirection(normal,viewMatrix);
+          float paneVisibility;
+          irradiance=daylight(vRoom,roomNormal,paneVisibility);
+          #ifdef WOVEN
+            float fuzz=1.-saturate(dot(normal,geometryViewDir));
+            irradiance*=1.+.42*fuzz*fuzz;
+          #endif
+          #ifdef OAK_FLOOR
+            // A broad reflection of the glazing in satin oak. Fade under
+            // furniture and towards the back, without a second camera.
+            vec3 reflected=reflect(normalize(vRoom-cameraPosition),roomNormal);
+            float reach=(-.1-vRoom.z)/max(.01,reflected.z);
+            vec2 hit=vRoom.xy+reflected.xy*reach;
+            vec2 delta=abs(hit-.5*(pane.xz+pane.yw))-.5*(pane.yw-pane.xz);
+            float edgeWidth=.18+.19*reach;
+            vec2 glow=1.-smoothstep(vec2(-edgeWidth),vec2(edgeWidth),delta);
+            reflectedLight.indirectSpecular+=garden*(.09+.18*pow(saturate(1.-abs(reflected.y)),3.))
+              *paneVisibility*glow.x*glow.y*smoothstep(.12,.6,reflected.z)*adapt*baked;
+          #endif`)
     }
     material.customProgramCacheKey=()=>'daylight'
     return material
@@ -518,14 +543,14 @@ function assemble(parts,textures,L,cloth,shadow){
   // A few draw calls hold every plain part, which keeps the room light on a phone.
   mesh(mergeGeometries(plain.soft),new T.MeshStandardMaterial({vertexColors:true,roughness:.9,side:T.DoubleSide}))
   mesh(mergeGeometries(plain.gloss),new T.MeshStandardMaterial({vertexColors:true,roughness:.35,metalness:.2}))
-  const fabric=(map,normalMap,scale)=>new T.MeshStandardMaterial({vertexColors:true,color:new T.Color().setScalar(1.28),
+  const fabric=(map,normalMap,scale)=>new T.MeshStandardMaterial({vertexColors:true,color:new T.Color().setScalar(1.28),defines:{WOVEN:''},
     map,normalMap,normalScale:new T.Vector2(scale,-scale),roughness:.96,side:T.DoubleSide})
   mesh(mergeGeometries(plain.woven),fabric(cloth['weef-tint'],cloth.weef,.8)).userData.shadow=shadow
   mesh(mergeGeometries(plain.loops),fabric(cloth['boucle-tint'],cloth.boucle,1.1)).castShadow=false
   const pile=cloth.boucle.clone()
   pile.repeat.set(9,10)
   for(const {material:name,geometry} of parts){
-    if(name==='Vloer')mesh(geometry,new T.MeshStandardMaterial({map:textures.floor,vertexColors:true,color:0xd9dcd6,roughness:.55}))
+    if(name==='Vloer')mesh(geometry,new T.MeshStandardMaterial({map:textures.floor,vertexColors:true,color:0xd9dcd6,roughness:.55,defines:{OAK_FLOOR:''}}))
     if(name==='Noten')mesh(geometry,new T.MeshStandardMaterial({map:textures.floor,color:0x8f7f72,roughness:.5}))
     if(name==='Kleed')mesh(geometry,new T.MeshStandardMaterial({map:rugTexture(),normalMap:pile,normalScale:new T.Vector2(.7,-.7),roughness:1}))
   }

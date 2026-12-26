@@ -28,12 +28,12 @@ import {climber,ivy,leafUniforms} from './plants.mjs'
 import {lawn as grass,turf} from './lawn.mjs'
 import {gusts,tieDown,windUniforms} from './wind.mjs'
 import {breeze} from './breeze.mjs'
-import {skylight,front} from './house-plan.mjs'
+import {front} from './house-plan.mjs'
 import {temporaryShade} from './cover.mjs'
 import {vegetables} from './vegetables.mjs'
 import {finishes} from './look.mjs'
 import {blocked} from '../shade.mjs'
-import study from '../model/light/shade.json'
+import {lightComparison} from './daylight.mjs'
 import {shadows} from './shadows.mjs'
 import {bake,bounce,gardenLight} from './bake.mjs'
 import {hardware,soften,sunRadius} from './softness.mjs'
@@ -197,7 +197,7 @@ async function start(){
   // The simple ivy has served its purpose, for the shadows and as an example.
   for(const o of hedge.hidden)o.removeFromParent()
   // Light from the sky, the windows and the surroundings. See bake.mjs.
-  const outdoor=gardenLight(L),relight=bounce(renderer,sun,L,outdoor.uniforms,room.uniforms)
+  const outdoor=gardenLight(L,plan.shelter),relight=bounce(renderer,sun,L,outdoor.uniforms,room.uniforms)
   let baked=false
   const [before,after]=glasses?hardware(sun):[]
   const drawShade=()=>{before?.();cast.draw();relight();after?.()}
@@ -337,7 +337,6 @@ async function start(){
   let species='druif',age=lastYear,grown=null
   if(settings.cover==='jong'){age=3;settings.cover='verwacht'}
   if(settings.year)age=settings.year
-  else if(settings.shade)age=2
   const story={
     druif:['Klimt langs de palen, zo’n 1,8 m dit jaar.','Bereikt de voorbalk en volgt die, zo’n 2,3 m groei.',
       'De eerste ranken groeien over het dak, met een paar trossen.','Het dak raakt dicht, met zo’n 2,7 m groei per jaar.','Volgroeid.'],
@@ -389,23 +388,25 @@ async function start(){
     write('#styleNote',[looksNote[settings.look],s&&floorNote[settings.floor]].filter(Boolean).join(' '))
     missing('#style',p||s,phase>0,'Hiervoor heb je de pergola nodig.','Pergola en overkapping passen niet binnen je opgeslagen maten.')
     // Sky light through the glazing, relative to the garden without pergola.
-    share=skylight(s?2:p?1:0,size===Infinity?plant:{leaves:layer.cover(),canes:plant.canes&&size>2},species)
-    // The cover takes its share of what the vine lets through.
-    const june=study['06-21'],stand=settings.shade==='harmonica'?settings.position:settings.shade
-    const option=stand&&settings.size==='heel'?'heel'+stand[0].toUpperCase()+stand.slice(1):stand
-    const without=share,up=temporary.show(settings.shade,settings.position,settings.size,date,p)
-    if(up)share*=june[option].sky/june.kaal.sky
+    const canopy=size===Infinity?plant:{leaves:layer.cover(),canes:plant.canes&&size>2}
+    const result=lightComparison(s?2:p?1:0,canopy,species,date,light.offset,settings)
+    share=result.share
+    const up=temporary.show(settings.shade,settings.position,settings.size,date,p)
     for(const b of document.querySelectorAll('[data-shade]'))b.setAttribute('aria-pressed',String(b.dataset.shade===(settings.shade??'')))
     for(const b of document.querySelectorAll('[data-position]'))b.setAttribute('aria-pressed',String(b.dataset.position===settings.position))
     for(const b of document.querySelectorAll('[data-size]'))b.setAttribute('aria-pressed',String(b.dataset.size===settings.size))
     $('#shades').hidden=!p
     $('#size').hidden=!settings.shade
     $('#position').hidden=settings.shade!=='harmonica'
-    write('#tableShade',`≈ ${june[option??'kaal'].shade}%`)
+    write('#tableShade',result.table===null?'–':`≈ ${result.table}%`)
+    write('#shadeDate',short(date))
+    write('#skyDate',short(date))
+    write('#plantDate',short(date))
     write('#roomLight',`≈ ${Math.round(share*100)}%`)
     $('#stored').hidden=!settings.shade||up
     write('#stored',`Op ${short(date)} is het doek opgeborgen. Je ziet het van april tot en met oktober.`)
-    write('#shadeNote',`${advice[settings.shade??'']} Tafel: 21 juni, 12 tot 16 uur, zonder blad. Binnen: vergeleken met de tuin van nu, in jaar ${age}${age===lastYear?'+':''}${settings.shade?`. Zonder extra schaduw is dat ≈ ${Math.round(without*100)}%`:''}.`)
+    const comparison=up?` Zonder doek blijft er bij dezelfde plant ≈ ${Math.round(result.without*100)}% hemellicht over.`:''
+    write('#shadeNote',`${advice[settings.shade??'']} Gemiddelde tafelschaduw bij zon tussen 12 en 16 uur. Hemellicht door de pui bij bewolking, ten opzichte van Nu.${comparison} Schattingen voor de basismaten en de gekozen bladgroei.`)
     if(baked)baked.phase(s?2:p?1:0)
     // Leaves stop most of the light above the table, the rest comes through them. Cloth takes
     // the same part of the sky away, spread evenly over the pergola.
@@ -521,14 +522,7 @@ async function start(){
   }
   function show(){season();shine()}
   for(const b of document.querySelectorAll('[data-shade]'))b.onclick=()=>{
-    const kind=b.dataset.shade||null
-    // A cover makes sense while the roof is still open.
-    if(kind&&!settings.shade&&age>=growth[species].full-1){
-      if(playing?.what==='growth')play(null)
-      age=2;grown=null
-      message('De klimplant staat nu op jaar 2. Pas het aan bij Tuin, Klimplant.')
-    }
-    settings.shade=kind
+    settings.shade=b.dataset.shade||null
     season()
     shine(playing?.part)
   }

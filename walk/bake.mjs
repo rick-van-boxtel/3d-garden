@@ -140,15 +140,18 @@ function gridPoints(x0,x1,z0,z1,y,width,height){
 // --- What the shaders of the walk use ----------------------------------------------
 
 // Occlusion is stored, so a mesh without these values simply receives all light.
-export function gardenLight(L){
+export function gardenLight(L,shelter){
   const uniforms={
     phase:{value:new T.Vector3(0,0,1)},through:{value:1},baked:{value:0},
     ground:{value:null},sunny:{value:null},
+    canopyBounds:{value:new T.Vector4(shelter.x,shelter.z,shelter.width,shelter.depth)},
+    canopyHeight:{value:shelter.clear+.05},
     plot:{value:new T.Vector4(L.left,0,1/(L.X-L.left),1/L.D)}
   }
   const head=`
     uniform vec3 phase;
-    uniform vec4 plot;
+    uniform vec4 plot,canopyBounds;
+    uniform float canopyHeight;
     uniform float through,baked;
     uniform sampler2D ground,sunny;
     varying vec4 vOpen;
@@ -163,19 +166,34 @@ export function gardenLight(L){
       #else
         bool lies=vOpen.y<.075&&n.y>.5;
       #endif
+      vec2 inset=vOpen.xz-canopyBounds.xy,wall=canopyBounds.zw-inset;
+      float depth=min(inset.x,inset.y),back=min(wall.x,wall.y);
+      bool inside=phase.z>.5&&depth>-.25&&back>0.&&vOpen.y<canopyHeight+.21;
       if(lies&&all(greaterThan(here,vec2(0.)))&&all(lessThan(here,vec2(1.)))){
         vec2 g=texture(ground,here).rg;
         open=g.r+g.g*through;
-        if(up>.97)return sky*open+soil*(1.-open)*.62;
+        if(up>.97&&!inside)return sky*open+soil*(1.-open)*.62;
       }
       // The window frame, seen from the room, is lit by the room.
       if(n.z<-.5&&vOpen.z<.06&&vOpen.y<2.6)return (sky*up+soil*(1.-up))*.8;
       vec4 near=textureLod(sunny,uv,high);
-      vec3 warm=near.rgb;
       float below=near.a;
       vec3 light=sky*up*open+soil*((1.-up)*1.05*below+up*(1.-open)*.62);
+      if(inside){
+        // Two open sides admit cooler skylight. Deeper inside, a smaller
+        // part of the sky is visible and the wood returns warmer light.
+        float covered=smoothstep(-.25,.65,depth)*smoothstep(.0,.09,back)
+          *(1.-smoothstep(canopyHeight+.12,canopyHeight+.21,vOpen.y));
+        float rear=smoothstep(.15,2.85,depth);
+        float facing=clamp(.5*n.y-.48*(n.x+n.z),0.,1.);
+        vec3 fill=mix(vec3(.94,1.,1.12),vec3(1.,.86,.70),rear*(1.-facing));
+        vec3 shelterSky=sky*fill*(.20+.62*facing)*(1.-.7*rear);
+        // Preserve local contact shading from the visibility bake.
+        float contact=mix(below,open,up);
+        light=mix(light,light*vec3(.69,.64,.59)+shelterSky*(.18+.82*contact),covered);
+      }
       // Surfaces that no longer see the sky look at the lit garden instead.
-      return light+warm*(1.3*(1.-up)+.6*up*(1.-open));
+      return light+near.rgb*(1.3*(1.-up)+.6*up*(1.-open))*(lies?0.:1.);
     }`
   function apply(material,flat=false){
     if(material.userData.outdoors)return
@@ -197,6 +215,10 @@ export function gardenLight(L){
         #if NUM_HEMI_LIGHTS > 0
           if(baked>.5)irradiance=outdoors(inverseTransformDirection(geometryNormal,viewMatrix),
             hemisphereLights[0].skyColor,hemisphereLights[0].groundColor);
+          #ifdef WOVEN
+            float fuzz=1.-saturate(dot(normal,geometryViewDir));
+            irradiance*=1.+.42*fuzz*fuzz;
+          #endif
         #endif`)
     }
     material.customProgramCacheKey=()=>key+'|outdoors'+flat
@@ -653,7 +675,7 @@ export function bounce(renderer,sun,L,outdoor,indoor){
     uniform sampler2D shadow;uniform mat4 toSun;uniform vec3 ray,light;uniform float span;
     float depthAt(vec2 uv){return unpackRGBAToDepth(texture(shadow,uv));}\n`
   // Sunlight on the ground of the garden, in the colour that the ground gives it.
-  const lawn=pass(read+`out vec4 o;uniform sampler2D ground;uniform vec4 plot;uniform float edge,through;
+  const lawn=pass(read+`out vec4 o;uniform sampler2D ground;uniform vec4 plot,canopyBounds;uniform vec3 phase;uniform float edge,through;
     void main(){
       float lit=0.;
       for(int i=0;i<4;i++){
@@ -661,10 +683,12 @@ export function bounce(renderer,sun,L,outdoor,indoor){
         vec3 q=(toSun*vec4(plot.x+at.x/plot.z,.07,at.y/plot.w,1.)).xyz;
         lit+=step(q.z-.0006,depthAt(q.xy))*.25;
       }
-      float z=gl_FragCoord.y/64./plot.w;
+      vec2 groundAt=plot.xy+gl_FragCoord.xy/64./plot.zw;
+      vec2 local=groundAt-canopyBounds.xy;
+      bool paving=phase.z>.5&&all(greaterThanEqual(local,vec2(0.)))&&all(lessThan(local,canopyBounds.zw));
       vec2 g=textureLod(ground,gl_FragCoord.xy/64.,3.).rg;
-      o=vec4(light*max(0.,ray.y)*lit*mix(vec3(.36,.33,.28),vec3(.085,.13,.035),step(edge,z)),g.r+g.g*through);
-    }`,{...shared,ground:outdoor.ground,through:outdoor.through,plot:outdoor.plot,edge:{value:L.gz}})
+      o=vec4(light*max(0.,ray.y)*lit*mix(vec3(.36,.33,.28),vec3(.085,.13,.035),paving?0.:step(edge,groundAt.y)),g.r+g.g*through);
+    }`,{...shared,canopyBounds:outdoor.canopyBounds,phase:outdoor.phase,ground:outdoor.ground,through:outdoor.through,plot:outdoor.plot,edge:{value:L.gz}})
   // Rays through the glass and the place in the room where each of them ends.
   const pane=indoor.pane
   const through=pass(read+`out vec4 o;uniform vec4 pane;

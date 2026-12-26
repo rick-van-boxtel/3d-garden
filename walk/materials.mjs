@@ -79,28 +79,37 @@ export async function surfaces(root,windows=[]){
     defines:clear?{CLEAR:''}:{},transparent:clear,depthWrite:!clear,
     uniforms:{garden:{value:target.texture},centre:{value:probe.position}},
     vertexShader:`
-      varying vec3 world;
+      varying vec3 world,paneNormal;
       void main(){
         vec4 p=modelMatrix*vec4(position,1.);
         world=p.xyz;
+        paneNormal=mat3(modelMatrix)*normal;
         gl_Position=projectionMatrix*viewMatrix*p;
       }`,
     fragmentShader:`
-      varying vec3 world;
+      varying vec3 world,paneNormal;
       uniform sampler2D garden;
       uniform vec3 centre;
       void main(){
         vec3 dir=normalize(world-cameraPosition);
+        // The hinged door changes its reflection as it swings. Fade near
+        // the edge of the wide shot rather than stretching its last texel.
+        vec3 n=normalize(paneNormal);
+        vec3 ray=reflect(dir,n);
         vec2 shift=(world.xy-centre.xy)/5.;
-        vec2 uv=.5+(shift+dir.xy/max(.08,-dir.z))*vec2(-.1953,.31245);
+        vec2 uv=.5+(shift+ray.xy/max(.08,ray.z))*vec2(-.1953,.31245);
         vec3 reflected=texture2D(garden,clamp(uv,.001,.999)).rgb;
         reflected=mix(reflected/12.92,pow((reflected+.055)/1.055,vec3(2.4)),step(.04045,reflected));
-        float strength=.155+.40*pow(1.-abs(dir.z),3.);
+        float border=max(abs(uv.x-.5),abs(uv.y-.5));
+        float captured=smoothstep(.02,.25,ray.z)*(1.-smoothstep(.42,.50,border));
+        float grazing=pow(clamp(1.-abs(dot(dir,n)),0.,1.),5.);
+        float strength=.205+.68*grazing;
         vec3 tint=vec3(.019,.024,.027);
-        gl_FragColor=vec4(tint+reflected*strength,1.);
+        gl_FragColor=vec4(tint+reflected*strength*captured,1.);
         #ifdef CLEAR
           // From inside the garden is far brighter than any reflection of the room.
-          gl_FragColor=dir.z>0.?vec4(.55,.62,.6,.035):vec4(reflected,strength*.85);
+          float amount=dir.z>0.?0.:captured;
+          gl_FragColor=mix(vec4(.48,.57,.60,.025+.075*grazing),vec4(reflected,strength),amount);
         #endif
         #include <colorspace_fragment>
       }`
