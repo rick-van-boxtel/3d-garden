@@ -11,7 +11,7 @@ await build({entryPoints:['viewer.js'], bundle:true, minify:true, outfile:'viewe
 // Deploy only the runtime assets. Keep Blender and source files outside the web root.
 await mkdir('dist/renders',{recursive:true})
 const images=(await readdir('renders')).filter(name=>name.endsWith('.webp'))
-const assets=['index.html','contactschaduwen.html','manrope.woff2','viewer.css','viewer.min.js','garden.glb','LICENSES.txt',
+const assets=['index.html','contactschaduwen.html','gras.html','vergelijk.css','vergelijk.js','manrope.woff2','viewer.css','viewer.min.js','garden.glb','LICENSES.txt',
               ...images.map(name=>'renders/'+name)]
 await Promise.all(assets.map(name=>copyFile(name,'dist/'+name)))
 await copyFile('model/maps/meubelhout.jpg','dist/meubelhout.jpg')

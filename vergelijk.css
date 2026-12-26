@@ -1,0 +1,33 @@
+@font-face{font-family:Manrope;src:url(manrope.woff2);font-display:swap}
+*{box-sizing:border-box}
+body{max-width:968px;margin:auto;padding:20px clamp(14px,4vw,24px) 40px;background:#f8f7f2;color:#163e32;font:16px/1.5 Manrope,system-ui,sans-serif}
+header,nav,.modes{display:flex;align-items:center;gap:6px}
+header{justify-content:space-between;font-size:14px;font-weight:750}
+a{color:inherit;text-underline-offset:3px}
+h1{font:normal clamp(31px,8vw,52px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:28px 0 6px}
+p{margin:0 0 14px}
+nav,.modes{flex-wrap:wrap}
+nav a,button{padding:10px 15px;border-radius:22px;border:1px solid #becdc3;text-decoration:none;background:none;cursor:pointer;font:700 14px/22px Manrope,system-ui,sans-serif;color:inherit;text-align:center}
+a[aria-current],button[aria-pressed=true]{color:white;background:#194b3d;border-color:#194b3d}
+@media(max-width:530px){nav{display:grid;grid-template-columns:1fr 1fr}nav a,button{padding:10px 6px}}
+section{margin-top:20px;scroll-margin-top:12px}
+h2{font-size:18px;margin:0 0 8px}
+figure{margin:0;position:relative}
+figure+figure{margin-top:10px}
+img{display:block;width:100%;height:auto;border-radius:12px}
+figcaption{position:absolute;top:10px;left:10px;color:white;background:#122d26e8;font-size:14px;font-weight:700;border-radius:20px;padding:4px 12px}
+section p{margin-top:14px}
+footer{border-top:1px solid #c7d2ca;padding:12px 0;font-size:14px;color:#496459}
+.enhanced section{margin-top:12px}
+.enhanced h2{display:none}
+.enhanced .pair{position:relative;--split:50%;isolation:isolate}
+.enhanced figure+figure{margin:0}
+.enhanced figure+figure figcaption{right:10px;left:auto}
+.enhanced figure:first-child{position:absolute;inset:0;z-index:1;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.enhanced figure+figure{clip-path:inset(0 0 0 var(--split))}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y;z-index:3}
+.pair:focus-within{outline:2px solid #24684c;outline-offset:4px;border-radius:12px}
+.handle{position:absolute;top:0;bottom:0;left:var(--split);background:white;width:2px;z-index:2;pointer-events:none}
+.handle:after{content:'↔';position:absolute;left:1px;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:white;box-shadow:0 1px 5px #0005;font:24px/42px system-ui;text-align:center;width:42px}
+.modes{justify-content:center;margin-top:12px}
+.modes button{min-width:25%}

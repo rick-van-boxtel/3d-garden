@@ -221,11 +221,16 @@ test('De lichte schaduwkopie houdt de vorm en laat dubbele hoekpunten weg',()=>{
 test('De extra graslaag wijkt voor tegels en staat in de bril alleen dichtbij',()=>{
   const grass=lawn(base,plan.shelter),fixed=grass.tiles.filter(o=>!o.hidden),removed=grass.tiles.filter(o=>o.hidden)
   assert.ok(removed.length&&fixed.length)
-  for(const {mesh} of fixed){
+  // The GPU now clips individual roots at the stones. Only tufts entirely
+  // under both finishes can be dropped as a group.
+  const [a,b,c,d]=plan.shelter.cutouts[0]
+  for(const {mesh,hidden} of grass.tiles){
     const p=mesh.geometry.attributes.place
-    for(let i=0;i<p.count;i++)for(const [a,b,c,d] of plan.shelter.cutouts){
+    for(let i=0;i<p.count;i++){
       const x=p.getX(i),z=p.getY(i)
-      assert.ok(x<=a||x>=b||z<=c||z>=d)
+      assert.ok(x>=base.gx&&x<=base.gx1&&z>=base.gz&&z<=base.gz1)
+      if(hidden)assert.ok(plan.shelter.cutouts.some(([l,r,t,b])=>x>l+.034&&x<r-.034&&z>t+.034&&z<b-.034))
+      else assert.ok(x<=a+.036||x>=b-.036||z<=c+.036||z>=d-.036)
     }
   }
   const shown=()=>[fixed,removed].map(list=>list.every(o=>o.mesh.visible)?1:list.some(o=>o.mesh.visible)?.5:0)
@@ -246,6 +251,27 @@ test('De extra graslaag wijkt voor tegels en staat in de bril alleen dichtbij',(
   assert.ok(fixed.some(o=>o.mesh.geometry.instanceCount===o.n))
   grass.near(base.gx,1.6,base.gz-20)
   assert.ok(count()<all*.4)
+})
+
+test('De graskant volgt de gekozen stapstenen en verdwijnt zonder overkapping',()=>{
+  const {display,edges}=lawn(base,plan.shelter)
+  const {pathMap,pathArea,paving}=edges
+  const {width,height,data}=pathMap.value.image,area=pathArea.value
+  function inside(x,z){
+    const column=Math.floor(width*(x-area.x)/area.z),row=Math.floor(height*(z-area.y)/area.w)
+    return paving.value!==0&&data[2*(row*width+column)+paving.value-1]<128
+  }
+  for(const [,a,b,c,d] of plan.shelter.steps){
+    for(const floor of ['natuursteen','travertijn']){
+      display(true,floor)
+      assert.equal(inside((a+b)/2,(c+d)/2),true)
+      assert.equal(inside(a-.02,(c+d)/2),false)
+      assert.equal(inside(a+.008,c+.008),floor==='travertijn')
+      assert.equal(inside(b-.008,d-.008),floor==='travertijn')
+      display(false,floor)
+      assert.equal(inside((a+b)/2,(c+d)/2),false)
+    }
+  }
 })
 
 test('WebXR: lopen, draaien en springen, alleen over vrije vloer',async()=>{

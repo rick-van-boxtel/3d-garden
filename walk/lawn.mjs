@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {edgeCode,pathEdges} from './step.mjs'
 import {windCode,windUniforms} from './wind.mjs'
 
 // The lawn: one tuft of curved blades, repeated and turned. Tufts are split at the paving,
@@ -35,27 +36,28 @@ function tuft(){
   return g
 }
 
-// For a headset: the same blades painted from above, for the ground itself. A picture gets
+// Short blades painted from above, under the longer 3D blades. A picture gets
 // calmer with the distance instead of flickering, so only the nearest blades have to be real.
-export function turf(ground,random2=random(97)){
+export function turf(ground,edges,random2=random(97)){
   const canvas=document.createElement('canvas'),size=canvas.width=canvas.height=1024,k=size/square,c=canvas.getContext('2d')
   const part=v=>Math.round(255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055))
   const paint=(a,b,t,tone)=>`rgb(${a.map((v,i)=>part(Math.min(1,(v+(b[i]-v)*t)*tone))).join()})`
-  const root=[.020,.036,.009],tip=[.177,.275,.051],dry=[.27,.32,.085]
+  const root=[.034,.052,.014],tip=[.155,.259,.055],dry=[.32,.292,.11]
   c.fillStyle=paint(root,tip,.06,1)
   c.fillRect(0,0,size,size)
   const count=Math.round(square*square*perSquare)
   // Tuft by tuft, the lowest first: that leaves the shade between them.
-  for(let i=0;i<count*7;i++){
-    const up=.12+.88*(i/count/7)**1.3,u=random2()*size,v=random2()*size,lush=.6+.75*random2()
+  for(let i=0;i<count*9;i++){
+    const up=.14+.76*(i/count/9)**1.45,u=random2()*size,v=random2()*size,lush=.6+.75*random2()
     for(let j=0;j<blades/2;j++){
       const a=random2()*2*Math.PI,r=.02*k*Math.sqrt(random2()),x=u+r*Math.cos(a),y=v+r*Math.sin(a),out=a+random2()-.5
-      const long=(.012+.024*random2())*k,wide=(.0012+.0012*random2())*k,tone=lush*(.7+.6*random2())
+      const long=(.013+.029*random2())*k,wide=(.00085+.0011*random2())*k,tone=lush*(.7+.6*random2())
       const dx=Math.cos(out)*long,dy=Math.sin(out)*long,sx=-Math.sin(out)*wide,sy=Math.cos(out)*wide
       c.fillStyle=paint(root,random2()<1/blades?dry:tip,up,tone)
       // Over the edge it goes on at the other side.
       for(const p of u<60?[0,size]:u>size-60?[0,-size]:[0])for(const q of v<60?[0,size]:v>size-60?[0,-size]:[0]){
-        c.beginPath();c.moveTo(x+p-sx,y+q-sy);c.lineTo(x+p+sx,y+q+sy);c.lineTo(x+p+dx,y+q+dy);c.fill()
+        c.beginPath();c.moveTo(x+p-sx,y+q-sy);c.lineTo(x+p+sx,y+q+sy);c.quadraticCurveTo(x+p+dx*.6+sx*2,y+q+dy*.6+sy*2,x+p+dx,y+q+dy)
+        c.quadraticCurveTo(x+p+dx*.6,y+q+dy*.6,x+p-sx,y+q-sy);c.fill()
       }
     }
   }
@@ -65,14 +67,17 @@ export function turf(ground,random2=random(97)){
   map.anisotropy=8
   const m=new T.MeshStandardMaterial({map,roughness:1,name:'Gras'})
   m.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,edges)
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vTurf;')
       .replace('#include <project_vertex>',`#include <project_vertex>
         vTurf=(modelMatrix*vec4(transformed,1.)).xz;vMapUv=vTurf/${square.toFixed(3)};`)
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vTurf;')
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vTurf;\n'+edgeCode)
       .replace('#include <map_fragment>',`#include <map_fragment>
         // The patches of the real blades.
         float patchy=${patches('vTurf')};
-        diffuseColor.rgb*=mix(vec3(.72,.84,.70),vec3(1.27,1.16,1.29),patchy)*(.86+.28*patchy);`)
+        float fringe=1.-smoothstep(.0,.046,clearance(vTurf));
+        diffuseColor.rgb*=mix(vec3(.74,.85,.77),vec3(1.20,1.15,1.14),patchy);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.69,.54,.48),fringe);`)
   }
   m.customProgramCacheKey=()=>'turf'
   ground.material=m
@@ -88,19 +93,30 @@ const close=distance=>Math.max(0,Math.min(1,(3.9-distance)/1.9))
 
 export function lawn(L,shelter,glasses=false){
   const rand=random(275),shape=tuft(),cells=[new Map(),new Map()]
+  const {map,area,covered}=pathEdges(shelter.steps)
+  const [a,b,c,d]=shelter.cutouts[0]
+  const edges={
+    paving:{value:0},pathArea:{value:area},pathMap:{value:map},
+    lawnBox:{value:new T.Vector4(L.gx,L.gz,L.gx1,L.gz1)},
+    deckBox:{value:new T.Vector4(a,c,b,d)}
+  }
   const count=Math.min(24000,Math.round((L.gx1-L.gx)*(L.gz1-L.gz)*perSquare))
   for(let i=0;i<count;i++){
-    const x=L.gx+.012+rand()*(L.gx1-L.gx-.024),z=L.gz+.012+rand()*(L.gz1-L.gz-.024)
-    const hidden=shelter.cutouts.some(([a,b,c,d])=>x>a-.03&&x<b+.03&&z>c-.03&&z<d+.03)
+    const x=L.gx+rand()*(L.gx1-L.gx),z=L.gz+rand()*(L.gz1-L.gz)
+    // Only skip whole cells where every root is under paving in both finishes.
+    const hidden=(x>a+.035&&x<b-.035&&z>c+.035&&z<d-.035)||covered(x,z)
     const key=Math.floor((x-L.gx)/square)+'/'+Math.floor((z-L.gz)/square),cell=cells[+hidden]
     if(!cell.has(key))cell.set(key,[])
-    cell.get(key).push(x,z,rand()*2*Math.PI,.75+.5*rand())
+    // Smaller patches break up the repeating tuft without adding any vertices.
+    const growth=Math.sin(14*x+9*z+Math.sin(z*16))*Math.cos(17*z-5*x)
+    cell.get(key).push(x,z,rand()*2*Math.PI,.77+.5*rand()+.23*growth)
   }
   const m=new T.MeshLambertMaterial({side:T.DoubleSide})
   m.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,windUniforms)
+    Object.assign(shader.uniforms,windUniforms,edges)
     shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
       ${windCode}
+      ${edgeCode}
       attribute vec4 place;
       attribute vec3 tint;
       attribute vec2 lean;
@@ -115,17 +131,27 @@ export function lawn(L,shelter,glasses=false){
       .replace('#include <begin_vertex>',`
         float far=distance(cameraPosition,vec3(place.x,.05,place.y)),keep=${glasses?'clamp((3.9-far)/1.9,0.,1.)':'clamp(1.22-.13*far,.34,1.)'};
         float patchy=${patches('place')};
-        float high=place.w*(.037+.016*patchy)*smoothstep(keep+.02,keep-.08,order);
-        vec2 at=place.xy+spin*position.xz+edge*max(1.,far*.42)${glasses?'':'/sqrt(keep)'}+tip*high*.75;
+        vec2 rootAt=place.xy+spin*position.xz;
+        float freeSpace=clearance(rootAt);
+        float verge=1.-smoothstep(0.,.068,freeSpace);
+        float high=place.w*(.042+.018*patchy)*(1.-smoothstep(keep-.08,keep+.02,order));
+        high*=1.-verge*(.23+.16*tint.z);
+        vec2 bend=tip*high*.68;
         float g=gust(place.xy);
-        at+=t*t*g*vec2(.0125+.0040*sin(windTime*3.2-place.x*4.+place.y*3.),.0032*sin(windTime*2.7+place.y*5.));
-        vec3 transformed=vec3(at.x,.043+position.y*high,at.y);
-        vBlade=vec4(t,tint.y*(.86+.28*patchy),tint.z,patchy);`)
+        bend+=t*t*g*vec2(.0125+.0040*sin(windTime*3.2-place.x*4.+place.y*3.),.0032*sin(windTime*2.7+place.y*5.));
+        // Short roots stop at the edge, with only the flexible tips reaching over it.
+        bend*=min(1.,(max(0.,freeSpace)+.009)/max(.001,length(bend)));
+        vec2 at=rootAt+edge*clamp(far*.51,1.,2.55)+bend;
+        vec3 transformed=freeSpace<.001?vec3(rootAt.x,.043,rootAt.y):vec3(at.x,.043+position.y*high,at.y);
+        vBlade=vec4(t,tint.y*(.67+.27*patchy+.2*place.w),min(1.,tint.z+.3*verge),patchy);`)
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vBlade;')
       .replace('#include <map_fragment>',`#include <map_fragment>
-        vec3 root=vec3(.020,.036,.009),top=mix(vec3(.128,.232,.036),vec3(.225,.318,.066),vBlade.w);
+        vec3 root=vec3(.033,.06,.015),top=mix(vec3(.096,.209,.042),vec3(.209,.321,.068),vBlade.w);
         top=mix(top,vec3(.36,.36,.12),vBlade.z*.5);
         diffuseColor.rgb*=mix(root,top,smoothstep(-.05,.85,vBlade.x))*vBlade.y;`)
+      // These normals describe the canopy, so both faces should point skyward.
+      .replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+        normal*=faceDirection;`)
       .replace('#include <lights_fragment_begin>',`#include <lights_fragment_begin>
         #if NUM_DIR_LIGHTS == 1
           // Against the sun the tips light up.
@@ -153,8 +179,11 @@ export function lawn(L,shelter,glasses=false){
     }
   })
   const eye=new T.Vector3()
-  return {meshes:tiles.map(o=>o.mesh),tiles,
-    display(design){for(const o of tiles)o.mesh.visible=o.shown=!(o.hidden&&design)},
+  return {edges,meshes:tiles.map(o=>o.mesh),tiles,
+    display(design,floor){
+      edges.paving.value=!design?0:floor==='natuursteen'?2:1
+      for(const o of tiles)o.mesh.visible=o.shown=!(o.hidden&&design)
+    },
     near(x,y,z){
       eye.set(x,y,z)
       for(const {mesh,box,n,shown} of tiles){

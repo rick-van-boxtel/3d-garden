@@ -1,19 +1,14 @@
 import * as T from 'three'
 import {looks,olivePlan} from '../style-plan.mjs'
 import {V,kit,seeded} from './cloth.mjs'
+import {outline} from './step.mjs'
 import {flags,patches} from './paving.mjs'
 
 // Draws the choices of style-plan.mjs over the design layer. Everything is made while
 // loading, so the soft light of bake.mjs knows it, and a choice only shows and hides.
 
-// A stepping stone with a natural outline, just inside its place in the lawn.
-function boulder([x,x1,z,z1],patch,seed){
-  const random=seeded(seed),a=(x1-x)/2,b=(z1-z)/2,shape=new T.Shape(),points=[]
-  for(let i=0;i<11;i++){
-    const t=(i+random(-.22,.22))*2*Math.PI/11,c=Math.cos(t),s=Math.sin(t),r=(Math.abs(c)**4.5+Math.abs(s)**4.5)**(-1/4.5)*random(.93,.995)
-    points.push(new T.Vector2(c*r*a,-s*r*b))
-  }
-  shape.setFromPoints(new T.CatmullRomCurve3(points.map(p=>V(p.x,p.y,0)),true,'centripetal').getPoints(66).map(p=>new T.Vector2(p.x,p.y)))
+function boulder([x,x1,z,z1],patch,index){
+  const shape=new T.Shape(outline([x,x1,z,z1],index)),seed=431+index
   const bevel=.004
   const g=new T.ExtrudeGeometry(shape,{depth:.02-bevel,bevelThickness:bevel,bevelSize:bevel,bevelOffset:-bevel,bevelSegments:2,curveSegments:1})
     .rotateX(-Math.PI/2).translate((x+x1)/2,.03,(z+z1)/2),{position:p,uv}=g.attributes
@@ -124,7 +119,7 @@ export function finishes(L,plan,sets,layer,textures,cloth){
       // Each stepping stone is one piece. For travertine that is a part of the picture
       // without joints.
       made.path[kind]=put([],steps.map((t,i)=>kind==='travertijn'?
-        {material:kind,geometry:slab(t,patches[kind])}:{material:'stapsteen',geometry:boulder(t,patches.stapsteen,431+i)}))
+        {material:kind,geometry:slab(t,patches[kind])}:{material:'stapsteen',geometry:boulder(t,patches.stapsteen,i)}))
     }
   }
   const tree=olivePlan(L,plan,sets)
