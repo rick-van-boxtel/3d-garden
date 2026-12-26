@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,Mesh} from 'three'
-import {contacts,gardenContacts} from './walk/contact.mjs'
+import {contacts,gardenContacts,gardenDirections,roomDirection} from './walk/contact.mjs'
 
 const size=[200,100],bounds=[0,2,-1,1]
 const at=(x,z)=>Math.floor(x*100)+200*Math.floor((z+1)*50)
@@ -40,7 +40,7 @@ test('Nu, Pergola en Compleet houden aparte contactschaduwen en sparen de daglic
   for(const [x,layer] of [[.35,0],[.95,1],[1.55,2]]){
     const i=at(x,0)*4
     const values=[soil[0][i+3],soil[1][i+2],soil[1][i+3]]
-    assert.ok(values[layer]>100)
+    assert.ok(values[layer]>60 && values[layer]<120)
     assert.equal(values.filter(Boolean).length,1)
   }
   for(const [index,count] of [[0,3],[1,2]]){
@@ -58,4 +58,37 @@ test('Een zitting schermt meer omgevingslicht af dan een hoger blad en laat de r
   assert.equal(seat[at(1.8,0)],0)
   assert.deepEqual(profile([slab(.45),slab(.8)]),seat)
   assert.ok(profile([slab(2.4)]).every(x=>x===0))
+})
+
+test('Bij een andere lichtzijde keert de schaduw om, het voetpunt blijft liggen',()=>{
+  const leg=post(1)
+  const map=side=>contacts([leg],size,bounds,.072,false,()=>[side,0])
+  const a=map(1),b=map(-1)
+  // Equidistant from the two edges, using texel centres.
+  const left=at(.92,0),right=at(1.07,0)
+  assert.ok(a[right]>a[left]+25)
+  assert.equal(a[right],b[left])
+  assert.equal(a[left],b[right])
+  assert.ok(a[at(1.05,0)]>a[right]&&b[at(1.05,0)]>b[right])
+  assert.equal(a[at(1.20,0)],0)
+})
+
+test('De pui, de keukenzijde en de open kanten van het afdak geven elk hun eigen richting',()=>{
+  const L={glass:4.81,end:8.515,left:-.23,X:9.565,D:8.44,gz:3.19}
+  const inside=roomDirection(L)
+  assert.ok(inside(6.6,-3)[1]<-.7)
+  assert.ok(inside(5,-9)[1]>.7)
+  const outside=gardenDirections(L,{pergola:{x:4,width:5},shelter:{x:6,z:5,width:3,depth:3}})
+  assert.ok(outside.pergola(6.5,1.4)[1]<0)
+  const [x,z]=outside.shelter(7.5,6.5)
+  assert.ok(x>0&&z>0)
+  const left=outside.shelter(6.1,7.8),front=outside.shelter(8.8,5.1)
+  assert.ok(left[0]>left[1]&&front[1]>front[0])
+})
+
+test('Zacht licht verschuift de schaduw onder een blad van de opening af',()=>{
+  const slab=new Mesh(new BoxGeometry(.6,.05,.6).translate(1,.5,0))
+  const depth=contacts([slab],size,bounds,.072,true,()=>[0,-.8])
+  assert.ok(depth[at(1,-.31)]>depth[at(1,.29)]+15)
+  assert.equal(depth[at(1,.8)],0)
 })

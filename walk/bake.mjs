@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {west,east,floor,ceiling,inner,front,kitchenWindow as K,recess} from './house-plan.mjs'
-import {contacts,gardenContacts} from './contact.mjs'
+import {contacts,gardenContacts,gardenDirections,roomDirection} from './contact.mjs'
 import {paint} from './loading.mjs'
 import {settled} from './warm.mjs'
 
@@ -280,8 +280,8 @@ export async function bake(renderer,{L,plan,garden,room,casters,outdoor,indoor,p
   // Rebuild these short-range shadows from the current layout even on a
   // cache hit. The daylight cache only stores the original light channels.
   function prepare(answer){
-    gardenContacts(answer.soil,soilSize,[L.left,L.X,0,L.D],{...casters,pergola:[...casters.pergola,...pots]})
-    const mask=contacts(room,boardsSize,[west,east,-front,-inner],floor+.025)
+    gardenContacts(answer.soil,soilSize,[L.left,L.X,0,L.D],{...casters,pergola:[...casters.pergola,...pots]},gardenDirections(L,plan))
+    const mask=contacts(room,boardsSize,[west,east,-front,-inner],floor+.025,false,roomDirection(L))
     for(let i=0;i<mask.length;i++)answer.boards[0][4*i+3]=mask[i]
     return use(renderer,answer,outside,inside,outdoor,indoor)
   }
@@ -464,7 +464,10 @@ export async function bake(renderer,{L,plan,garden,room,casters,outdoor,indoor,p
       float r=max(.02,dot(l,l));
       // A little past the horizon as well, the shading between two points may need it.
       float c=max(0.,dot(n,l)+.12*sqrt(r))*max(0.,l.z*side)/(r*r);
-      vec4 q=toMap*vec4(p+n*.009,1.);
+      // Start close enough to the receiving surface to see a low steel runner
+      // on the rug. The boards grid is already above both floor finishes.
+      float lift=p.y<${(floor+.03).toFixed(3)}&&n.y>.8?.001:.009;
+      vec4 q=toMap*vec4(p+n*lift,1.);
       vec3 uv=q.xyz/q.w;
       // Too far aside for this picture: leave it to the other places on the glass.
       if(q.w<=0.||any(lessThan(uv.xy,vec2(0.)))||any(greaterThan(uv.xy,vec2(1.))))c=0.;
@@ -589,7 +592,7 @@ function use(renderer,answer,outside,inside,outdoor,indoor){
 
 const pointsWide=1024,soilSize=[1024,1024],boardsSize=[512,1024]
 // Raise this number when the calculation above changes.
-const method=3
+const method=4
 // One number for all shapes, in tenths of a millimetre.
 function fingerprint(...lists){
   let a=method,b=0x9e3779b9
