@@ -135,3 +135,36 @@ test('Het zitkussen van de stoel blijft binnen het vlechtwerk',()=>{
   for(const name of ['Koord','Wikkel','Stel'])
     assert.equal(shape(name).into(seat,.002)+seat.into(shape(name),.002),0,name)
 })
+
+test('De nerf loopt langs de vier verschillende balkvlakken, met apart kopshout',()=>{
+  for(const size of [[.12,2.7,.12],[5.3,.19,.17],[.12,.18,3]]){
+    const [x,y,z]=size,long=size.indexOf(Math.max(...size))
+    const part=['Frame',0,x,0,z,0,y]
+    const [[,sides],[,ends]]=timber(part,1)
+    assert.ok(sides.attributes.sawn.array.every(v=>v===0))
+    assert.ok(ends.attributes.sawn.array.every(v=>v===1))
+    assert.ok(ends.attributes.uv.array.every(v=>v>=0&&v<=1))
+    const {position,normal,uv,color}=sides.attributes
+    const faces=new Map()
+    for(let i=0;i<position.count;i++){
+      const n=new Vector3().fromBufferAttribute(normal,i)
+      if(!n.toArray().some(v=>Math.abs(v)===1))continue
+      const key=n.toArray().join()
+      if(!faces.has(key))faces.set(key,[])
+      faces.get(key).push([uv.getX(i),uv.getY(i),position.getComponent(i,long)])
+    }
+    assert.equal(faces.size,4)
+    const strips=[]
+    for(const face of faces.values()){
+      face.sort((a,b)=>a[2]-b[2])
+      assert.equal(face[0][1],face[1][1])
+      assert.ok(face.at(-1)[1]>face[0][1]+.65)
+      const u=face.map(p=>p[0])
+      strips.push([Math.min(...u),Math.max(...u)])
+    }
+    strips.sort(([a],[b])=>a-b)
+    for(let j=1;j<4;j++)assert.ok(strips[j][0]>strips[j-1][1])
+    assert.deepEqual(timber(part,1)[0][1].attributes.color.array,color.array)
+    assert.notDeepEqual(timber(part,2)[0][1].attributes.color.array,color.array)
+  }
+})

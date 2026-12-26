@@ -21,23 +21,44 @@ def relief(name,z,strength):
     norm=np.stack([dx,dy,np.ones_like(z)],axis=-1)
     save(name,127.5+127.5*norm/np.linalg.norm(norm,axis=2,keepdims=True))
 
-# Vertical softwood grain, sweeping around eyes with fibres at several scales.
+# Seamless structural timber. V runs along a beam. Keep the same random
+# sequence for the stone and sky below, with a second seed for the fine detail.
 grain=noise(9,340)
 weather=noise(4,24)
-phase=x*176+noise(4,9)*.84+noise(12,46)*.17+.045*grain
-eyes=np.zeros_like(x)
+phase=x*157+noise(4,9)*1.32+noise(12,46)*.125+.04*grain
+knots=[]
 for _ in range(19):
     u,v=rng.random(2)
-    a=((x-u+.5)%1-.5)/rng.uniform(.004,.012)
-    b=((y-v+.5)%1-.5)/rng.uniform(.005,.014)
-    dist=np.hypot(a,b)
-    phase+=a*2.7*np.exp(-.32*a*a-.04*b*b)
-    eyes+=np.exp(-dist**2)*.92+np.exp(-dist*.95)*np.sin(dist*10)*.39
-rings=(.5+.5*np.cos(phase*2*np.pi))**5
+    knots.append((u,v,rng.uniform(.004,.012),rng.uniform(.0028,.0068)))
 fibres=noise(90,572)
-wood=179+8*weather+7*grain-24*rings-81*eyes+6*fibres+4*noise(830,977)
-save('douglas',wood[...,None]*[1,.789,.591]+weather[...,None]*[0,2,4])
-relief('nerf',.26*rings+.16*eyes+.08*grain+.055*fibres,.61)
+grit=noise(830,977)
+stone_rng=rng
+rng=np.random.default_rng(3533)
+# Uneven spacing and cathedrals on a near-tangential cut. The integer
+# frequencies keep both the displacement and its derivatives periodic.
+axis=2*np.pi*(x*5+.065*noise(4,6))
+phase+=4.4*np.sin(axis)+.65*noise(6,23)
+eyes=np.zeros_like(x)
+checks=np.zeros_like(x)
+bark=np.zeros_like(x)
+for u,v,rx,ry in knots:
+    a=((x-u+.5)%1-.5)/rx
+    b=((y-v+.5)%1-.5)/ry
+    a+=b*rng.uniform(-.45,.45)
+    d=np.hypot(a,b)+fibres*.043
+    phase-=a*1.75*np.exp(-.18*a*a-.032*b*b)
+    core=np.clip((1.12-d)*5,0,1)
+    eyes+=core*(.65+.15*np.sin(d*14)+.13*fibres)+.18*np.exp(-d*d*.4)
+    bark+=np.exp(-((d-1.04)/.125)**2)
+    checks+=np.exp(-((a+.09*grain+.04*fibres)*9)**2-.05*b*b)
+late=(.5+.5*np.cos(phase*2*np.pi))**4
+sap=noise(5,35)
+streak=noise(19,178)
+splits=np.clip((streak+.45*grain-2.0)*1.5,0,1)
+wood=190+7*weather+5*grain+6*sap-32*late-77*eyes-37*bark-50*checks+5*fibres+4*grit-27*splits
+save('douglas',wood[...,None]*[1,.817,.648]+weather[...,None]*[0,2,4]+sap[...,None]*[0,1.8,3])
+relief('nerf',.33*late-.09*eyes-.31*bark-.45*checks-.27*splits+.073*grain+.05*fibres,.74)
+rng=stone_rng
 # The relief and roughness of fired stone are independent of its colour.
 pores=noise(580,620)
 z=.3*noise(32,32)+.16*noise(149,149)+.095*pores-.53*(pores<-2)

@@ -216,7 +216,7 @@ export function pillow(w,d,t,{seed=1,steps=26,tile=weave}={}){
 
 // A sawn board with eased edges. The grain follows its longest side, unless given.
 // The two sawn ends are separate, because they show the growth rings.
-export function board(w,h,d,{ease=.003,axis,offset=[0,0],grain=1.7,vertical=true,dark=false}={}){
+export function board(w,h,d,{ease=.003,axis,offset=[0,0],grain=1.7,vertical=true,dark=false,wrap=false}={}){
   const size=[w,h,d],long=axis??size.indexOf(Math.max(...size))
   const e=Math.min(ease,...size.map(v=>v*.3)),half=size.map(v=>v/2)
   const sides={position:[],normal:[],uv:[],index:[]},ends={position:[],normal:[],uv:[],index:[]}
@@ -227,7 +227,20 @@ export function board(w,h,d,{ease=.003,axis,offset=[0,0],grain=1.7,vertical=true
     for(const q of points){
       to.position.push(...q)
       to.normal.push(...shown)
-      if(end)to.uv.push(offset[1]+q[cross[0]]/.24,offset[0]+q[cross[1]]/.24)
+      if(end){
+        // Keep a structural cut inside one image of the growth rings.
+        for(const [j,k] of cross.entries()){
+          const inset=wrap?half[k]/.24:0
+          to.uv.push(inset+(1-2*inset)*offset[1-j]+q[k]/.24)
+        }
+      }
+      else if(wrap){
+        // Unroll the four long faces in order. The only seam is at (-a,-b).
+        const [a,b]=cross,A=half[a],B=half[b],u=q[a]+A,v=q[b]+B
+        const face=Math.abs(normal[a])>.75?(normal[a]>0?2*A+v:4*A+4*B-v):
+          normal[b]>0?4*A+2*B-u:u
+        to.uv.push(offset[0]+face,offset[1]+q[long]/grain)
+      }
       else{
         // Run on around the edges, so the grain does not repeat on every face.
         const face=Math.abs(normal[cross[0]])>.75?q[cross[1]]+half[cross[0]]*Math.sign(normal[cross[0]]):q[cross[0]]

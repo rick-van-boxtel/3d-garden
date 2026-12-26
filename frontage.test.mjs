@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import base from './layout.json' with {type:'json'}
 import {layout} from './measurements.mjs'
-import {boxPoints,eachBox,panelBoards,realPanels} from './walk/fence.mjs'
+import {boxPoints,eachBox,panelBoards,realPanels,weatheredFence} from './walk/fence.mjs'
 import {closeTerrace,setBack,threshold} from './walk/frontage.mjs'
 import {recess} from './walk/house-plan.mjs'
 import {hoseReel,pipePlaces,pipes,tap} from './walk/water.mjs'
@@ -98,5 +98,37 @@ test('Onder de kozijnen is het zwart, ook waar het model een witte onderregel ha
       }
     })
     assert.ok(white>=3)
+  }
+})
+
+test('Schuttingplanken houden hun eigen uitsnede zonder sprong in de nerf',()=>{
+  for(const height of [1.65,1.9,2.4]){
+    const root=new T.Group()
+    const fence=boxes('Achter_Hout0',Array.from({length:12},(_,i)=>{
+      const x=-.22+i*.187
+      return [x,x+.145,.15,height,8.4,8.42]
+    }))
+    root.add(fence,boxes('Achter_Paal',[[0,.1,0,height,8.39,8.49]]),
+      boxes('Buren_Paal',[[9,9.1,0,height,0,.1]]))
+    for(const {geometry:g} of root.children){
+      const size=g.attributes.position.count
+      g.setAttribute('uv',new T.BufferAttribute(new Float32Array(size*2),2))
+      g.setAttribute('normal',new T.BufferAttribute(new Float32Array(size*3),3))
+    }
+    const map=new T.Texture()
+    weatheredFence(root,{planken:map,'planken-nerf':map,beton:map,korrel:map})
+    const {uv}=fence.geometry.attributes,starts=new Set()
+    let last
+    eachBox(fence,({first})=>{
+      const column=Math.floor(10*uv.getX(first))
+      assert.notEqual(column,last)
+      last=column
+      starts.add(uv.getY(first))
+      for(let i=first;i<first+boxPoints;i++){
+        assert.ok(uv.getX(i)>0&&uv.getX(i)<1&&uv.getY(i)>0&&uv.getY(i)<1)
+        assert.equal(Math.floor(10*uv.getX(i)),column)
+      }
+    })
+    if(height<2)assert.equal(starts.size,12)
   }
 })
