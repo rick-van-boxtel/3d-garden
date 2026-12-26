@@ -2,7 +2,7 @@ import {DepthTexture,LessEqualCompare,LinearFilter,NearestFilter,ShaderChunk,Uns
 
 // The sun is a disc of half a degree. A shadow is sharp where it starts and gets softer
 // with the distance to what casts it: a table leg keeps an edge, a roof ridge does not.
-// Replaces the fixed blur of three.js and takes fewer samples than that did.
+// Replaces the fixed blur of three.js.
 export const sunRadius=.00465
 const search=8,samples=16
 
@@ -24,47 +24,72 @@ export const softShadow=`
     q.z+=shadowBias;
     // Texels per unit of depth. shadowIntensity holds the height for a width of one.
     vec2 texel=1./shadowMapSize,wide=texel*vec2(1.,1./shadowIntensity);
+    vec2 at=q.xy*shadowMapSize-.5;
+    float bias=.5*dot(abs(slope),texel);
+    float light=0.;
+    #ifndef SOLID
+    // Leaves, hedge and distant houses do with a short, even blur.
+    vec2 f=fract(at);
+    at=(floor(at)-.5)*texel;
+    vec4 wx=vec4(1.-f.x,1.,1.,f.x),wy=vec4(1.-f.y,1.,1.,f.y);
+    for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+      vec2 uv=at+vec2(i,j)*texel;
+      light+=wx[i]*wy[j]*texture2DCompare(shadowMap,uv,q.z+dot(slope,uv-q.xy)-bias);
+    }
+    return light/9.;
+    #else
+    // Integrate two discs on the texel grid in one pass. Both taper to zero
+    // before a texel leaves the window. A moving eye sees the same samples.
+    // Nearby blockers keep a contact edge, leaves higher up cast softer shade.
+    vec2 start=floor(at)-2.;
+    vec2 radius=clamp(vec2(3.,3./shadowIntensity),2.,3.);
+    vec2 total=vec2(0.),shade=vec2(0.);
+    float distanceSum=0.;
+    for(int j=0;j<6;j++)for(int i=0;i<6;i++){
+      vec2 delta=start+vec2(i,j)-at;
+      vec2 unit=delta/radius;
+      float r2=dot(unit,unit);
+      if(r2>=1.)continue;
+      vec2 weight=1.-smoothstep(vec2(.12),vec2(1.),vec2(.25*dot(delta,delta),r2));
+      total+=weight;
+      vec2 o=delta*texel;
+      float depth=unpackRGBAToDepth(texture2D(shadowMap,q.xy+o));
+      float gap=q.z+dot(slope,o)-bias-depth;
+      if(gap>0.){
+        shade+=weight;
+        distanceSum+=weight.y*gap;
+      }
+    }
+    float blur=min(13.,shadowRadius*distanceSum/max(shade.y,.0001));
+    vec2 cover=shade/total;
+    float local=1.-mix(cover.x,cover.y,smoothstep(.6,2.6,blur));
+    // A distant roof can shade a point even when the small disc is entirely
+    // sunlit. Look beyond it where there is little local depth information.
+    if(shade.y<1.){
+      const vec2 wideSpiral[${search}]=vec2[](${spiral(search)});
+      float sum=0.,count=0.;
+      for(int i=0;i<${search};i++){
+        vec2 o=wideSpiral[i]*13.*wide;
+        float gap=q.z+dot(slope,o)-bias-unpackRGBAToDepth(texture2D(shadowMap,q.xy+o));
+        if(gap>0.){sum+=gap;count+=1.;}
+      }
+      float distant=min(13.,shadowRadius*sum/max(count,1.));
+      blur=mix(distant,blur,smoothstep(0.,1.,shade.y));
+    }
+    if(blur<=3.)return local;
+
+    // Only wide penumbrae (thin clouds or distant blockers) need a spiral.
+    // Crossfade instead of switching filters at a hard distance threshold.
+    const vec2 fineSpiral[${samples}]=vec2[](${spiral(samples)});
     float turn=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-    const vec2 wideSpiral[${search}]=vec2[](${spiral(search)}),fineSpiral[${samples}]=vec2[](${spiral(samples)});
     float ct=cos(turn),st=sin(turn);
     mat2 spin=mat2(ct*wide.x,st*wide.y,-st*wide.x,ct*wide.y);
-    float blur=1.1;
-    // Leaves, hedge and distant houses do with a short, even blur.
-    #ifdef SOLID
-    float reach=min(13.,1.5+shadowRadius*.32),sum=0.,count=0.;
-    for(int i=0;i<${search};i++){
-      vec2 o=wideSpiral[i]*reach*wide;
-      float d=unpackRGBAToDepth(texture2D(shadowMap,q.xy+o)),z=q.z+dot(slope,o);
-      if(d<z){sum+=z-d;count+=1.;}
-    }
-    blur=count>0.?clamp(sum/count*shadowRadius,1.1,13.):1.1;
-    // All lit or all shade, here and close by: done. Only the edges need more samples.
-    if(count<.5||count>${search-.5}){
-      vec2 o=1.6*texel;
-      float close=texture2DCompare(shadowMap,q.xy+o,q.z+dot(slope,o))+texture2DCompare(shadowMap,q.xy-o,q.z-dot(slope,o));
-      o.y=-o.y;
-      close+=texture2DCompare(shadowMap,q.xy+o,q.z+dot(slope,o))+texture2DCompare(shadowMap,q.xy-o,q.z-dot(slope,o));
-      close+=texture2DCompare(shadowMap,q.xy,q.z);
-      if(count<.5?close>4.5:close<.5)return close*.2;
-    }
-    #endif
-    float light=0.;
-    // A sharp edge is averaged over a small square, without grain.
-    if(blur<1.9){
-      vec2 at=q.xy*shadowMapSize-.5,f=fract(at);
-      at=(floor(at)-.5)*texel;
-      vec4 wx=vec4(1.-f.x,1.,1.,f.x),wy=vec4(1.-f.y,1.,1.,f.y);
-      for(int j=0;j<4;j++)for(int i=0;i<4;i++){
-        vec2 uv=at+vec2(i,j)*texel;
-        light+=wx[i]*wy[j]*texture2DCompare(shadowMap,uv,q.z+dot(slope,uv-q.xy)-dot(abs(slope),texel)*.5);
-      }
-      return light/9.;
-    }
     for(int i=0;i<${samples};i++){
       vec2 o=spin*fineSpiral[i]*blur;
-      light+=texture2DCompare(shadowMap,q.xy+o,q.z+dot(slope,o)-dot(abs(slope),texel)*.5);
+      light+=texture2DCompare(shadowMap,q.xy+o,q.z+dot(slope,o)-bias);
     }
-    return light/${samples}.;
+    return mix(local,light/${samples}.,smoothstep(3.,4.5,blur));
+    #endif
   }`
 
 // In a headset every point counts twice, 72 times a second. There the graphics chip compares

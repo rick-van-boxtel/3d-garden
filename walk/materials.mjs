@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {versioned} from './files.mjs'
 
-export async function surfaces(root,windows=[]){
+export async function surfaces(root,windows=[],headset=false){
   const textures={}
   const loader=new T.TextureLoader()
   await Promise.all(['douglas','nerf','korrel','mat','lucht','planken','planken-nerf','beton','steen','steen-vorm','tegel'].map(async name=>{
@@ -68,15 +68,15 @@ export async function surfaces(root,windows=[]){
   }
   // One wide shot from the glazing replaces six cube faces. The projected
   // reflection approximates parallax at 5 m, without redrawing per eye or frame.
-  const target=new T.WebGLRenderTarget(512,320)
+  const target=reflectionTarget(headset)
   // Drawn exactly like the screen, or every material would need a second program for it.
   target.isXRRenderTarget=true
   target.texture.colorSpace=T.SRGBColorSpace
-  const probe=new T.PerspectiveCamera(116,512/320,.04,90)
+  const probe=new T.PerspectiveCamera(116,target.width/target.height,.04,90)
   probe.rotation.y=Math.PI
   // The panes of the living room let you look in and out. The garage stays opaque.
   const glass=clear=>new T.ShaderMaterial({
-    defines:clear?{CLEAR:''}:{},transparent:clear,depthWrite:!clear,
+    defines:{...(clear?{CLEAR:''}:{}),...(headset?{}:{FILTER_GLASS:''})},transparent:clear,depthWrite:!clear,
     uniforms:{garden:{value:target.texture},centre:{value:probe.position}},
     vertexShader:`
       varying vec3 world,paneNormal;
@@ -98,7 +98,17 @@ export async function surfaces(root,windows=[]){
         vec3 ray=reflect(dir,n);
         vec2 shift=(world.xy-centre.xy)/5.;
         vec2 uv=.5+(shift+ray.xy/max(.08,ray.z))*vec2(-.1953,.31245);
-        vec3 reflected=texture2D(garden,clamp(uv,.001,.999)).rgb;
+        vec2 sampleUV=clamp(uv,.001,.999);
+        #ifdef FILTER_GLASS
+          // Suppress stair steps when a single reflected leaf spans many pixels.
+          // Sample only the reflection. The room behind the glass stays sharp.
+          vec2 offset=vec2(.55,.25)/vec2(textureSize(garden,0));
+          vec2 other=vec2(-.25,.55)/vec2(textureSize(garden,0));
+          vec3 reflected=.25*(texture2D(garden,sampleUV+offset).rgb+texture2D(garden,sampleUV-offset).rgb
+                            +texture2D(garden,sampleUV+other).rgb+texture2D(garden,sampleUV-other).rgb);
+        #else
+          vec3 reflected=texture2D(garden,sampleUV).rgb;
+        #endif
         reflected=mix(reflected/12.92,pow((reflected+.055)/1.055,vec3(2.4)),step(.04045,reflected));
         float border=max(abs(uv.x-.5),abs(uv.y-.5));
         float captured=smoothstep(.02,.25,ray.z)*(1.-smoothstep(.42,.50,border));
@@ -176,4 +186,14 @@ export function skyDome(clouds,sun){
   sky.frustumCulled=false
   sky.renderOrder=-2
   return sky
+}
+
+// A close look through the door enlarges a small part of the wide shot.
+// Keep the original headset budget. Elsewhere capture extra detail once per
+// lighting change and filter it down for distant or oblique views.
+export function reflectionTarget(headset){
+  const scale=headset?1:3
+  return new T.WebGLRenderTarget(512*scale,320*scale,headset?{}:{
+    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
+  })
 }

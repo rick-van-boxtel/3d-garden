@@ -1,8 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,PlaneGeometry,ShaderChunk,Vector3} from 'three'
+import {BoxGeometry,LinearFilter,LinearMipmapLinearFilter,PlaneGeometry,ShaderChunk,Vector3} from 'three'
 import {directions,subdivide} from './walk/bake.mjs'
 import {soften} from './walk/softness.mjs'
+import {reflectionTarget} from './walk/materials.mjs'
 
 const triangles=g=>{
   const {index,attributes:{position:p}}=g,out=[]
@@ -46,4 +47,18 @@ test('De zachte zonschaduw past nog in de schaduwcode van three.js',()=>{
   assert.match(ShaderChunk.shadowmap_pars_fragment,/fineSpiral/)
   assert.equal(ShaderChunk.shadowmap_pars_fragment.split('float getShadow(').length,2)
   assert.match(ShaderChunk.lights_fragment_begin,/SUN_REACHES\(directLight\) && directLight\.visible/)
+})
+
+test('De raamreflectie heeft meer detail en mipmaps zonder extra geheugen voor de bril',()=>{
+  const glass=reflectionTarget(false),vr=reflectionTarget(true)
+  assert.deepEqual([vr.width,vr.height],[512,320])
+  assert.equal(vr.texture.generateMipmaps,false)
+  assert.equal(vr.texture.minFilter,LinearFilter)
+  assert.equal(glass.width/glass.height,vr.width/vr.height)
+  assert.ok(glass.width>=3*vr.width)
+  assert.equal(glass.texture.generateMipmaps,true)
+  assert.equal(glass.texture.minFilter,LinearMipmapLinearFilter)
+  assert.equal(glass.texture.magFilter,LinearFilter)
+  glass.dispose()
+  vr.dispose()
 })

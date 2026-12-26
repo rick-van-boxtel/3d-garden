@@ -139,7 +139,7 @@ async function start(){
   tap(root,L)
   hoseReel(root,L)
   realPanels(root)
-  const [{lucht,reflect,textures},cloth]=await Promise.all([surfaces(root,panes),clothMaps()])
+  const [{lucht,reflect,textures},cloth]=await Promise.all([surfaces(root,panes,glasses),clothMaps()])
   const room=interior(L,textures,cloth)
   await progress.step('garden')
   const layer=designLayer(root,redraw,craft(textures,cloth)),plan=design(L,0,true,true)
