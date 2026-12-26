@@ -162,8 +162,8 @@ async function start(){
   houses.fit(L)
   tieDown(plan.pergola)
   const foliage={druif:climber(layer,layer.plant('druif'),'druif')}
-  if(glasses)turf(root.getObjectByName('Gazon_Gras'))
   const blades=grass(L,plan.shelter,glasses),hedge=ivy(root)
+  turf(root.getObjectByName('Gazon_Gras'),blades.edges)
   const lawn=gardenColors(root,[blades.meshes[0].material,...hedge.materials],hedge.cold)
   const boards=weatheredFence(root,textures)
   backing(root,L)
@@ -411,7 +411,7 @@ async function start(){
     // Leaves stop most of the light above the table, the rest comes through them. Cloth takes
     // the same part of the sky away, spread evenly over the pergola.
     outdoor.uniforms.through.value=(p?1-.82*layer.cover():1)*(up?1-blocked(plan,settings.shade,settings.position,settings.size):1)
-    blades.display(s)
+    blades.display(s,settings.floor)
     renew()
     // The slider keeps the same scale all year. A bar below it shows when the sun is up.
     const place=time=>(time-slider.min)/(slider.max-slider.min)
